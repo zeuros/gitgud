@@ -203,7 +203,7 @@
                     @if (llmSessions.installedClis().length) {
                         <p-splitbutton label="New" icon="fa fa-plus" size="small" [text]="true" appendTo="body" class="new-agent"
                                        [model]="newAgentMenu()" (onClick)="startNewAgent()" dropdownIcon="fa fa-angle-down"
-                                       [title]="llmSessions.installedClis().includes('claude') ? 'Claude on a task, in a worktree and branch named after it' : 'Run ' + llmSessions.selectedCli() + ' in this worktree'"/>
+                                       [title]="'Run ' + llmSessions.selectedCli() + ' in this worktree'"/>
                     }
                 </div>
                 @if (transcriptQuery() !== undefined) {

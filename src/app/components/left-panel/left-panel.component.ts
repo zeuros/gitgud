@@ -294,11 +294,8 @@ export class LeftPanelComponent {
   private nowMs = toSignal(interval(60_000).pipe(startWith(0), map(() => Date.now())), {initialValue: Date.now()});
   protected endedAgo = ({endedAt}: LlmSession) => relativeTime(endedAt ?? 0, this.nowMs());
 
-  /** "New": a worktree agent when Claude is installed, else the selected CLI here; its menu holds both */
+  /** "New": the selected CLI in this worktree; its menu also holds a worktree agent when Claude is installed */
   protected newAgentMenu = computed<MenuItem[]>(() => [
-    ...this.llmSessions.installedClis().includes('claude')
-      ? [{label: 'New worktree agent (Claude)', icon: 'fa fa-code-fork', command: () => this.agentWorktree.startWorktreeAgent()}]
-      : [],
     ...this.llmSessions.installedClis().map(cli => ({
       label: `Run ${cli} in this worktree`,
       icon: 'fa fa-play',
@@ -307,10 +304,11 @@ export class LeftPanelComponent {
         this.llmSessions.startAgent();
       },
     })),
+    ...this.llmSessions.installedClis().includes('claude')
+      ? [{label: 'New worktree agent (Claude)', icon: 'fa fa-code-fork', command: () => this.agentWorktree.startWorktreeAgent()}]
+      : [],
   ]);
-  protected startNewAgent = () => this.llmSessions.installedClis().includes('claude')
-    ? this.agentWorktree.startWorktreeAgent()
-    : this.llmSessions.startAgent();
+  protected startNewAgent = () => this.llmSessions.startAgent();
 
   protected ENDED_AGENTS_SHOWN_BEFORE_HOVER = 3;
   // The Claude sessions that ended in them, the most recent first
