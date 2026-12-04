@@ -50,10 +50,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The cache key ignores the runner image: key it on ImageOS (e.g. ubuntu26)
+      - id: image
+        run: echo "os=$ImageOS" >> "$GITHUB_OUTPUT"
+
       - uses: awalsh128/cache-apt-pkgs-action@v1
         with:
           packages: libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev
-          version: 1.0
+          version: ${{ steps.image.outputs.os }}
 
       - uses: dtolnay/rust-toolchain@stable
         with:
