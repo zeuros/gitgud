@@ -51,7 +51,7 @@ import {TreeListComponent, type TreeNodeContextMenuEvent} from '../tree-list/tre
 import {otherWorktreeTooltip} from '../../utils/worktree-utils';
 import {AgentWorktreeService} from '../../services/agent-worktree.service';
 import {LlmSessionsService, type TranscriptSearch} from '../../services/llm-sessions.service';
-import {agentName, agentStatus, isSameSession, type LlmSession, llmSessionLabel, relativeTime} from '../../utils/llm-session-utils';
+import {agentName, agentStatus, isSameSession, type LlmSession, llmSessionLabel, llmSessionsByWorktree, relativeTime} from '../../utils/llm-session-utils';
 import {Button} from 'primeng/button';
 import {SplitButton} from 'primeng/splitbutton';
 
@@ -233,6 +233,11 @@ export class LeftPanelComponent {
   };
 
   // Clicking the opened agent again closes its view; a double click's second click keeps it
+  protected isOpenedSession = (session: LlmSession) => {
+    const opened = this.llmSessions.openedSession();
+    return !!opened && isSameSession(opened, session);
+  };
+
   protected openAgent = ({session, worktree}: {session: LlmSession; worktree: GitWorktree}, {detail}: MouseEvent) => {
     if (detail > 1) return;
 
@@ -257,10 +262,14 @@ export class LeftPanelComponent {
 
   protected llmSessionsIn = ({path}: GitWorktree) => this.llmSessions.byWorktree().get(path) ?? [];
   protected llmSessionLabel = llmSessionLabel;
+  // The running agents, then their subagents
   protected runningAgents = computed(() => {
-    const worktreeOfSession = new Map(this.currentRepo.worktrees().flatMap(worktree =>
-      (this.llmSessions.byWorktree().get(worktree.path) ?? []).map(session => [session, worktree] as const)));
-    return this.llmSessions.sessions().flatMap(session => {
+    const worktrees = this.currentRepo.worktrees();
+    const subagentsByWorktree = llmSessionsByWorktree(this.llmSessions.subagents(), worktrees.map(worktree => worktree.path));
+    const worktreeOfSession = new Map(worktrees.flatMap(worktree =>
+      [...this.llmSessions.byWorktree().get(worktree.path) ?? [], ...subagentsByWorktree.get(worktree.path) ?? []]
+        .map(session => [session, worktree] as const)));
+    return [...this.llmSessions.sessions(), ...this.llmSessions.subagents()].flatMap(session => {
       const worktree = worktreeOfSession.get(session);
       return worktree ? [{session, worktree}] : [];
     });

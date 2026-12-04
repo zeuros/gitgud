@@ -50,7 +50,7 @@
         </ng-template>
     }
     @if (!terminal() && llmSessions.openedSessionNow(); as session) {
-        @if (session.endedAt !== undefined && session.sessionId) {
+        @if (session.endedAt !== undefined && session.sessionId && !session.subagent) {
             <ng-template #footer>
                 <p-button label="Resume" icon="fa fa-play" size="small" (onClick)="llmSessions.resumeSession(session)"
                           title="Continue this session in GitGud"/>

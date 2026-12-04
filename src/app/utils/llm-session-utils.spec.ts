@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {FoundProcess} from '../../typings';
-import {agentName, agentStatus, gitgudClaudeAgents, type LlmSession, llmConsoles, llmSessionLabel, llmSessionsByWorktree, parseClaudeStatus, relativeTime} from './llm-session-utils';
+import {agentName, agentStatus, gitgudClaudeAgents, type LlmSession, llmConsoles, llmSessionLabel, llmSessionsByWorktree, parseClaudeStatus, parseSubagent, relativeTime} from './llm-session-utils';
 
 describe('llmConsoles', () => {
   const process = (pid: number, parentPid: number | null, name: string): FoundProcess => ({pid, parentPid, name, cwd: '/repo', startTimeSecs: 0});
@@ -25,13 +25,17 @@ describe('llmConsoles order', () => {
 
 describe('parseClaudeStatus', () => {
   it('reads the session id, the name and whether it works', () => {
-    expect(parseClaudeStatus('{"pid":12,"sessionId":"abc","cwd":"/repo","name":"fix-it","status":"busy"}')).toEqual({sessionId: 'abc', name: 'fix-it', isBusy: true});
-    expect(parseClaudeStatus('{"status":"idle"}')).toEqual({sessionId: undefined, name: undefined, isBusy: false});
+    expect(parseClaudeStatus('{"pid":12,"sessionId":"abc","cwd":"/repo","name":"fix-it","status":"busy"}')).toEqual({sessionId: 'abc', startCwd: '/repo', name: 'fix-it', isBusy: true});
+    expect(parseClaudeStatus('{"status":"idle"}')).toEqual({sessionId: undefined, startCwd: undefined, name: undefined, isBusy: false});
   });
   it('is undefined for a broken file', () => expect(parseClaudeStatus('{"pid":1')).toBeUndefined());
 });
 
 describe('llmSessionLabel', () => {
+  it("names a subagent by its task and status", () =>
+    expect(llmSessionLabel({tool: 'claude', cwd: '/', name: 'Fix parser', isBusy: false, subagent: {parentSessionId: 'p', status: 'done'}}))
+      .toBe('subagent: Fix parser (done)'));
+
   it('names a session and says whether it works', () => {
     expect(llmSessionLabel({tool: 'claude', cwd: '/repo', name: 'fix-it', isBusy: true})).toBe('claude: fix-it (working)');
     expect(llmSessionLabel({tool: 'claude', cwd: '/repo', name: 'fix-it', isBusy: false})).toBe('claude: fix-it (waiting for you)');
@@ -78,6 +82,31 @@ describe('agentStatus', () => {
     expect(agentStatus({tool: 'claude', cwd: '/', isBusy: false})).toBe('waiting');
     expect(agentStatus({tool: 'codex', cwd: '/', isBusy: false})).toBe('running');
   });
+
+  it("tells a subagent's own status", () =>
+    expect(agentStatus({tool: 'claude', cwd: '/', isBusy: false, subagent: {parentSessionId: 'p', status: 'done'}})).toBe('done'));
+});
+
+describe('parseSubagent', () => {
+  const parent = {tool: 'claude', cwd: '/repo/src', startCwd: '/repo', pid: 10, sessionId: 'p1', isBusy: true};
+  const parse = (meta: object) => parseSubagent(JSON.stringify(meta), parent, 'a1', '/t/a1.jsonl');
+
+  it('works in its worktree until finished', () => {
+    const subagent = parse({description: 'Fix parser', worktreePath: '/repo/.claude/worktrees/agent-a1'});
+    expect(subagent).toEqual({
+      tool: 'claude', cwd: '/repo/.claude/worktrees/agent-a1', sessionId: 'p1/a1', name: 'Fix parser', isBusy: true,
+      subagent: {parentSessionId: 'p1', status: 'working', worktreePath: '/repo/.claude/worktrees/agent-a1'}, transcriptPath: '/t/a1.jsonl',
+    });
+  });
+
+  it("works in its parent's cwd without a worktree", () => expect(parse({description: 'Explore'})?.cwd).toBe('/repo/src'));
+
+  it('is done once finished, stopped when the user stopped it', () => {
+    expect(parse({finished: true})?.subagent?.status).toBe('done');
+    expect(parse({stoppedByUser: true})?.subagent?.status).toBe('stopped');
+  });
+
+  it('skips an unreadable meta', () => expect(parseSubagent('{', parent, 'a1', '/t')).toBeUndefined());
 });
 
 describe('agentName', () => {

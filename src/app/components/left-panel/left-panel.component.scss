@@ -220,6 +220,16 @@
   border-radius: 4px;
   cursor: pointer;
 
+  &.subagent {
+    padding-left: 26px;
+
+    &::before {
+      content: '└';
+      margin-right: -4px;
+      color: var(--p-text-muted-color);
+    }
+  }
+
   &:hover {
     background: var(--p-highlight-focus-background);
   }
@@ -275,6 +285,11 @@
 
   &.running {
     border: 1.5px solid var(--p-text-muted-color);
+  }
+
+  &.done, &.stopped {
+    background: var(--p-text-muted-color);
+    opacity: 0.5;
   }
 
   &.run-in-gitgud:not(.working) {

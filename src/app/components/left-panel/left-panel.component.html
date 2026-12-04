@@ -240,19 +240,24 @@
                              (click)="selectWorktree(group.worktree)" (dblclick)="switchToWorktree(group.worktree)">
                             <i class="fa fa-code-fork"></i><span class="ellipsis">{{ group.worktree.branch ?? 'HEAD' }}</span>
                         </div>
-                        @for (agent of group.agents; track agent.session.pid) {
+                        @for (agent of group.agents; track agent.session.pid ?? agent.session.sessionId) {
                             @let status = agentStatus(agent.session);
                             <div class="agent-row agent-entry" [title]="llmSessionLabel(agent.session)"
                                  [class.closed-agent]="llmSessions.isClosedSession(agent.session)"
-                                 [class.opened]="llmSessions.openedSession()?.pid === agent.session.pid"
+                                 [class.subagent]="!!agent.session.subagent"
+                                 [class.opened]="isOpenedSession(agent.session)"
                                  (click)="openAgent(agent, $event)" (dblclick)="switchToWorktree(agent.worktree)">
                                 <span class="status-dot" [class]="status" [class.run-in-gitgud]="llmSessions.isRunInGitgud(agent.session)"></span>
                                 <span class="ellipsis flex-1">{{ agentName(agent.session) }}</span>
-                                @if (agent.session.tool !== 'claude') {
+                                @if (agent.session.subagent) {
+                                    <span class="cli-chip">subagent</span>
+                                } @else if (agent.session.tool !== 'claude') {
                                     <span class="cli-chip">{{ agent.session.tool }}</span>
                                 }
                                 <span class="status-word" [class]="status">{{ status === 'waiting' ? 'needs you' : status }}</span>
-                                @if (llmSessions.isRunInGitgud(agent.session)) {
+                                @if (agent.session.subagent) {
+                                    <!-- Stopped from its parent -->
+                                } @else if (llmSessions.isRunInGitgud(agent.session)) {
                                     <i class="fa fa-stop stop-agent" title="Stop this agent; it can be resumed" (click)="stopAgent($event, agent.session)"></i>
                                 } @else {
                                     <i class="fa fa-stop stop-agent external" (click)="$event.stopPropagation()"

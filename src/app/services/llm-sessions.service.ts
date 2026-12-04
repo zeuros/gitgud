@@ -21,7 +21,7 @@ import {from, interval, Observable, startWith, switchMap, tap} from 'rxjs';
 import type {TranscriptMatch} from '../../typings';
 import {toObservable, toSignal} from '@angular/core/rxjs-interop';
 import {CurrentRepoStore} from '../stores/current-repo.store';
-import {gitgudClaudeAgents, type GitgudClaudeAgent, isSameSession, type LlmSession, llmConsoles, llmSessionsByWorktree, parseClaudeStatus} from '../utils/llm-session-utils';
+import {gitgudClaudeAgents, type GitgudClaudeAgent, isSameSession, type LlmSession, llmConsoles, llmSessionsByWorktree, parseClaudeStatus, parseSubagent} from '../utils/llm-session-utils';
 import {claudeProjectDirName} from '../utils/claude-transcript-utils';
 import {ToastService} from './toast.service';
 import {AgentTerminalsService} from './agent-terminals.service';
@@ -63,6 +63,11 @@ export class LlmSessionsService {
     startWith(0),
     switchMap(() => from(this.readSessions().catch(() => []))),
     tap(() => this.hasReadSessions.set(true)),
+  ), {initialValue: []});
+
+  /** The running Claude sessions' subagents: those working, and those done in a worktree, until it's removed */
+  subagents = toSignal(toObservable(this.sessions).pipe(
+    switchMap(running => from(this.readSubagents(running).catch((): LlmSession[] => []))),
   ), {initialValue: []});
 
   /** The sessions open in each worktree, by worktree path */
@@ -207,8 +212,8 @@ export class LlmSessionsService {
   titleOf = ({sessionId}: LlmSession) => sessionId ? this.titles().get(sessionId) : undefined;
 
   /** Claude Code's transcript of the session, undefined for other CLIs */
-  transcriptPath = ({cwd, sessionId}: LlmSession) =>
-    sessionId ? `${this.projectDir(cwd)}/${sessionId}.jsonl` : undefined;
+  transcriptPath = ({cwd, startCwd, sessionId, transcriptPath}: LlmSession) =>
+    transcriptPath ?? (sessionId ? `${this.projectDir(startCwd ?? cwd)}/${sessionId}.jsonl` : undefined);
 
   /** The Claude sessions of the repo's worktrees whose prompts or answers hold `query`, the most recent first,
    * growing as they're found; `isSearching` until all were */
@@ -259,6 +264,25 @@ export class LlmSessionsService {
     const consoles = llmConsoles(await window.tauri.findProcesses(LLM_CLIS));
     return Promise.all(consoles.map(async ({pid, name, cwd}): Promise<LlmSession> =>
       ({tool: name, cwd, pid, isBusy: false, ...name === 'claude' ? await this.readClaudeStatus(pid) : undefined})));
+  }
+
+  // Claude Code writes them next to the parent's transcript: subagents/agent-<id>.jsonl, and its .meta.json
+  private async readSubagents(running: LlmSession[]) {
+    const worktreePaths = new Set(this.currentRepo.worktrees().map(worktree => worktree.path));
+    const parents = running.filter((session): session is LlmSession & {sessionId: string} => session.tool === 'claude' && !!session.sessionId);
+    const subagents = await Promise.all(parents.map(async parent => {
+      const dir = `${this.projectDir(parent.startCwd ?? parent.cwd)}/${parent.sessionId}/subagents`;
+      const metaFiles = (await window.tauri.fs.readdir(dir).catch((): string[] => [])).filter(file => file.endsWith('.meta.json'));
+      return Promise.all(metaFiles.map(async file => {
+        const agentId = file.slice(0, -'.meta.json'.length);
+        const json = await window.tauri.fs.readFile(`${dir}/${file}`).catch(() => undefined);
+        return json === undefined ? undefined : parseSubagent(json, parent, agentId, `${dir}/${agentId}.jsonl`);
+      }));
+    }));
+    return subagents.flat().filter((session): session is LlmSession => {
+      const worktreePath = session?.subagent?.worktreePath;
+      return session?.subagent?.status === 'working' || !!worktreePath && worktreePaths.has(worktreePath);
+    });
   }
 
   private readClaudeStatus(pid: number) {

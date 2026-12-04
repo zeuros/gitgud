@@ -30,11 +30,39 @@ export interface LlmSession {
   pid?: number;
   /** Claude Code's session id, naming its transcript */
   sessionId?: string;
+  /** The cwd Claude started in, naming its transcripts' folder */
+  startCwd?: string;
   name?: string;
   isBusy: boolean;
   /** When its transcript last changed, for a session no longer running */
   endedAt?: number;
+  /** A Claude subagent, running inside its parent's process; in the linked worktree Claude Code made for it, if any */
+  subagent?: {parentSessionId: string; status: SubagentStatus; worktreePath?: string};
+  /** Its transcript, when not named after its cwd and session id */
+  transcriptPath?: string;
 }
+
+export type SubagentStatus = 'working' | 'done' | 'stopped';
+
+/** A subagent of the running Claude session `parent`, from the meta.json Claude Code writes next to its transcript.
+ * Its cwd is its worktree, if it has one */
+export const parseSubagent = (json: string, parent: LlmSession & {sessionId: string}, agentId: string, transcriptPath: string): LlmSession | undefined => {
+  try {
+    const {description, worktreePath, finished, stoppedByUser} = JSON.parse(json) as Record<string, unknown>;
+    const status: SubagentStatus = stoppedByUser === true ? 'stopped' : finished === true ? 'done' : 'working';
+    return {
+      tool: 'claude',
+      cwd: typeof worktreePath === 'string' ? worktreePath : parent.cwd,
+      sessionId: `${parent.sessionId}/${agentId}`,
+      name: typeof description === 'string' ? description : undefined,
+      isBusy: status === 'working',
+      subagent: {parentSessionId: parent.sessionId, status, ...typeof worktreePath === 'string' ? {worktreePath} : {}},
+      transcriptPath,
+    };
+  } catch {
+    return undefined;
+  }
+};
 
 // A CLI often runs as a launcher and its child (node wrapper + native binary): only the launcher is a console.
 // The oldest started first, so the order stays as consoles come and go
@@ -44,11 +72,12 @@ export const llmConsoles = (processes: FoundProcess[]) =>
     .sort((a, b) => a.startTimeSecs - b.startTimeSecs || a.pid - b.pid);
 
 // Claude Code writes <config dir>/sessions/<pid>.json for each running session: its name, and 'busy' while it works
-export const parseClaudeStatus = (json: string): Pick<LlmSession, 'sessionId' | 'name' | 'isBusy'> | undefined => {
+export const parseClaudeStatus = (json: string): Pick<LlmSession, 'sessionId' | 'startCwd' | 'name' | 'isBusy'> | undefined => {
   try {
-    const {sessionId, name, status} = JSON.parse(json) as {sessionId?: unknown; name?: unknown; status?: unknown};
+    const {sessionId, cwd, name, status} = JSON.parse(json) as {sessionId?: unknown; cwd?: unknown; name?: unknown; status?: unknown};
     return {
       sessionId: typeof sessionId === 'string' ? sessionId : undefined,
+      startCwd: typeof cwd === 'string' ? cwd : undefined,
       name: typeof name === 'string' ? name : undefined,
       isBusy: status === 'busy',
     };
@@ -57,16 +86,18 @@ export const parseClaudeStatus = (json: string): Pick<LlmSession, 'sessionId' | 
   }
 };
 
-// "claude: fix-it (working)", "claude: fix-it (waiting for you)", "codex", "claude: 11/24/26, 6:02 PM (ended)"
-export const llmSessionLabel = ({tool, name, isBusy, endedAt}: LlmSession) => {
+// "claude: fix-it (working)", "claude: fix-it (waiting for you)", "codex", "claude: 11/24/26, 6:02 PM (ended)", "subagent: Fix parser (done)"
+export const llmSessionLabel = ({tool, name, isBusy, endedAt, subagent}: LlmSession) => {
+  if (subagent) return `subagent: ${name ?? tool} (${subagent.status})`;
   if (endedAt !== undefined)
     return `${tool}: ${name ?? new Date(endedAt).toLocaleString(undefined, {dateStyle: 'short', timeStyle: 'short'})} (ended)`;
   return name === undefined ? tool : `${tool}: ${name} (${isBusy ? 'working' : 'waiting for you'})`;
 };
 
-/** What a running agent does: Claude tells whether it works or waits for the user; other CLIs just run */
-export type AgentStatus = 'working' | 'waiting' | 'running';
-export const agentStatus = ({tool, isBusy}: LlmSession): AgentStatus => tool !== 'claude' ? 'running' : isBusy ? 'working' : 'waiting';
+/** What a running agent does: Claude tells whether it works or waits for the user; other CLIs just run; a subagent works or ended */
+export type AgentStatus = 'working' | 'waiting' | 'running' | 'done' | 'stopped';
+export const agentStatus = ({tool, isBusy, subagent}: LlmSession): AgentStatus =>
+  subagent ? subagent.status : tool !== 'claude' ? 'running' : isBusy ? 'working' : 'waiting';
 
 /** The agent's name: Claude's title of its transcript, else the session's name, else its CLI */
 export const agentName = ({tool, name}: LlmSession, title: string | undefined) => title ?? name ?? tool;
