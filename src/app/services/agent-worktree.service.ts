@@ -24,25 +24,18 @@ import {LlmSessionsService} from './llm-sessions.service';
 import {GitWorkflowService} from './git-workflow.service';
 import {WorktreeContextMenuService} from './worktree-context-menu.service';
 import {ToastService} from './toast.service';
-import type {LlmSession} from '../utils/llm-session-utils';
 import {withoutTrailingSlash} from '../utils/worktree-utils';
 import {
-  agentBranchName, agentTaskName, agentWorktreePath, excludingAgentWorktrees, offeredAgentKeys, runningOfferedAgentKeys, TASK_NAMING_PROMPT,
-  type TemporaryWorktree, uniqueAgentName, withCommitStyles,
+  agentTaskName, agentWorktreePath, excludingAgentWorktrees, TASK_NAMING_PROMPT, type TemporaryWorktree, uniqueAgentName, withCommitStyles,
 } from '../utils/agent-worktree-utils';
 import {openNewAgentDialog} from '../components/dialogs/new-agent-dialog/new-agent-dialog.component';
 import {GitApiService} from './git/git-api.service';
 import {SettingsService} from './settings.service';
-import {type AgentWorktree, openAgentWorktreeDialog} from '../components/dialogs/agent-worktree-dialog/agent-worktree-dialog.component';
 
 const TEMPORARY_WORKTREES_KEY = 'agent-temporary-worktrees';
-const OFFERED_AGENTS_KEY = 'agent-offered-sessions';
-// Lets the agent's input take the message before Enter sends it
-const ENTER_DELAY_MS = 200;
 
 /**
  * Starts Claude on a task in a linked worktree and branch named after it.
- * Offers an agent found working in the main worktree a linked worktree of its own, and tells it to move there.
  * When that agent ends, asks whether to keep the worktree or remove it, keeping its branch.
  */
 @Injectable({providedIn: 'root'})
@@ -58,21 +51,10 @@ export class AgentWorktreeService {
   private gitApi = inject(GitApiService);
   private settings = inject(SettingsService);
 
-  // Agents in the main worktree already offered a worktree, by offeredAgentKeys: kept across restarts and reloads
-  private offeredAgentKeys = signal<string[]>(JSON.parse(localStorage.getItem(OFFERED_AGENTS_KEY) ?? '[]'));
   private isAsking = signal(false);
   private temporaryWorktrees = signal<TemporaryWorktree[]>(JSON.parse(localStorage.getItem(TEMPORARY_WORKTREES_KEY) ?? '[]'));
 
   private mainWorktreePath = computed(() => this.currentRepo.worktrees().find(worktree => worktree.isMain)?.path);
-  // Claude Code tells whether it works; other CLIs count as working while they run
-  private agentWorkingInMainWorktree = computed(() => {
-    const mainWorktreePath = this.mainWorktreePath();
-    const offeredKeys = new Set(this.offeredAgentKeys());
-    const temporaryWorktreePids = new Set(this.temporaryWorktrees().map(temporaryWorktree => temporaryWorktree.pid));
-    return (mainWorktreePath ? this.llmSessions.byWorktree().get(mainWorktreePath) ?? [] : [])
-      .find(session => session.pid !== undefined && !offeredAgentKeys(session).some(key => offeredKeys.has(key)) && !temporaryWorktreePids.has(session.pid)
-        && (session.tool !== 'claude' || session.isBusy));
-  });
   private currentRepoTemporaryWorktrees = computed(() => {
     const repoId = this.currentRepo.id();
     return this.temporaryWorktrees().filter(temporaryWorktree => temporaryWorktree.repoId === repoId);
@@ -85,22 +67,6 @@ export class AgentWorktreeService {
 
   constructor() {
     effect(() => localStorage.setItem(TEMPORARY_WORKTREES_KEY, JSON.stringify(this.temporaryWorktrees())));
-    effect(() => localStorage.setItem(OFFERED_AGENTS_KEY, JSON.stringify(this.offeredAgentKeys())));
-    // Forgets the agents that ended
-    effect(() => {
-      if (!this.llmSessions.hasReadSessions()) return;
-      const running = this.llmSessions.sessions();
-      untracked(() => this.offeredAgentKeys.update(keys => {
-        const runningKeys = runningOfferedAgentKeys(keys, running);
-        return runningKeys.length === keys.length ? keys : runningKeys;
-      }));
-    });
-
-    effect(() => {
-      const session = this.agentWorkingInMainWorktree();
-      if (session && !this.isAsking()) untracked(() => this.offerWorktree(session));
-    });
-
     effect(() => {
       const temporaryWorktree = this.endedAgentWorktree();
       if (temporaryWorktree && !this.isAsking()) untracked(() => this.askAfterAgentEnded(temporaryWorktree));
@@ -175,49 +141,6 @@ export class AgentWorktreeService {
     const exclude = await window.tauri.fs.readFile(excludePath).catch(() => '');
     const excluded = excludingAgentWorktrees(exclude);
     if (excluded !== undefined) await window.tauri.fs.writeFile(excludePath, excluded).catch(() => undefined);
-  }
-
-  private offerWorktree(session: LlmSession) {
-    const mainWorktreePath = this.mainWorktreePath();
-    const repoId = this.currentRepo.id();
-    if (!mainWorktreePath || !repoId || session.pid === undefined) return;
-    const pid = session.pid;
-
-    this.offeredAgentKeys.update(keys => [...keys, ...offeredAgentKeys(session)]);
-    this.isAsking.set(true);
-    openAgentWorktreeDialog(this.dialog, {
-      session,
-      mainWorktreePath,
-      branchName: agentBranchName(session, new Date()),
-      isRunInGitgud: this.llmSessions.isRunInGitgud(session),
-    }).subscribe(agentWorktree => {
-      this.isAsking.set(false);
-      if (agentWorktree) this.createAndTell(session, pid, repoId, agentWorktree);
-    });
-  }
-
-  private async createAndTell(session: LlmSession, pid: number, repoId: string, {worktreePath, branchName, message}: AgentWorktree) {
-    await this.excludeAgentWorktrees();
-    this.gitWorkflow.runAndRefresh(['worktree', 'add', '-b', branchName, worktreePath, 'HEAD'], `Worktree created at ${worktreePath}`)
-      .subscribe(() => {
-        this.temporaryWorktrees.update(temporaryWorktrees => [...temporaryWorktrees, {repoId, pid, tool: session.tool, worktreePath, branchName}]);
-        this.tell(session, pid, this.withCommitStyles(message));
-      });
-  }
-
-  private tell(session: LlmSession, pid: number, message: string) {
-    if (!this.llmSessions.isRunInGitgud(session)) {
-      navigator.clipboard.writeText(message).then(
-        () => this.toast.info(`Message copied: paste it into ${session.tool}`),
-        () => this.toast.warn(`Couldn't copy the message, tell ${session.tool}: ${message}`),
-      );
-      return;
-    }
-
-    window.tauri.pty.write(pid, message)
-      .then(() => new Promise(resolve => setTimeout(resolve, ENTER_DELAY_MS)))
-      .then(() => window.tauri.pty.write(pid, '\r'))
-      .catch((error: unknown) => this.toast.err(`Couldn't tell ${session.tool} to move: ${error}`));
   }
 
   // Skips a worktree removed meanwhile. Closing the dialog keeps the worktree, as "Keep going" does

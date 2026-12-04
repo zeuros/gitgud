@@ -16,9 +16,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type {LlmSession} from './llm-session-utils';
-
-/** A linked worktree GitGud created for an agent found in the main worktree, asked about when the agent ends */
+/** A linked worktree GitGud created for an agent, asked about when the agent ends */
 export interface TemporaryWorktree {
   repoId: string;
   pid: number;
@@ -27,24 +25,7 @@ export interface TemporaryWorktree {
   branchName: string;
 }
 
-/** What tells an agent apart across GitGud's restarts: its pid, and Claude's session id once read */
-export const offeredAgentKeys = ({sessionId, pid}: LlmSession) => [`pid:${pid}`, ...sessionId ? [sessionId] : []];
-
-/** The offered agents' keys still running: the others are dropped, a pid being reused later */
-export const runningOfferedAgentKeys = (offeredKeys: string[], running: LlmSession[]) => {
-  const runningKeys = new Set(running.flatMap(offeredAgentKeys));
-  return offeredKeys.filter(key => runningKeys.has(key));
-};
-
 const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-
-const twoDigits = (value: number) => String(value).padStart(2, '0');
-
-/** A new branch for the agent: its session's name or its CLI, then the time, e.g. agent/fix-login-1124-2005 */
-export const agentBranchName = ({tool, name}: LlmSession, now: Date) => {
-  const time = `${twoDigits(now.getMonth() + 1)}${twoDigits(now.getDate())}-${twoDigits(now.getHours())}${twoDigits(now.getMinutes())}`;
-  return `agent/${slug(name ?? tool) || tool}-${time}`;
-};
 
 const MAX_TASK_NAME_LENGTH = 40;
 const FALLBACK_TASK_NAME_WORDS = 4;
@@ -88,8 +69,3 @@ export const excludingAgentWorktrees = (exclude: string) => {
   if (exclude.split('\n').some(existing => existing.trim() === line)) return undefined;
   return `${exclude}${exclude && !exclude.endsWith('\n') ? '\n' : ''}${line}\n`;
 };
-
-/** What GitGud tells the agent to move it to its linked worktree */
-export const moveToWorktreeMessage = (worktreePath: string, branchName: string, mainWorktreePath: string) =>
-  `GitGud created the linked worktree ${worktreePath} on the new branch ${branchName}, from HEAD. `
-  + `Work there from now on: run your commands in it, edit its files and commit on ${branchName}. Leave ${mainWorktreePath} as it is.`;

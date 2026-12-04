@@ -98,7 +98,7 @@ export class AppComponent {
   constructor() {
     inject(AutoFetchService); // Starts auto-fetch
     inject(ThemeService);     // Applies theme from config
-    inject(AgentWorktreeService); // Offers agents in the main worktree a worktree of their own
+    inject(AgentWorktreeService); // Asks what to do with an agent's worktree when it ends
 
     effect(() => this.activeContextMenu.register(this.globalMenu()));
     effect(() => this.router.navigate([this.gitRepositoryStore.hasRepositories() ? 'repo' : 'welcome-screen'], {replaceUrl: true}));
