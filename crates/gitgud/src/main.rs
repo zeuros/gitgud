@@ -11,5 +11,8 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default().with_title("GitGud").with_inner_size([1280.0, 800.0]),
         ..Default::default()
     };
-    eframe::run_native("GitGud", options, Box::new(|_cc| Ok(Box::new(App))))
+    eframe::run_native("GitGud", options, Box::new(|cc| {
+        gitgud_ui::fonts::install(&cc.egui_ctx);
+        Ok(Box::new(App))
+    }))
 }
