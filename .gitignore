@@ -138,6 +138,7 @@ typings/
 
 # Tauri build artifacts
 src-tauri/target/
+/target/
 src-tauri/gen/
 
 # E2E

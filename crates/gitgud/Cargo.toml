@@ -1,0 +1,15 @@
+[package]
+name = "gitgud"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "A graphical Git client"
+
+[dependencies]
+gitgud-ui.workspace = true
+egui.workspace = true
+eframe.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,119 @@
+# Plan: rewriting GitGud in Rust
+
+GitGud moves from Tauri + Angular to a native egui app, on the long-lived `rust` branch. Angular stays on main and keeps shipping 2.x until the switch; the Rust app ships as 3.0.0.
+
+## Decisions
+
+- **UI:** egui/eframe on storytold's egui fork, with the same `[patch.crates-io]` revisions as GitCraft. `scripts/check_egui_fork.sh` checks they still match.
+- **Editors:** rustext (`rustext-egui` with `storytold-egui`, `rustext-diff`, `rustext-syntax` with only the grammars GitGud needs).
+- **Git:** the git CLI through the shell pool for reads and writes, porting the TS parsers. gix comes later (P10), one reader at a time, only where it is both measurably faster and simpler.
+- **Look:** a simple look-alike of today's UI, not pixel-perfect. Same layout; the theme keeps the palette (light and dark), the font, radii and spacing.
+- **GitCraft:** an independent app. Per piece, take GitCraft's code when it's better than the TS one, then cut it down to what GitGud does. Each borrowed piece is one commit naming its GitCraft source file. Borrowed code is GPL-3.0-only, so GitGud becomes GPL-3.0-only.
+- **Style:** plain functions over data (`fn parse_log(&str) -> Vec<Commit>`) and small structs. No service layer, no trait without two implementations.
+- **Platforms:** Linux, Windows, macOS.
+- **Build:** cargo only, with an `xtask` crate. The `docs/` website stays plain HTML.
+
+## What's being replaced
+
+| Today | Rust replacement |
+|---|---|
+| Angular services, stores, utils, `lib/github-desktop` (~16k lines, 2.4k of specs) | `gitgud-git` and `gitgud-core`; the specs become Rust tests |
+| Angular templates, SCSS, PrimeNG | `gitgud-ui`, an egui app |
+| Monaco, mismerge, shiki, `monaco-patch-builder` | rustext editors and `rustext-diff` |
+| xterm.js | `alacritty_terminal` with an egui view, from GitCraft |
+| Tauri commands, `tauri-bridge.ts` | direct function calls |
+| `src-tauri` (2.4k lines) | kept as modules: `shell_pool`, `watcher`, `credential_helper`, `sequence_editor`, `pty`, `transcript`, `process` |
+| WebdriverIO e2e, `npm run video`, quests | Rust scenarios, headless and on Xvfb with ffmpeg |
+| Tauri bundler, npm scripts | cargo-packager and `cargo xtask` |
+
+## Workspace
+
+```
+crates/
+  gitgud-git    run git (shell pool), parsers, models, credential helper, sequence editor
+  gitgud-core   state, refresh pipeline, watcher, graph layout, undo, rebase planning, agents, transcripts, settings
+  gitgud-ui     egui: theme, widgets, views, dialogs, context menus, drag and drop
+  gitgud        binary: eframe, CLI modes (--git-credential, sequence editor)
+  gitgud-e2e    scenarios, headless driver (kittest), live driver (Xvfb)   [P7]
+xtask/          version, video, quests, screenshots, package                [P7, P8]
+```
+
+The core has no UI; the UI crate stays thin. `src-tauri` is excluded from the workspace until P9.
+
+## Architecture
+
+1. **Async.** Git work runs on a thread pool; each result goes through a channel, then `ctx.request_repaint()`. RxJS `switchMap` becomes a generation counter per query (status, log, branches): older results are dropped. Long CLI calls get a cancel token that kills the process.
+2. **State.** `GitRepositoryStore` and `CurrentRepoStore` become `Repos` and `CurrentRepo` in `gitgud-core`. `computed()` values become projections cached per revision. The UI reads `&State` and returns `Action`s, which the core applies.
+3. **Persistence.** JSON in the config dir (`directories`); eframe keeps the window state. On first launch, import the repo list and settings from the 2.x WebKit localStorage.
+4. **Git.** Every call goes through the shell pool. Each reader is one function, `fn branches(git: &Git) -> Result<Vec<Branch>>`, so a later switch to gix stays local to it. Actions go through one function, as `gitAction` does, for history and undo. Credentials, `GIT_EDITOR=:`, the sequence editor and `detach_from_terminal` move over as they are.
+   - Diffs: both versions come from `git show <rev>:<path>` and `rustext-diff` computes the hunks; no unified diff to parse. Partial staging writes the wanted content with `git hash-object -w` and `git update-index --cacheinfo`.
+5. **Refresh.** As today: working-tree batches refresh the status; git-state batches newer than the last log load run a full refresh; window focus refreshes status and rebase state.
+
+## Phases
+
+Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux, Windows and macOS.
+
+**P0. Setup**
+- [x] Workspace, fork patches, rustext dependency, empty eframe window.
+- [ ] CI on three OSes: clippy, tests, the egui fork check.
+- [ ] Fonts: Nunito and an icon font (check licenses before bundling).
+- [ ] Theme module: palette light and dark, font, radii, spacing.
+- [ ] Custom titlebar: `decorations(false)`, window controls, resize edges.
+
+**P1. `gitgud-git`**
+- Models: `Commit`, `Branch`, `Tag`, `Stash`, `Worktree`, `WorkingDirectoryFileChange`.
+- Port the unit specs first: they're the specification.
+- Port the readers and parsers from `services/git/*-reader` and `lib/github-desktop`, and the utils: `log`, `branch`, `rebase`, `undo`, `operation-in-progress`, `git-path`, `worktree`, `git-credential`, `permalink`, `error-message`.
+- Benchmarks: log and status on a large repo, against the current app.
+
+**P2. `gitgud-core`**, headless and unit-tested
+- Stores and persistence, refresh pipeline, watcher.
+- Graph layout (from `graph-layout.ts` with its spec).
+- Conflict prediction, undo, command history, interactive rebase/squash/fixup planning.
+- Auto-fetch, ahead/behind, update check, settings.
+- Agents: LLM sessions, subagents, transcripts, agent worktrees.
+
+**P3. UI shell**
+- Repo tabs and new-tab page, welcome screen, toolbar, left panel (branches, remotes, tags, stashes, worktrees, agents, keyboard navigation).
+- Log table: resizable columns, rows virtualized with `ScrollArea::show_rows`, graph drawn with `Painter`.
+- Search (Ctrl+F), commit section, toasts, splitters.
+
+**P4. Editors and diffs**
+- File diff, side-by-side and inline; stage, unstage and discard by hunk or line.
+- Blame, file history, commit file tree; merge editor with "save and mark resolved".
+
+**P5. Interactions and dialogs**
+- Context menus, drag and drop, the 14 dialogs, menu shortcuts, undo menu and reflog.
+
+**P6. Agents and terminals**
+- PTY sessions that outlive a view; terminal widget from GitCraft; agent view, subagents under their worktrees.
+
+**P7. E2E, videos, screenshots**
+- A `Driver` (click by label, type, key, wait for, read state) with a kittest/AccessKit implementation and a live one under Xvfb recorded with ffmpeg.
+- Port `git-ops`, `diff-staging`, `log-table`, `push`, `rebase-conflict`, then the rest.
+- `cargo xtask video`, quests with the same fake claude, `cargo xtask screenshots`.
+
+**P8. Packaging and release**
+- cargo-packager: deb, rpm, AppImage, msi/nsis, dmg. The Flatpak drops webkit2gtk (you write the manifest).
+- `cargo xtask version x.y.z` replaces `scripts/version.sh`.
+- Rewrite `ci.yml`, `release.yml`, `flatpak.yml`. Release 3.0.0, with the localStorage import tested on a real 2.x profile.
+
+**P9. Switchover**
+- Merge into main; delete `src/`, Angular/Node/Tauri config, `package.json`, `e2e/*.ts`; rewrite CLAUDE.md; refresh the website media.
+
+**P10. gix, per reader (after 3.0, optional)**
+- Candidates: log, refs, status on large repos.
+- Benchmark each against its CLI version; switch only if gix is faster and the code is shorter or clearer.
+
+## GitCraft pieces to consider
+
+- Likely taken: terminal (`terminal.rs`), keyring and credentials (`accounts.rs`, `credential_status.rs`), watcher plan (`watch.rs`, `watch_plan.rs`), process trees, eframe/GPU setup on Windows, cargo-packager config.
+- GitGud's own port: git readers and parsers, refresh pipeline, graph layout, undo, rebase planning, agents, transcripts.
+- Not taken: hosting APIs, AI helpers, LFS, publishing.
+
+## Risks
+
+- **Immediate-mode cost on large repos:** virtualize every list, cache layouts per revision.
+- **Fork drift:** pinned to GitCraft's revisions, checked in CI.
+- **Graphics on Windows and macOS:** borrow GitCraft's eframe setup.
+- **Two codebases:** 2.x on main gets fixes only; features added there go into this plan.
