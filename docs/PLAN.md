@@ -55,7 +55,7 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 
 **P0. Setup**
 - [x] Workspace, fork patches, rustext dependency, empty eframe window.
-- [ ] CI on three OSes: clippy, tests, the egui fork check.
+- [x] CI on three OSes: clippy, tests, the egui fork check.
 - [ ] Fonts: Nunito and an icon font (check licenses before bundling).
 - [ ] Theme module: palette light and dark, font, radii, spacing.
 - [ ] Custom titlebar: `decorations(false)`, window controls, resize edges.
