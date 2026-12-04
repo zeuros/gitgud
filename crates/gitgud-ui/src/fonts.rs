@@ -28,8 +28,15 @@ const FONT_AWESOME: &[u8] = include_bytes!("../assets/fonts/FontAwesome.ttf");
 /// Nunito as the proportional family (and the named weights), Font Awesome as their first fallback.
 pub fn install(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
-    let default_fallbacks = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
-    fonts.font_data.insert("FontAwesome".to_owned(), Arc::new(FontData::from_static(FONT_AWESOME)));
+    let default_fallbacks = fonts
+        .families
+        .get(&FontFamily::Proportional)
+        .cloned()
+        .unwrap_or_default();
+    fonts.font_data.insert(
+        "FontAwesome".to_owned(),
+        Arc::new(FontData::from_static(FONT_AWESOME)),
+    );
 
     for (family, font_name, weight) in [
         (FontFamily::Proportional, "Nunito", 400.0),
@@ -37,13 +44,23 @@ pub fn install(ctx: &egui::Context) {
         (FontFamily::Name(BOLD.into()), "Nunito-Bold", 700.0),
     ] {
         // One variable font file, an instance per weight.
-        let tweak = FontTweak { coords: VariationCoords::new([(b"wght", weight)]), ..Default::default() };
-        fonts.font_data.insert(font_name.to_owned(), Arc::new(FontData::from_static(NUNITO).tweak(tweak)));
+        let tweak = FontTweak {
+            coords: VariationCoords::new([(b"wght", weight)]),
+            ..Default::default()
+        };
+        fonts.font_data.insert(
+            font_name.to_owned(),
+            Arc::new(FontData::from_static(NUNITO).tweak(tweak)),
+        );
         let mut font_names = vec![font_name.to_owned(), "FontAwesome".to_owned()];
         font_names.extend(default_fallbacks.iter().cloned());
         fonts.families.insert(family, font_names);
     }
-    fonts.families.entry(FontFamily::Monospace).or_default().push("FontAwesome".to_owned());
+    fonts
+        .families
+        .entry(FontFamily::Monospace)
+        .or_default()
+        .push("FontAwesome".to_owned());
 
     ctx.set_fonts(fonts);
 }
