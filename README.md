@@ -12,7 +12,7 @@
 
 Every boss fight in git, made beatable. Rebase without fear, undo without shame: a native Git GUI for Linux, Windows and macOS, built with Tauri and Rust.
 
-[<img src="src/assets/images/bonfire.webp" height="20" alt=""> Visit the bonfire](https://git-gud.mooo.com/)
+[<img src="src/assets/images/bonfire.webp" height="20" alt=""> Visit the bonfire and see how gud you can get at git (video tutorials for git beginners)](https://git-gud.mooo.com/#quests)
 
 https://github.com/user-attachments/assets/dddf0546-a4c6-4107-adbf-cb6c50c088e5
 
