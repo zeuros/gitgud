@@ -260,14 +260,17 @@ export class LeftPanelComponent {
 
   protected isCurrentWorktree = ({path}: GitWorktree) => this.currentRepo.isCurrentWorktree(path);
 
-  protected llmSessionsIn = ({path}: GitWorktree) => this.llmSessions.byWorktree().get(path) ?? [];
+  private subagentsByWorktree = computed(() =>
+    llmSessionsByWorktree(this.llmSessions.subagents(), this.currentRepo.worktrees().map(worktree => worktree.path)));
+  protected llmSessionsIn = ({path}: GitWorktree) =>
+    [...this.llmSessions.byWorktree().get(path) ?? [], ...this.subagentsByWorktree().get(path) ?? []];
+  /** The task of the subagent Claude Code created this worktree for */
+  protected subagentTaskIn = ({path}: GitWorktree) =>
+    this.subagentsByWorktree().get(path)?.find(({subagent}) => subagent?.worktreePath === path)?.name;
   protected llmSessionLabel = llmSessionLabel;
   // The running agents, then their subagents
   protected runningAgents = computed(() => {
-    const worktrees = this.currentRepo.worktrees();
-    const subagentsByWorktree = llmSessionsByWorktree(this.llmSessions.subagents(), worktrees.map(worktree => worktree.path));
-    const worktreeOfSession = new Map(worktrees.flatMap(worktree =>
-      [...this.llmSessions.byWorktree().get(worktree.path) ?? [], ...subagentsByWorktree.get(worktree.path) ?? []]
+    const worktreeOfSession = new Map(this.currentRepo.worktrees().flatMap(worktree => this.llmSessionsIn(worktree)
         .map(session => [session, worktree] as const)));
     return [...this.llmSessions.sessions(), ...this.llmSessions.subagents()].flatMap(session => {
       const worktree = worktreeOfSession.get(session);

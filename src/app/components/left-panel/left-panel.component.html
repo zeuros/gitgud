@@ -159,21 +159,22 @@
                     <ng-template #item let-wt>
                         @let worktree = $worktree(wt);
                         @let isCurrent = isCurrentWorktree(worktree);
+                        @let subagentTask = subagentTaskIn(worktree);
                         <div class="flex align-items-center gap-2 ellipsis worktree-entry"
                              [class.worktree-current]="isCurrent"
-                             [title]="worktree.path"
+                             [title]="subagentTask ? worktree.branch + ' · ' + worktree.path : worktree.path"
                              (click)="selectWorktree(worktree)"
                              (dblclick)="switchToWorktree(worktree)"
                              (contextmenu)="openWorktreeContextMenu(worktree, $event)">
                             <i [class]="worktree.isMain ? 'fa fa-home' : worktree.isDetached ? 'fa fa-scissors' : 'fa fa-code-fork'"
                                [class.text-gray]="!isCurrent" class="worktree-icon small-icon"></i>
                             <span class="ellipsis flex-1" [class.text-gray]="!isCurrent">
-                                {{ worktree.branch ?? 'HEAD' }}
+                                {{ subagentTask ?? worktree.branch ?? 'HEAD' }}
                             </span>
-                            <!-- One icon per LLM console open in the worktree: a spinner while it works -->
+                            <!-- One icon per LLM console or subagent in the worktree: a spinner while it works -->
                             @for (session of llmSessionsIn(worktree); track $index) {
                                 <span class="llm-session-icon" [title]="llmSessionLabel(session)" [class.run-in-gitgud]="llmSessions.isRunInGitgud(session)">
-                                    <i [class]="session.isBusy ? 'fa fa-spinner fa-spin' : 'fa fa-terminal'" class="small-icon"></i>
+                                    <i [class]="session.isBusy ? 'fa fa-spinner fa-spin' : session.subagent ? 'fa fa-check text-gray' : 'fa fa-terminal'" class="small-icon"></i>
                                 </span>
                             }
                             @let ab = aheadBehind.aheadBehindMap()[worktree.branch ?? ''];
