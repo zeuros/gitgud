@@ -11,6 +11,8 @@ pub enum Error {
     Io(std::io::Error),
     /// git's output didn't have the expected shape.
     Parse(String),
+    /// Another git process kept `index.lock` past the wait.
+    Locked(std::path::PathBuf),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -23,6 +25,10 @@ impl fmt::Display for Error {
             }
             Error::Io(error) => write!(f, "{error}"),
             Error::Parse(message) => write!(f, "unexpected git output: {message}"),
+            Error::Locked(_) => write!(
+                f,
+                "Another git process is running: its index.lock is still there (remove it if no git process is left)"
+            ),
         }
     }
 }
