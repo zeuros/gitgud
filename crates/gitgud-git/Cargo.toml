@@ -33,3 +33,7 @@ tempfile = "3"
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "log_status"
+harness = false

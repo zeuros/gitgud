@@ -7,8 +7,18 @@ use crate::{Git, Result};
 
 /// One commit's fields, separated by NUL: sha, short sha, summary, body, refs, source,
 /// author, committer, parents, trailers. Dates must be raw (`--date=raw`).
-const LOG_FORMAT: &str = "--format=%H%x00%h%x00%s%x00%b%x00%D%x00%S%x00%an <%ae> %ad%x00%cn <%ce> %cd%x00%P%x00%(trailers:unfold,only)";
+pub const LOG_FORMAT: &str = "--format=%H%x00%h%x00%s%x00%b%x00%D%x00%S%x00%an <%ae> %ad%x00%cn <%ce> %cd%x00%P%x00%(trailers:unfold,only)";
 const LOG_FIELD_COUNT: usize = 10;
+
+/// What `read_commits` appends to a command listing commits.
+pub const LOG_FORMAT_ARGS: [&str; 6] = [
+    "--date=raw",
+    "-z",
+    LOG_FORMAT,
+    "--no-show-signature",
+    "--no-color",
+    "--",
+];
 
 /// Commits of `revision_range` (or every ref given in `extra_args`) and HEAD, newest first.
 pub fn log(
@@ -32,14 +42,7 @@ pub fn log(
 /// Runs a git command listing commits (`log`, `stash list`…) and parses them.
 pub fn read_commits(git: &Git, args: &[&str]) -> Result<Vec<Commit>> {
     let mut all_args = args.to_vec();
-    all_args.extend([
-        "--date=raw",
-        "-z",
-        LOG_FORMAT,
-        "--no-show-signature",
-        "--no-color",
-        "--",
-    ]);
+    all_args.extend(LOG_FORMAT_ARGS);
     Ok(parse_log(&git.run(&all_args)?))
 }
 
