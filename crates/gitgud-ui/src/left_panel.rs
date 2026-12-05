@@ -1,5 +1,5 @@
 //! The left panel: branches, remotes, tags, stashes, worktrees and agents, in collapsible sections under a filter.
-//! A click selects the row's commit in the log; a double click (or Enter) checks out a local branch or switches
+//! A click selects the row's commit in the log; a double click (or Enter) checks out a branch or switches
 //! to a worktree. The arrows move through the rows, and collapse or expand them.
 
 mod background;
@@ -21,6 +21,7 @@ use gitgud_git::worktree::Worktree;
 use crate::agent_view::Agent;
 use crate::app::ViewContext;
 use crate::dialogs::Dialog;
+use crate::dialogs::diverged_branch::DivergedBranch;
 use crate::dialogs::new_agent::NewAgent;
 use crate::fonts;
 use crate::theme::Palette;
@@ -353,6 +354,7 @@ fn act(state: &mut LeftPanel, view: &mut ViewContext, node: &Node, interaction: 
                 None => view.git(&["checkout", &branch.name], Refresh::All),
             }
         }
+        Item::RemoteBranch(branch) => checkout_remote_branch(state, view, repo, &branch.name),
         Item::Worktree(worktree) | Item::AgentWorktree(worktree) => {
             switch_worktree(view, repo, &worktree.path)
         }
@@ -362,6 +364,44 @@ fn act(state: &mut LeftPanel, view: &mut ViewContext, node: &Node, interaction: 
             }
         }
         _ => {}
+    }
+}
+
+/// Checks out the local branch tracking a remote branch, creating it when there's none; one that diverged from
+/// it asks first how to reconcile.
+fn checkout_remote_branch(
+    state: &LeftPanel,
+    view: &mut ViewContext,
+    repo: &Repo,
+    remote_branch_name: &str,
+) {
+    let local_branch =
+        repo.data().branches.iter().find(|branch| {
+            branch.is_local() && branch.upstream.as_deref() == Some(remote_branch_name)
+        });
+    let Some(local_branch) = local_branch else {
+        let (_, branch_name) = remote_branch_name
+            .split_once('/')
+            .unwrap_or(("", remote_branch_name));
+        view.git(
+            &["checkout", "-b", branch_name, "--track", remote_branch_name],
+            Refresh::All,
+        );
+        return;
+    };
+    if let Some(worktree_path) = repo.other_worktree_of(&local_branch.name) {
+        view.act(Action::SwitchWorktree(worktree_path.into()));
+    } else if state
+        .background
+        .ahead_behind(&local_branch.name)
+        .is_some_and(|counts| counts.is_diverged())
+    {
+        view.open_dialog(Dialog::DivergedBranch(DivergedBranch::new(
+            &local_branch.name,
+            remote_branch_name,
+        )));
+    } else if !local_branch.is_head_pointed {
+        view.git(&["checkout", &local_branch.name], Refresh::All);
     }
 }
 
