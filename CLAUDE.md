@@ -7,6 +7,7 @@ This branch rewrites GitGud in Rust (`crates/`, plan in `docs/PLAN.md`). The 2.x
 - Read only what the prompt and the module map name: the stub `.rs`, its TS sources and their specs. Don't read `docs/PLAN.md`, the git history or other crates unless the prompt says to.
 - Write only the files you own. A shared line (a `mod` in `lib.rs`, a `Cargo.toml` dependency) is fine; name it in the report. No new crate unless the prompt allows it.
 - Port the TS spec first, as `#[cfg(test)] mod tests` in the same file.
+- No compatibility with 2.x: don't keep its file, keyring or JSON formats, names or quirks. Reuse its logic only where it's better than the clean Rust way.
 - Style: plain functions over data, small structs, no trait with a single implementation; readers are `fn branches(git: &Git) -> Result<Vec<Branch>>`. The naming and comment rules below apply.
 - Build only your crate, in the target dir shared by all worktrees:
 

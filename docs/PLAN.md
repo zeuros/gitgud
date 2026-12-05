@@ -9,6 +9,7 @@ GitGud moves from Tauri + Angular to a native egui app, on the long-lived `rust`
 - **Git:** the git CLI through the shell pool for reads and writes, porting the TS parsers. gix comes later (P10), one reader at a time, only where it is both measurably faster and simpler.
 - **Look:** a simple look-alike of today's UI, not pixel-perfect. Same layout; the theme keeps the palette (light and dark), the font, radii and spacing.
 - **GitCraft:** an independent app. Per piece, take GitCraft's code when it's better than the TS one, then cut it down to what GitGud does. Each borrowed piece is one commit naming its GitCraft source file. Borrowed code is GPL-3.0-only, so GitGud becomes GPL-3.0-only.
+- **No 2.x compatibility:** no import of 2.x settings or saved data, no matching formats; clean code first, reusing 2.x logic only where it's better.
 - **Style:** plain functions over data (`fn parse_log(&str) -> Vec<Commit>`) and small structs. No service layer, no trait without two implementations.
 - **Platforms:** Linux, Windows, macOS.
 - **Build:** cargo only, with an `xtask` crate. The `docs/` website stays plain HTML.
@@ -44,7 +45,7 @@ The core has no UI; the UI crate stays thin. `src-tauri` is excluded from the wo
 
 1. **Async.** Git work runs on a thread pool; each result goes through a channel, then `ctx.request_repaint()`. RxJS `switchMap` becomes a generation counter per query (status, log, branches): older results are dropped. Long CLI calls get a cancel token that kills the process.
 2. **State.** `GitRepositoryStore` and `CurrentRepoStore` become `Repos` and `CurrentRepo` in `gitgud-core`. `computed()` values become projections cached per revision. The UI reads `&State` and returns `Action`s, which the core applies.
-3. **Persistence.** JSON in the config dir (`directories`); eframe keeps the window state. On first launch, import the repo list and settings from the 2.x WebKit localStorage.
+3. **Persistence.** JSON in the config dir (`directories`); eframe keeps the window state.
 4. **Git.** Every call goes through the shell pool. Each reader is one function, `fn branches(git: &Git) -> Result<Vec<Branch>>`, so a later switch to gix stays local to it. Actions go through one function, as `gitAction` does, for history and undo. Credentials, `GIT_EDITOR=:`, the sequence editor and `detach_from_terminal` move over as they are.
    - Diffs: both versions come from `git show <rev>:<path>` and `rustext-diff` computes the hunks; no unified diff to parse. Partial staging writes the wanted content with `git hash-object -w` and `git update-index --cacheinfo`.
 5. **Refresh.** As today: working-tree batches refresh the status; git-state batches newer than the last log load run a full refresh; window focus refreshes status and rebase state.
@@ -96,7 +97,7 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 **P8. Packaging and release**
 - cargo-packager: deb, rpm, AppImage, msi/nsis, dmg. The Flatpak drops webkit2gtk (you write the manifest).
 - `cargo xtask version x.y.z` replaces `scripts/version.sh`.
-- Rewrite `ci.yml`, `release.yml`, `flatpak.yml`. Release 3.0.0, with the localStorage import tested on a real 2.x profile.
+- Rewrite `ci.yml`, `release.yml`, `flatpak.yml`. Release 3.0.0.
 
 **P9. Switchover**
 - Merge into main; delete `src/`, Angular/Node/Tauri config, `package.json`, `e2e/*.ts`; rewrite CLAUDE.md; refresh the website media.
