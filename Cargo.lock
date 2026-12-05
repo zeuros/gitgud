@@ -1231,6 +1231,9 @@ version = "3.0.0-dev"
 [[package]]
 name = "gitgud-git"
 version = "3.0.0-dev"
+dependencies = [
+ "tempfile",
+]
 
 [[package]]
 name = "gitgud-ui"
