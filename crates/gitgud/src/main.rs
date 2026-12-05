@@ -6,7 +6,18 @@ impl eframe::App for App {
     }
 }
 
+use gitgud_git::{credential, sequence_editor};
+
 fn main() -> eframe::Result {
+    // Git runs this binary as its credential helper and sequence editor.
+    if let Some(exit_code) =
+        credential::run_if_requested().or_else(sequence_editor::run_if_requested)
+    {
+        std::process::exit(exit_code);
+    }
+    sequence_editor::expose_binary_name();
+    credential::configure_git();
+
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("GitGud")

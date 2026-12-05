@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::git::NOOP_EDITOR;
-use crate::operation::absolute_git_dir;
+use crate::git_path::amend_from_file;
 use crate::{Error, Git, Result};
 
 pub const COPY_REBASE_TODO_TO: &str = "GITGUD_COPY_REBASE_TODO_TO";
@@ -31,16 +31,6 @@ pub fn commit_message_file(git_dir: &Path) -> PathBuf {
 /// Writes the message those amend lines read: to do before the rebase starts.
 pub fn write_commit_message(git_dir: &Path, message: &str) -> io::Result<()> {
     std::fs::write(commit_message_file(git_dir), message)
-}
-
-fn shell_quote(text: &str) -> String {
-    format!("'{}'", text.replace('\'', r"'\''"))
-}
-
-/// Todo line amending the current commit with the message in `file`, then deleting it.
-pub fn amend_from_file(file: &Path) -> String {
-    let file = shell_quote(&file.to_string_lossy());
-    format!("exec git commit --amend -F {file} && rm {file}")
 }
 
 /// Follows the line picking `sha` with an amend giving it the message of `write_commit_message`.
@@ -146,12 +136,12 @@ pub struct RebaseStatus {
 }
 
 pub fn rebase_in_progress(git: &Git) -> Result<bool> {
-    Ok(absolute_git_dir(git)?.join("rebase-merge").exists())
+    Ok(git.git_dirs()?.git_dir.join("rebase-merge").exists())
 }
 
 /// The stopped rebase, read from `rebase-merge`.
 pub fn rebase_status(git: &Git) -> Result<Option<RebaseStatus>> {
-    let rebase_dir = absolute_git_dir(git)?.join("rebase-merge");
+    let rebase_dir = git.git_dirs()?.git_dir.join("rebase-merge");
     if !rebase_dir.exists() {
         return Ok(None);
     }
@@ -179,7 +169,7 @@ pub fn interactive_rebase(
     if rebase_in_progress(git)? {
         return Err(io::Error::other("a rebase is already in progress").into());
     }
-    let todo_copy = absolute_git_dir(git)?.join(REBASE_TODO_COPY);
+    let todo_copy = git.git_dirs()?.git_dir.join(REBASE_TODO_COPY);
 
     // Emptied first: still empty afterwards, the editor never ran and git's error is reported.
     std::fs::write(&todo_copy, "")?;
@@ -350,14 +340,6 @@ mod tests {
     }
 
     #[test]
-    fn quotes_single_quotes_in_the_message_file_path() {
-        assert_eq!(
-            amend_from_file(Path::new("/it's/msg")),
-            r"exec git commit --amend -F '/it'\''s/msg' && rm '/it'\''s/msg'"
-        );
-    }
-
-    #[test]
     fn parses_a_todo_file_without_its_comments() {
         assert_eq!(
             parse_rebase_todo("pick a one\npick b two\n\n# Rebase a..b\n# Commands:\n"),
@@ -390,7 +372,7 @@ mod tests {
         let d = repo.commit("d", "d", "add d");
         let editor = sequence_editor_script(repo.root.path());
         let git = repo.git();
-        let git_dir = absolute_git_dir(&git).unwrap();
+        let git_dir = git.git_dirs().unwrap().git_dir;
         write_commit_message(&git_dir, "b, c and d").unwrap();
 
         let chain = strings(&[&d, &c, &b]);
@@ -432,7 +414,7 @@ mod tests {
     fn refuses_to_start_while_a_rebase_is_stopped() {
         let repo = TestRepo::new();
         let git = repo.git();
-        std::fs::create_dir(absolute_git_dir(&git).unwrap().join("rebase-merge")).unwrap();
+        std::fs::create_dir(git.git_dirs().unwrap().git_dir.join("rebase-merge")).unwrap();
         let result = interactive_rebase(&git, "HEAD", false, "true", |todo| todo);
         assert!(result.is_err());
     }

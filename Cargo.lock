@@ -1403,6 +1403,7 @@ version = "3.0.0-dev"
 dependencies = [
  "eframe",
  "egui",
+ "gitgud-git",
  "gitgud-ui",
 ]
 

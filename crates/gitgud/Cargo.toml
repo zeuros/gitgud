@@ -7,6 +7,7 @@ publish.workspace = true
 description = "A graphical Git client"
 
 [dependencies]
+gitgud-git.workspace = true
 gitgud-ui.workspace = true
 egui.workspace = true
 eframe.workspace = true

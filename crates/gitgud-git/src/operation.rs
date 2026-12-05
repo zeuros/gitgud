@@ -1,6 +1,6 @@
 //! The operation a worktree stopped in the middle of (rebase, cherry-pick, revert, merge).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::{Git, Result};
 
@@ -46,13 +46,7 @@ pub fn detect_operation_in_progress(git_dir: &Path) -> Option<GitOperation> {
 }
 
 pub fn operation_in_progress(git: &Git) -> Result<Option<GitOperation>> {
-    Ok(detect_operation_in_progress(&absolute_git_dir(git)?))
-}
-
-/// The worktree's own git dir: `<common dir>/worktrees/<name>` in a linked worktree.
-pub(crate) fn absolute_git_dir(git: &Git) -> Result<PathBuf> {
-    let output = git.run(&["rev-parse", "--absolute-git-dir"])?;
-    Ok(PathBuf::from(output.trim_end_matches(['\r', '\n'])))
+    Ok(detect_operation_in_progress(&git.git_dirs()?.git_dir))
 }
 
 #[cfg(test)]
@@ -178,7 +172,7 @@ mod tests {
             Some(GitOperation::Merge)
         );
         assert_eq!(operation_in_progress(&repo.git()).unwrap(), None);
-        let git_dir = absolute_git_dir(&linked).unwrap();
+        let git_dir = linked.git_dirs().unwrap().git_dir;
         assert!(git_dir.ends_with("worktrees/linked"), "{git_dir:?}");
         git_in(&linked_worktree_path, &["merge", "--abort"]);
     }

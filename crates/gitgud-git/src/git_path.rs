@@ -1,6 +1,6 @@
 //! Paths inside `.git`, which a linked worktree splits between its git dir and the common dir.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::shell_pool::shell_quote;
 
@@ -35,15 +35,13 @@ pub fn git_path(dirs: &GitDirs, name: &str) -> PathBuf {
 }
 
 /// Rebase todo line amending the current commit with the message in `file`, then deleting it.
-pub fn amend_from_file(file: &str) -> String {
-    let quoted = shell_quote(file);
+pub fn amend_from_file(file: &Path) -> String {
+    let quoted = shell_quote(&file.to_string_lossy());
     format!("exec git commit --amend -F {quoted} && rm {quoted}")
 }
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
     use super::*;
 
     fn worktree() -> GitDirs {
@@ -82,7 +80,7 @@ mod tests {
     #[test]
     fn amend_from_file_quotes_the_path_for_the_shell() {
         assert_eq!(
-            amend_from_file("/my repo/it's"),
+            amend_from_file(Path::new("/my repo/it's")),
             r"exec git commit --amend -F '/my repo/it'\''s' && rm '/my repo/it'\''s'"
         );
     }

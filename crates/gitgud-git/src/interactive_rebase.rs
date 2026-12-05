@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::rebase::amend_from_file;
+use crate::git_path::amend_from_file;
 use crate::{Git, Result};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
