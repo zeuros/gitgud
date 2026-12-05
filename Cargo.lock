@@ -1510,6 +1510,7 @@ dependencies = [
  "egui",
  "gitgud-core",
  "gitgud-git",
+ "jiff",
  "rustext-egui",
 ]
 

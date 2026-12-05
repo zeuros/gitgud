@@ -9,6 +9,7 @@ publish.workspace = true
 gitgud-core.workspace = true
 gitgud-git.workspace = true
 egui.workspace = true
+jiff = "1"
 rustext-egui.workspace = true
 
 [lints]
