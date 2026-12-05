@@ -3,6 +3,7 @@
 mod chips;
 mod columns;
 mod graph;
+pub mod menu;
 mod search;
 mod selection;
 
@@ -263,6 +264,8 @@ pub fn show(ui: &mut egui::Ui, state: &mut LogTable, view: &mut ViewContext) {
                         chips_hovered,
                     );
 
+                    menu::commit_menu(&response, repo, sha, view);
+                    crate::drag_drop::log_row(ui, &response, repo, sha, view);
                     if response.clicked() {
                         let modifiers = ui.input(|input| input.modifiers);
                         clicked = Some((

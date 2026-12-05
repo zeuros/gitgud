@@ -5,14 +5,17 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use gitgud_core::history::{CommandHistory, git_action};
 use gitgud_core::persistence::JsonFile;
+use gitgud_core::pty::PtySessions;
 use gitgud_core::refresh::{Notice, Refresher};
 use gitgud_core::repos::{Action, Refresh, Repos, SavedRepos};
 use gitgud_core::settings::Settings;
 use gitgud_git::Git;
 
+use crate::dialogs::{self, Dialog};
 use crate::toasts::{Toast, Toasts};
 use crate::{
-    commit_section, diff_view, left_panel, log_table, tabs, theme, titlebar, toolbar, welcome,
+    agent_view, commit_section, diff_view, left_panel, log_table, shortcuts, tabs, theme, titlebar,
+    toolbar, welcome,
 };
 
 /// What a view asks for; [`App`] carries it out after the frame's views are drawn.
@@ -26,6 +29,8 @@ pub enum UiAction {
         refresh: Refresh,
     },
     Refresh(Refresh),
+    /// Saves the settings and applies them.
+    SaveSettings(Box<Settings>),
 }
 
 /// What the views read and write while drawing one frame.
@@ -37,6 +42,10 @@ pub struct ViewContext<'a> {
     pub is_refreshing: bool,
     pub actions: &'a mut Vec<UiAction>,
     pub toasts: &'a mut Toasts,
+    /// The PTY sessions: agents and terminals started from GitGud.
+    pub ptys: &'a Arc<PtySessions>,
+    /// The dialog to open once the frame is drawn.
+    pub opened_dialog: &'a mut Option<Dialog>,
 }
 
 impl ViewContext<'_> {
@@ -50,6 +59,10 @@ impl ViewContext<'_> {
             refresh,
         });
     }
+
+    pub fn open_dialog(&mut self, dialog: Dialog) {
+        *self.opened_dialog = Some(dialog);
+    }
 }
 
 /// Each view's own state, kept between frames.
@@ -62,6 +75,9 @@ pub struct Views {
     pub log_table: log_table::LogTable,
     pub commit_section: commit_section::CommitSection,
     pub diff_view: diff_view::DiffViewState,
+    pub agent_view: agent_view::AgentView,
+    pub dialogs: dialogs::Dialogs,
+    pub shortcuts: shortcuts::Shortcuts,
 }
 
 struct GitActionEnded {
@@ -78,6 +94,7 @@ pub struct App {
     saved_repos_file: Option<JsonFile>,
     views: Views,
     toasts: Toasts,
+    ptys: Arc<PtySessions>,
 
     git_actions_running: usize,
     git_action_sender: Sender<GitActionEnded>,
@@ -93,6 +110,7 @@ impl App {
             .map(JsonFile::load)
             .unwrap_or_default();
         let repaint_ctx = ctx.clone();
+        let pty_repaint_ctx = ctx.clone();
         let (git_action_sender, git_action_receiver) = channel();
         let mut app = Self {
             repos: Repos::from_saved(saved),
@@ -102,6 +120,7 @@ impl App {
             saved_repos_file,
             views: Views::default(),
             toasts: Toasts::default(),
+            ptys: Arc::new(PtySessions::new(move || pty_repaint_ctx.request_repaint())),
             git_actions_running: 0,
             git_action_sender,
             git_action_receiver,
@@ -116,6 +135,7 @@ impl App {
         self.receive(ui.ctx());
 
         let mut actions = Vec::new();
+        let mut opened_dialog = None;
         let title = self.repos.current().map_or("GitGud".to_string(), |repo| {
             format!("{} — GitGud", repo.name)
         });
@@ -127,10 +147,13 @@ impl App {
             is_refreshing: self.refresher.is_refreshing() || self.git_actions_running > 0,
             actions: &mut actions,
             toasts: &mut self.toasts,
+            ptys: &self.ptys,
+            opened_dialog: &mut opened_dialog,
         };
         let views = &mut self.views;
         let palette = theme::palette(ui);
 
+        shortcuts::handle(ui, views, &mut view);
         tabs::show(ui, &mut views.tabs, &mut view);
         let showing_repo = view.repos.current().is_some() && !view.repos.is_new_tab_selected();
         if showing_repo {
@@ -161,6 +184,8 @@ impl App {
                             &mut view,
                             &mut views.commit_section.selected_file,
                         );
+                    } else if views.agent_view.is_open() {
+                        agent_view::show(ui, &mut views.agent_view, &mut view);
                     } else {
                         log_table::show(ui, &mut views.log_table, &mut view);
                     }
@@ -169,6 +194,10 @@ impl App {
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(palette.background))
                 .show(ui, |ui| welcome::show(ui, &mut views.welcome, &mut view));
+        }
+        dialogs::show(ui, &mut views.dialogs, &mut view);
+        if let Some(dialog) = opened_dialog {
+            views.dialogs.open = Some(dialog);
         }
         self.toasts.show(ui);
         titlebar::resize_edges(ui.ctx());
@@ -189,6 +218,11 @@ impl App {
         while let Ok(ended) = self.git_action_receiver.try_recv() {
             self.git_actions_running -= 1;
             if let Some(error) = ended.error {
+                if let Some(dialog) = dialogs::on_git_failed(&ended.args, &ended.refresh, &error) {
+                    self.views.dialogs.open = Some(dialog);
+                    self.refresher.refresh(&mut self.repos, ended.refresh);
+                    continue;
+                }
                 self.toasts.push(
                     Toast::error(format!(
                         "git {} failed",
@@ -218,6 +252,14 @@ impl App {
         match action {
             UiAction::Repos(action) => self.refresher.apply(&mut self.repos, action),
             UiAction::Refresh(refresh) => self.refresher.refresh(&mut self.repos, refresh),
+            UiAction::SaveSettings(settings) => {
+                if let Err(error) = settings.save() {
+                    self.toasts.push(
+                        Toast::error("Couldn't save the settings").with_detail(error.to_string()),
+                    );
+                }
+                self.settings = *settings;
+            }
             UiAction::Git { args, refresh } => {
                 let Some(repo) = self.repos.current() else {
                     return;

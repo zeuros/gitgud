@@ -1,13 +1,18 @@
 //! The egui views: reads the core's state, returns what the user did.
 
 pub mod app;
+pub mod dialogs;
+pub mod drag_drop;
 pub mod fonts;
 pub mod loader;
+pub mod shortcuts;
+pub mod terminal;
 pub mod theme;
 pub mod titlebar;
 pub mod toasts;
 
 // Views.
+pub mod agent_view;
 pub mod commit_section;
 pub mod diff_view;
 pub mod left_panel;

@@ -23,6 +23,7 @@ pub mod update_check;
 // Agents: LLM sessions, subagents, transcripts, agent worktrees.
 pub mod agent_worktree;
 pub mod agents;
+pub mod pty;
 pub mod transcript;
 
 #[cfg(test)]

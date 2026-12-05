@@ -3,6 +3,7 @@
 //! to a worktree. The arrows move through the rows, and collapse or expand them.
 
 mod background;
+pub mod menus;
 pub mod tree;
 
 use std::collections::{HashMap, HashSet};
@@ -153,6 +154,8 @@ pub fn show(ui: &mut Ui, state: &mut LeftPanel, view: &mut ViewContext) {
                 let mut clicked = None;
                 for row in &rows[range] {
                     let response = draw_row(ui, *row, &context);
+                    menus::row_menu(&response, row.node, view);
+                    crate::drag_drop::left_panel_row(ui, &response, row.node, view);
                     let on_caret = row.node.is_expandable()
                         && response.interact_pointer_pos().is_some_and(|pointer| {
                             pointer.x < response.rect.left() + caret_right(row.depth)
