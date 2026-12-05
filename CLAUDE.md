@@ -1,3 +1,44 @@
+## Rust rewrite: agent tasks
+
+This branch rewrites GitGud in Rust (`crates/`, plan in `docs/PLAN.md`). The 2.x sections below describe the TS sources being ported.
+
+### Working on a task in an agent worktree
+
+- Read only what the prompt and the module map name: the stub `.rs`, its TS sources and their specs. Don't read `docs/PLAN.md`, the git history or other crates unless the prompt says to.
+- Write only the files you own. A shared line (a `mod` in `lib.rs`, a `Cargo.toml` dependency) is fine; name it in the report. No new crate unless the prompt allows it.
+- Port the TS spec first, as `#[cfg(test)] mod tests` in the same file.
+- Style: plain functions over data, small structs, no trait with a single implementation; readers are `fn branches(git: &Git) -> Result<Vec<Branch>>`. The naming and comment rules below apply.
+- Build only your crate, in the target dir shared by all worktrees:
+
+  ```bash
+  export CARGO_TARGET_DIR="$(git rev-parse --path-format=absolute --git-common-dir)/cargo-target"
+  cargo test -p <crate> && cargo clippy -p <crate> --all-targets -- -D warnings
+  ```
+
+  Never `--workspace` or `--release`; don't run the app or e2e.
+- Commit on your worktree branch, one commit per area: gitmoji + conventional subject (`✨ feat(git): status reader and parser`), one body line at most. No rebase, merge or push.
+- Report in at most 10 lines: commit hashes and subjects, deviations from 2.x as bullets, open questions. Don't summarize the code.
+
+### Module map
+
+TS paths are under `src/app/` (`model/` is `lib/github-desktop/model/`).
+
+| `gitgud-git` modules | Sources |
+|---|---|
+| `shell_pool`, `git_path`, `error_message`, `credential`, `sequence_editor` (runner) | `src-tauri/src/{shell_pool,credential_helper,sequence_editor}.rs`, `services/git/{git-api,git-sign-in}.service.ts`, `utils/{git-path,error-message,git-credential}.utils*` |
+| `log`, `commit`, `commit_files`, `file_history` | `services/git/{log-reader,file-history-reader}.service.ts`, `lib/github-desktop/{log,commit-files-changes*}.ts`, `model/{commit,commit-identity}.ts`, `utils/{log-utils,file-history.utils}*` |
+| `branch`, `tag`, `remote`, `stash`, `worktree`, `permalink` | `services/git/{branch,tag,remote,stash,worktree}-reader.service.ts`, `model/{branch,display-ref}.ts`, `utils/{branch-utils,tag-utils,worktree-utils,permalink.utils}*` |
+| `status`, `operation`, `rebase`, `interactive_rebase`, `undo` (working tree) | `services/git/working-directory.service.ts`, `model/{status,workdir,change-set}.ts`, `utils/{operation-in-progress,rebase,undo}.utils*` |
+
+UI tasks (titlebar…) in `gitgud-ui` name their GitCraft source in the prompt.
+
+### Orchestrating agents
+
+- Prompts of a few lines: the task, the modules owned, anything the map lacks. Don't repeat the rules above.
+- `model: "sonnet"` for mechanical ports (parsers and their specs); the default model for design work (shell pool, titlebar, refresh pipeline, graph layout).
+- Group small areas into one agent; send follow-ups to a finished agent with `SendMessage` rather than spawning another.
+- Assembly: cherry-pick each agent branch onto `rust`, the runner first (others use `Git`), and resolve `lib.rs`/`Cargo.toml` conflicts. Then, with the same `CARGO_TARGET_DIR`, run `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` once. Remove the agent worktrees and branches afterwards.
+
 ## Commands
 
 The scripts are in `package.json`; what they don't tell:
