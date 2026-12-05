@@ -3,7 +3,7 @@
 use egui::RichText;
 use gitgud_git::status::{WorkDirStatus, WorkingDirectoryFileChange};
 
-use super::file_list::{ROW_HEIGHT, file_row, working_tree_icon};
+use super::file_list::{FileEntry, FileListView, show_files, view_toggle, working_tree_icon};
 use crate::theme;
 
 /// Which list a file is in.
@@ -45,16 +45,23 @@ pub fn git_args(action: &WorkingTreeAction) -> Option<Vec<String>> {
     Some(args.into_iter().map(str::to_string).collect())
 }
 
-fn header(ui: &mut egui::Ui, title: &str, count: usize, button: Option<&str>) -> bool {
+fn header(
+    ui: &mut egui::Ui,
+    title: &str,
+    count: usize,
+    button: Option<&str>,
+    view: &mut FileListView,
+) -> bool {
     let mut clicked = false;
     ui.horizontal(|ui| {
         ui.set_min_height(28.0);
         ui.strong(format!("{title} ({count})"));
-        if let Some(label) = button.filter(|_| count > 0) {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if let Some(label) = button.filter(|_| count > 0) {
                 clicked = ui.add(egui::Button::new(label).small()).clicked();
-            });
-        }
+            }
+            view_toggle(ui, view);
+        });
     });
     ui.separator();
     clicked
@@ -65,6 +72,7 @@ fn file_rows(
     files: &[WorkingDirectoryFileChange],
     list: FileList,
     selected_path: Option<&str>,
+    view: &mut FileListView,
     actions: &mut Vec<WorkingTreeAction>,
 ) {
     let button = match list {
@@ -72,35 +80,30 @@ fn file_rows(
         FileList::Unstaged => "Stage",
         FileList::Staged => "Unstage",
     };
-    egui::ScrollArea::vertical()
-        .id_salt(("working_tree_files", list as u8))
-        .auto_shrink([false, false])
-        .show_rows(ui, ROW_HEIGHT, files.len(), |ui, rows| {
-            for file in &files[rows] {
-                let row = file_row(
-                    ui,
-                    &file.path,
-                    file.old_path.as_deref(),
-                    working_tree_icon(file.kind),
-                    selected_path == Some(file.path.as_str()),
-                    Some(button),
-                );
-                if row.button_clicked {
-                    actions.push(match list {
-                        FileList::Conflicted | FileList::Unstaged => {
-                            WorkingTreeAction::Stage(file.path.clone())
-                        }
-                        FileList::Staged => WorkingTreeAction::Unstage(file.clone()),
-                    });
-                }
-                if row.clicked {
-                    actions.push(WorkingTreeAction::Select {
-                        path: file.path.clone(),
-                        list,
-                    });
-                }
+    let entries: Vec<FileEntry> = files
+        .iter()
+        .map(|file| FileEntry {
+            path: &file.path,
+            old_path: file.old_path.as_deref(),
+            icon: working_tree_icon(file.kind),
+        })
+        .collect();
+    let id_salt = format!("working_tree_files_{}", list as u8);
+    let response = show_files(ui, &id_salt, &entries, view, selected_path, Some(button));
+    if let Some(file) = response.button_clicked.map(|index| &files[index]) {
+        actions.push(match list {
+            FileList::Conflicted | FileList::Unstaged => {
+                WorkingTreeAction::Stage(file.path.clone())
             }
+            FileList::Staged => WorkingTreeAction::Unstage(file.clone()),
         });
+    }
+    if let Some(file) = response.clicked.map(|index| &files[index]) {
+        actions.push(WorkingTreeAction::Select {
+            path: file.path.clone(),
+            list,
+        });
+    }
 }
 
 fn panel_frame() -> egui::Frame {
@@ -112,6 +115,7 @@ pub fn show(
     ui: &mut egui::Ui,
     status: &WorkDirStatus,
     selected: Option<(&str, FileList)>,
+    view: &mut FileListView,
     form: impl FnOnce(&mut egui::Ui),
 ) -> Vec<WorkingTreeAction> {
     let palette = theme::palette(ui);
@@ -135,6 +139,9 @@ pub fn show(
                             .strong()
                             .color(palette.warning),
                     );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        view_toggle(ui, view);
+                    });
                 });
                 ui.separator();
                 file_rows(
@@ -142,6 +149,7 @@ pub fn show(
                     &status.conflicted,
                     FileList::Conflicted,
                     selected_in(FileList::Conflicted),
+                    view,
                     &mut actions,
                 );
             });
@@ -164,6 +172,7 @@ pub fn show(
                 "Unstaged files",
                 status.unstaged.len(),
                 Some("Stage all"),
+                view,
             ) {
                 actions.push(WorkingTreeAction::StageAll);
             }
@@ -172,6 +181,7 @@ pub fn show(
                 &status.unstaged,
                 FileList::Unstaged,
                 selected_in(FileList::Unstaged),
+                view,
                 &mut actions,
             );
         });
@@ -183,7 +193,7 @@ pub fn show(
             } else {
                 "Resolved files"
             };
-            if header(ui, title, status.staged.len(), Some("Unstage all")) {
+            if header(ui, title, status.staged.len(), Some("Unstage all"), view) {
                 actions.push(WorkingTreeAction::UnstageAll);
             }
             file_rows(
@@ -191,6 +201,7 @@ pub fn show(
                 &status.staged,
                 FileList::Staged,
                 selected_in(FileList::Staged),
+                view,
                 &mut actions,
             );
         });

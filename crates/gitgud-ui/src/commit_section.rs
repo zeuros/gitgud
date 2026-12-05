@@ -3,6 +3,7 @@
 mod commit_details;
 mod commit_form;
 mod file_list;
+mod file_tree;
 mod working_tree;
 
 use std::collections::HashMap;
@@ -35,6 +36,8 @@ pub enum SelectedFile {
 #[derive(Default)]
 pub struct CommitSection {
     pub selected_file: Option<SelectedFile>,
+    /// List or tree, and the collapsed folders, of every file list.
+    file_list_view: file_list::FileListView,
     /// Each repository's commit form.
     drafts: HashMap<PathBuf, CommitDraft>,
     changed_files: Loader<ChangeSet>,
@@ -208,7 +211,7 @@ fn show_working_tree(
         _ => None,
     };
     let mut form = commit_form::FormResponse::default();
-    let actions = working_tree::show(ui, status, selected, |ui| {
+    let actions = working_tree::show(ui, status, selected, &mut state.file_list_view, |ui| {
         form = commit_form::show(ui, &mut draft.message, readiness);
     });
 
@@ -291,6 +294,9 @@ fn show_changed_files(ui: &mut egui::Ui, state: &mut CommitSection) {
                     "files"
                 };
                 ui.strong(format!("{} {file_word} changed", change_set.files.len()));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    file_list::view_toggle(ui, &mut state.file_list_view);
+                });
                 if change_set.lines_added + change_set.lines_deleted > 0 {
                     ui.label(
                         RichText::new(format!("+{}", change_set.lines_added))
@@ -302,7 +308,13 @@ fn show_changed_files(ui: &mut egui::Ui, state: &mut CommitSection) {
                     );
                 }
             });
-            file_list::committed_files(ui, &change_set.files, selected_path.as_deref()).cloned()
+            file_list::committed_files(
+                ui,
+                &change_set.files,
+                &mut state.file_list_view,
+                selected_path.as_deref(),
+            )
+            .cloned()
         }
     };
     if let Some(file) = clicked {

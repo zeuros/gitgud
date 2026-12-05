@@ -1,15 +1,21 @@
-//! File rows: a status icon, the folder muted then the file name, and a button shown on hover.
+//! File rows, as a list or a tree: a status icon, the folder muted then the file name, and a button shown on hover.
+
+use std::collections::HashSet;
 
 use egui::text::{LayoutJob, TextFormat, TextWrapping};
-use egui::{Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, vec2};
+use egui::{
+    Align2, Color32, FontId, Key, Modifiers, Rect, RichText, Sense, Stroke, StrokeKind, vec2,
+};
 use gitgud_git::commit::{CommittedFileChange, FileStatus};
 use gitgud_git::status::FileStatusKind;
 
+use super::file_tree::{self, TreeRow};
 use crate::theme;
 
 pub const ROW_HEIGHT: f32 = 24.0;
 const ICON_WIDTH: f32 = 22.0;
 const BUTTON_WIDTH: f32 = 96.0;
+const INDENT_WIDTH: f32 = 14.0;
 
 /// A Font Awesome glyph and its color, as 2.x shows each status.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,6 +99,7 @@ pub struct RowResponse {
 }
 
 /// One file row filling the width; `button` is shown while the row is hovered.
+/// With a `tree_depth` the row is indented and shows the file name alone.
 pub fn file_row(
     ui: &mut egui::Ui,
     path: &str,
@@ -100,6 +107,7 @@ pub fn file_row(
     icon: StatusIcon,
     is_selected: bool,
     button: Option<&str>,
+    tree_depth: Option<usize>,
 ) -> RowResponse {
     let palette = theme::palette(ui);
     let (rect, response) =
@@ -114,8 +122,9 @@ pub fn file_row(
         Color32::TRANSPARENT
     };
     painter.rect(rect, 4.0, fill, Stroke::NONE, StrokeKind::Inside);
+    let indent = tree_depth.map_or(0.0, |depth| depth as f32 * INDENT_WIDTH);
     painter.text(
-        rect.left_center() + vec2(ICON_WIDTH / 2.0, 0.0),
+        rect.left_center() + vec2(indent + ICON_WIDTH / 2.0, 0.0),
         Align2::CENTER_CENTER,
         icon.glyph,
         FontId::proportional(12.0),
@@ -127,9 +136,13 @@ pub fn file_row(
     } else {
         0.0
     };
-    let text_left = rect.left() + ICON_WIDTH + 2.0;
+    let text_left = rect.left() + indent + ICON_WIDTH + 2.0;
     let text_width = (rect.right() - text_left - button_width - 4.0).max(0.0);
-    let (folder, file_name) = split_path(path);
+    let (folder, file_name) = if tree_depth.is_some() {
+        ("", split_path(path).1)
+    } else {
+        split_path(path)
+    };
     let font = egui::TextStyle::Body.resolve(ui.style());
     let name = if folder.is_empty() {
         file_name.to_string()
@@ -190,38 +203,257 @@ pub fn file_row(
     row
 }
 
+/// The list/tree toggle and the folders collapsed in the tree, kept between frames.
+#[derive(Default)]
+pub struct FileListView {
+    pub is_tree: bool,
+    /// Keyed by the list's `id_salt` and the folder's path.
+    collapsed_folder_keys: HashSet<(String, String)>,
+}
+
+/// A file to draw.
+pub struct FileEntry<'a> {
+    pub path: &'a str,
+    pub old_path: Option<&'a str>,
+    pub icon: StatusIcon,
+}
+
+/// What the user did in a file list; indexes are into the entries.
+#[derive(Default)]
+pub struct FilesResponse {
+    pub clicked: Option<usize>,
+    pub button_clicked: Option<usize>,
+}
+
+/// A small button switching between the list and the tree.
+pub fn view_toggle(ui: &mut egui::Ui, view: &mut FileListView) {
+    let (glyph, tooltip) = if view.is_tree {
+        ("\u{f0ca}", "Show files as a list")
+    } else {
+        ("\u{f0e8}", "Show files as a tree")
+    };
+    let toggle = ui
+        .add(egui::Button::new(RichText::new(glyph).small()).frame(false))
+        .on_hover_text(tooltip);
+    if toggle.clicked() {
+        view.is_tree = !view.is_tree;
+    }
+}
+
+fn folder_row(ui: &mut egui::Ui, label: &str, depth: usize, is_collapsed: bool) -> bool {
+    let palette = theme::palette(ui);
+    let (rect, response) =
+        ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::click());
+    let painter = ui.painter_at(rect);
+    if ui.rect_contains_pointer(rect) {
+        painter.rect(
+            rect,
+            4.0,
+            palette.row_hover,
+            Stroke::NONE,
+            StrokeKind::Inside,
+        );
+    }
+    let left = rect.left() + depth as f32 * INDENT_WIDTH;
+    let (caret, folder) = if is_collapsed {
+        ("\u{f054}", "\u{f07b}")
+    } else {
+        ("\u{f078}", "\u{f07c}")
+    };
+    painter.text(
+        egui::pos2(left + 8.0, rect.center().y),
+        Align2::CENTER_CENTER,
+        caret,
+        FontId::proportional(9.0),
+        palette.text_muted,
+    );
+    painter.text(
+        egui::pos2(left + ICON_WIDTH, rect.center().y),
+        Align2::CENTER_CENTER,
+        folder,
+        FontId::proportional(12.0),
+        palette.text_muted,
+    );
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    painter.text(
+        egui::pos2(left + ICON_WIDTH + 12.0, rect.center().y),
+        Align2::LEFT_CENTER,
+        label,
+        font,
+        palette.text_muted,
+    );
+    response.on_hover_text(label).clicked()
+}
+
+enum Visible {
+    Folder {
+        label: String,
+        folder_key: (String, String),
+        depth: usize,
+        is_collapsed: bool,
+    },
+    File {
+        index: usize,
+        tree_depth: Option<usize>,
+    },
+}
+
+/// The entries as a list, or as a tree with collapsible folders; the arrow keys, while the pointer is over the
+/// list, select the previous or next file.
+pub fn show_files(
+    ui: &mut egui::Ui,
+    id_salt: &str,
+    entries: &[FileEntry],
+    view: &mut FileListView,
+    selected_path: Option<&str>,
+    button: Option<&str>,
+) -> FilesResponse {
+    let visible: Vec<Visible> = if view.is_tree {
+        let paths: Vec<&str> = entries.iter().map(|entry| entry.path).collect();
+        let collapsed: HashSet<String> = view
+            .collapsed_folder_keys
+            .iter()
+            .filter(|(salt, _)| salt == id_salt)
+            .map(|(_, folder_path)| folder_path.clone())
+            .collect();
+        file_tree::rows(&paths, &collapsed)
+            .into_iter()
+            .map(|row| match row {
+                TreeRow::Folder {
+                    label,
+                    folder_path,
+                    depth,
+                    is_collapsed,
+                } => Visible::Folder {
+                    label,
+                    folder_key: (id_salt.to_string(), folder_path),
+                    depth,
+                    is_collapsed,
+                },
+                TreeRow::File {
+                    file_index, depth, ..
+                } => Visible::File {
+                    index: file_index,
+                    tree_depth: Some(depth),
+                },
+            })
+            .collect()
+    } else {
+        (0..entries.len())
+            .map(|index| Visible::File {
+                index,
+                tree_depth: None,
+            })
+            .collect()
+    };
+
+    let mut response = FilesResponse::default();
+    let area = egui::ScrollArea::vertical()
+        .id_salt(id_salt)
+        .auto_shrink([false, false])
+        .show_rows(ui, ROW_HEIGHT, visible.len(), |ui, rows| {
+            for row in &visible[rows] {
+                match row {
+                    Visible::Folder {
+                        label,
+                        folder_key,
+                        depth,
+                        is_collapsed,
+                    } => {
+                        if folder_row(ui, label, *depth, *is_collapsed)
+                            && !view.collapsed_folder_keys.remove(folder_key)
+                        {
+                            view.collapsed_folder_keys.insert(folder_key.clone());
+                        }
+                    }
+                    Visible::File { index, tree_depth } => {
+                        let entry = &entries[*index];
+                        let row = file_row(
+                            ui,
+                            entry.path,
+                            entry.old_path,
+                            entry.icon,
+                            selected_path == Some(entry.path),
+                            button,
+                            *tree_depth,
+                        );
+                        if row.button_clicked {
+                            response.button_clicked = Some(*index);
+                        }
+                        if row.clicked {
+                            response.clicked = Some(*index);
+                        }
+                    }
+                }
+            }
+        });
+
+    if response.clicked.is_none()
+        && ui.rect_contains_pointer(area.inner_rect)
+        && ui.memory(|memory| memory.focused().is_none())
+    {
+        let files: Vec<usize> = visible
+            .iter()
+            .filter_map(|row| match row {
+                Visible::File { index, .. } => Some(*index),
+                Visible::Folder { .. } => None,
+            })
+            .collect();
+        let current = files
+            .iter()
+            .position(|index| Some(entries[*index].path) == selected_path);
+        let step = ui.input_mut(|input| {
+            if input.consume_key(Modifiers::NONE, Key::ArrowDown) {
+                Some(1)
+            } else if input.consume_key(Modifiers::NONE, Key::ArrowUp) {
+                Some(-1)
+            } else {
+                None
+            }
+        });
+        if let Some(step) = step {
+            response.clicked =
+                next_file_position(current, step, files.len()).map(|position| files[position]);
+        }
+    }
+    response
+}
+
+/// Where an arrow key goes from `current` among `count` files: the first or last when nothing is selected.
+fn next_file_position(current: Option<usize>, step: isize, count: usize) -> Option<usize> {
+    if count == 0 {
+        return None;
+    }
+    Some(match current {
+        None if step > 0 => 0,
+        None => count - 1,
+        Some(position) => position.saturating_add_signed(step).min(count - 1),
+    })
+}
+
 /// The files a commit changed, `selected_path` highlighted; returns the clicked file.
 pub fn committed_files<'a>(
     ui: &mut egui::Ui,
     files: &'a [CommittedFileChange],
+    view: &mut FileListView,
     selected_path: Option<&str>,
 ) -> Option<&'a CommittedFileChange> {
-    let mut clicked = None;
-    egui::ScrollArea::vertical()
-        .id_salt("committed_files")
-        .auto_shrink([false, false])
-        .show_rows(ui, ROW_HEIGHT, files.len(), |ui, rows| {
-            for file in &files[rows] {
-                let old_path = match &file.status {
-                    FileStatus::Renamed { old_path } | FileStatus::Copied { old_path } => {
-                        Some(old_path.as_str())
-                    }
-                    _ => None,
-                };
-                let row = file_row(
-                    ui,
-                    &file.path,
-                    old_path,
-                    committed_icon(&file.status),
-                    selected_path == Some(file.path.as_str()),
-                    None,
-                );
-                if row.clicked {
-                    clicked = Some(file);
+    let entries: Vec<FileEntry> = files
+        .iter()
+        .map(|file| FileEntry {
+            path: &file.path,
+            old_path: match &file.status {
+                FileStatus::Renamed { old_path } | FileStatus::Copied { old_path } => {
+                    Some(old_path.as_str())
                 }
-            }
-        });
-    clicked
+                _ => None,
+            },
+            icon: committed_icon(&file.status),
+        })
+        .collect();
+    show_files(ui, "committed_files", &entries, view, selected_path, None)
+        .clicked
+        .map(|index| &files[index])
 }
 
 #[cfg(test)]
@@ -232,6 +464,16 @@ mod tests {
     fn splits_the_folder_from_the_file_name() {
         assert_eq!(split_path("src/app/main.rs"), ("src/app", "main.rs"));
         assert_eq!(split_path("README.md"), ("", "README.md"));
+    }
+
+    #[test]
+    fn arrow_keys_move_within_the_files() {
+        assert_eq!(next_file_position(None, 1, 3), Some(0));
+        assert_eq!(next_file_position(None, -1, 3), Some(2));
+        assert_eq!(next_file_position(Some(1), 1, 3), Some(2));
+        assert_eq!(next_file_position(Some(2), 1, 3), Some(2));
+        assert_eq!(next_file_position(Some(0), -1, 3), Some(0));
+        assert_eq!(next_file_position(None, 1, 0), None);
     }
 
     #[test]
