@@ -14,3 +14,8 @@ pub mod undo;
 
 #[cfg(test)]
 mod test_repo;
+// Settings, background fetch and update check.
+pub mod ahead_behind;
+pub mod auto_fetch;
+pub mod settings;
+pub mod update_check;
