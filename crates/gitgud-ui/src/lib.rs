@@ -18,6 +18,7 @@ pub mod diff_view;
 pub mod left_panel;
 pub mod log_table;
 pub mod merge_editor;
+pub mod reflog;
 pub mod tabs;
 pub mod toolbar;
 pub mod welcome;

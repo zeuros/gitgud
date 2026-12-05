@@ -1,5 +1,5 @@
 //! The toolbar above a repository: the checked out branch, push, pull, stash, pop, fetch, undo and redo,
-//! and the operation stopped in progress.
+//! the operation stopped in progress, the command history, settings and zoom.
 
 mod buttons;
 mod facts;
@@ -13,6 +13,11 @@ use gitgud_core::repos::{Refresh, Repo};
 
 use crate::app::{UiAction, ViewContext};
 use crate::dialogs::Dialog;
+use crate::dialogs::settings::SettingsDialog;
+use crate::dialogs::shell_history::ShellHistory;
+use crate::shortcuts::{
+    SETTINGS_SHORTCUT, SHELL_HISTORY_SHORTCUT, ZOOM_PERCENTS, set_zoom_percent,
+};
 use crate::toasts::Toast;
 use crate::{fonts, theme};
 use buttons::{
@@ -31,6 +36,8 @@ const REPEAT: &str = "\u{f01e}";
 const PLAY: &str = "\u{f04b}";
 const FORWARD: &str = "\u{f04e}";
 const TERMINAL: &str = "\u{f120}";
+const SEARCH: &str = "\u{f002}";
+const CHECK: &str = "\u{f00c}";
 
 /// The view's state kept between frames.
 #[derive(Default)]
@@ -54,6 +61,8 @@ pub fn show(ui: &mut Ui, state: &mut Toolbar, view: &mut ViewContext) {
     }
 
     let mut clicked = shortcut_pressed(ui);
+    let mut window_choice = None;
+    let zoom_percent = (view.settings.zoom_factor * 100.0).round() as u32;
     let palette = theme::palette(ui);
     egui::Panel::top("toolbar")
         .exact_size(HEIGHT)
@@ -74,7 +83,11 @@ pub fn show(ui: &mut Ui, state: &mut Toolbar, view: &mut ViewContext) {
                 if let Some(action) = buttons.show(ui) {
                     clicked = Some(action);
                 }
+                window_choice = window_buttons(ui);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if let Some(choice) = zoom_menu(ui, zoom_percent) {
+                        window_choice = Some(choice);
+                    }
                     if view.is_refreshing {
                         ui.add(Spinner::new().size(16.0))
                             .on_hover_text("Running git…");
@@ -83,6 +96,11 @@ pub fn show(ui: &mut Ui, state: &mut Toolbar, view: &mut ViewContext) {
             });
         });
 
+    match window_choice {
+        Some(WindowChoice::Dialog(dialog)) => view.open_dialog(*dialog),
+        Some(WindowChoice::ZoomPercent(percent)) => set_zoom_percent(view, percent),
+        None => {}
+    }
     let Some(action) = clicked else { return };
     if is_enabled(action, repo, &facts, state.running) {
         run(ui.ctx(), state, view, repo, action);
@@ -121,6 +139,57 @@ fn head_badge(ui: &mut Ui, repo: &Repo) {
         RichText::new(format!("{}  {head}", fonts::BRANCH))
             .family(egui::FontFamily::Name(fonts::SEMIBOLD.into())),
     );
+}
+
+/// What the window-wide buttons ask for.
+enum WindowChoice {
+    Dialog(Box<Dialog>),
+    ZoomPercent(u32),
+}
+
+/// The command history and settings buttons.
+fn window_buttons(ui: &mut Ui) -> Option<WindowChoice> {
+    let with_shortcut = |ui: &Ui, tooltip: &str, shortcut| {
+        format!("{tooltip} ({})", ui.ctx().format_shortcut(&shortcut))
+    };
+    let history_tooltip = with_shortcut(ui, "Git command history", SHELL_HISTORY_SHORTCUT);
+    if ui.button(TERMINAL).on_hover_text(history_tooltip).clicked() {
+        return Some(WindowChoice::Dialog(Box::new(Dialog::ShellHistory(
+            ShellHistory::default(),
+        ))));
+    }
+    let settings_tooltip = with_shortcut(ui, "Settings", SETTINGS_SHORTCUT);
+    if ui
+        .button(fonts::SETTINGS)
+        .on_hover_text(settings_tooltip)
+        .clicked()
+    {
+        return Some(WindowChoice::Dialog(Box::new(Dialog::Settings(
+            SettingsDialog::default(),
+        ))));
+    }
+    None
+}
+
+/// The zoom level, with a menu of the others.
+fn zoom_menu(ui: &mut Ui, zoom_percent: u32) -> Option<WindowChoice> {
+    let mut chosen = None;
+    ui.menu_button(format!("{SEARCH}  {zoom_percent}%"), |ui| {
+        for percent in ZOOM_PERCENTS {
+            let mark = if percent == zoom_percent {
+                CHECK
+            } else {
+                "   "
+            };
+            if ui.button(format!("{mark}  {percent}%")).clicked() {
+                chosen = Some(WindowChoice::ZoomPercent(percent));
+                ui.close();
+            }
+        }
+    })
+    .response
+    .on_hover_text("Zoom");
+    chosen
 }
 
 struct Buttons<'a> {
@@ -211,18 +280,6 @@ impl Buttons<'_> {
             REPEAT.into(),
             undo.redo_label.clone().unwrap_or("Nothing to redo".into()),
         );
-        button(
-            ui,
-            ToolbarAction::ShellHistory,
-            TERMINAL.into(),
-            "Git command history".into(),
-        );
-        button(
-            ui,
-            ToolbarAction::Settings,
-            fonts::SETTINGS.into(),
-            "Settings".into(),
-        );
         clicked
     }
 
@@ -288,8 +345,6 @@ fn run(
 ) {
     match action {
         ToolbarAction::Refresh => view.actions.push(UiAction::Refresh(Refresh::All)),
-        ToolbarAction::ShellHistory => view.open_dialog(Dialog::ShellHistory(Default::default())),
-        ToolbarAction::Settings => view.open_dialog(Dialog::Settings(Default::default())),
         ToolbarAction::Undo | ToolbarAction::Redo => {
             let git = repo.git();
             let history = Arc::clone(view.history);
