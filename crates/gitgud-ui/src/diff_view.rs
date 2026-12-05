@@ -3,12 +3,31 @@
 pub mod blame;
 pub mod file_history;
 pub mod hunk_actions;
+mod image_view;
+mod lines;
+mod text_view;
 
-use gitgud_git::diff::{DiffSide, DiffSides};
+use std::sync::Arc;
+
+use egui::{Align, Key, Layout, RichText};
+use gitgud_core::repos::{Action, DiffView};
+use gitgud_git::Git;
+use gitgud_git::diff::{DiffSide, DiffSides, FileDiff, TextDiff, file_diff};
 
 use crate::app::ViewContext;
 use crate::commit_section::{FileList, SelectedFile};
-use crate::merge_editor;
+use crate::loader::Loader;
+use crate::{fonts, merge_editor, theme};
+use image_view::{ImageSide, ImageView, format_size};
+use lines::{DisplayText, display_text};
+use text_view::{ShownText, TextView};
+
+const DIFF_ICON: &str = "\u{f0ec}";
+const BLAME_ICON: &str = "\u{f007}";
+const HISTORY_ICON: &str = "\u{f1da}";
+const SPLIT_ICON: &str = "\u{f0db}";
+const INLINE_ICON: &str = "\u{f036}";
+const HUNK_ICON: &str = "\u{f03a}";
 
 /// What the panel shows for the selected file.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -26,6 +45,55 @@ pub struct DiffViewState {
     pub blame: blame::BlameView,
     pub history: file_history::FileHistoryView,
     pub merge_editor: merge_editor::MergeEditor,
+    /// The file `tool` was chosen for: another file opens on its diff.
+    tool_file: Option<SelectedFile>,
+    loader: Loader<Arc<Content>>,
+    /// The diff drawn, kept while a newer one loads.
+    shown: Option<ShownDiff>,
+    /// Counts the diffs shown: what was built from an older one is outdated.
+    generation: u64,
+    text_view: TextView,
+    image_view: ImageView,
+}
+
+struct ShownDiff {
+    file: SelectedFile,
+    content: Arc<Content>,
+}
+
+/// A file's diff, ready to draw.
+enum Content {
+    Text { diff: TextDiff, text: DisplayText },
+    Image { before: ImageSide, after: ImageSide },
+    Binary { before_size: u64, after_size: u64 },
+    TooLarge { size: u64 },
+}
+
+impl Content {
+    fn prepare(file_diff: FileDiff) -> Self {
+        match file_diff {
+            FileDiff::Text(diff) => Content::Text {
+                text: display_text(&diff),
+                diff,
+            },
+            FileDiff::Image { before, after } => Content::Image {
+                before: image_view::decode(&before),
+                after: image_view::decode(&after),
+            },
+            FileDiff::Binary {
+                before_size,
+                after_size,
+            } => Content::Binary {
+                before_size,
+                after_size,
+            },
+            FileDiff::TooLarge { size } => Content::TooLarge { size },
+        }
+    }
+
+    fn is_text(&self) -> bool {
+        matches!(self, Content::Text { .. })
+    }
 }
 
 /// Which versions of the file the diff compares.
@@ -71,11 +139,211 @@ pub fn show(
         merge_editor::show(ui, &mut state.merge_editor, view, path);
         return;
     }
+    if state.tool_file.as_ref() != Some(&file) {
+        state.tool = Tool::Diff;
+        state.tool_file = Some(file.clone());
+    }
+    let Some(repo) = view.repos.current() else {
+        return;
+    };
+    let diff_view = repo.diff_view;
+    let revision = match file {
+        SelectedFile::WorkingTree { .. } => repo.revision(),
+        SelectedFile::Committed(_) => 0,
+    };
+    let key = format!("{}\n{file:?}\n{revision}", repo.cwd().display());
+    load(ui.ctx(), state, &file, repo.git(), key);
+
+    let content = state
+        .shown
+        .as_ref()
+        .filter(|shown| shown.file == file)
+        .map(|shown| Arc::clone(&shown.content));
+    if header(ui, state, view, &file, content.as_deref(), diff_view) {
+        *selected_file = None;
+        return;
+    }
+
     match state.tool {
-        Tool::Diff => {
-            ui.weak("Diff");
-        }
+        Tool::Diff => body(ui, state, view, &file, content.as_deref(), diff_view),
         Tool::Blame => blame::show(ui, &mut state.blame, view, &file),
         Tool::History => file_history::show(ui, &mut state.history, view, &file),
+    }
+    hunk_actions::show_discard_confirmation(ui, view);
+}
+
+fn file_path(file: &SelectedFile) -> &str {
+    match file {
+        SelectedFile::WorkingTree { path, .. } => path,
+        SelectedFile::Committed(file) => &file.path,
+    }
+}
+
+/// Loads the diff for `key`, which changes with the file and, for a working tree file, at each refresh.
+fn load(
+    ctx: &egui::Context,
+    state: &mut DiffViewState,
+    file: &SelectedFile,
+    git: Git,
+    key: String,
+) {
+    if !state.loader.is_for(&key) {
+        let path = file_path(file).to_string();
+        let sides = diff_sides(file);
+        state.loader.load(ctx, key, move || {
+            file_diff(&git, &path, &sides)
+                .map(|file_diff| Arc::new(Content::prepare(file_diff)))
+                .map_err(|error| error.to_string())
+        });
+    }
+
+    let Some(Ok(content)) = state.loader.result() else {
+        return;
+    };
+    let is_new = state
+        .shown
+        .as_ref()
+        .is_none_or(|shown| !Arc::ptr_eq(&shown.content, content));
+    if is_new {
+        let content = Arc::clone(content);
+        let same_file = state
+            .shown
+            .as_ref()
+            .is_some_and(|shown| shown.file == *file);
+        state.shown = Some(ShownDiff {
+            file: file.clone(),
+            content,
+        });
+        state.generation += 1;
+        state.text_view.on_new_diff(same_file);
+    }
+}
+
+/// The path, the diff view and tool toggles, and the close button; returns whether it was closed.
+fn header(
+    ui: &mut egui::Ui,
+    state: &mut DiffViewState,
+    view: &mut ViewContext,
+    file: &SelectedFile,
+    content: Option<&Content>,
+    diff_view: DiffView,
+) -> bool {
+    let palette = theme::palette(ui);
+    let mut close = ui.input(|input| input.key_pressed(Key::Escape))
+        && ui.memory(|memory| memory.focused().is_none())
+        && !egui::Popup::is_any_open(ui.ctx());
+    egui::Frame::new()
+        .fill(palette.chrome)
+        .inner_margin(egui::Margin::symmetric(8, 4))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(DIFF_ICON).color(palette.text_muted));
+                let path = file_path(file);
+                ui.add(egui::Label::new(path).truncate())
+                    .on_hover_text(path);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui
+                        .add(egui::Button::new(fonts::CLOSE).small())
+                        .on_hover_text("Close (Esc)")
+                        .clicked()
+                    {
+                        close = true;
+                    }
+                    let mut toggle = |ui: &mut egui::Ui, tool: Tool, label: String| {
+                        if ui
+                            .add(egui::Button::selectable(state.tool == tool, label).small())
+                            .clicked()
+                        {
+                            state.tool = if state.tool == tool { Tool::Diff } else { tool };
+                        }
+                    };
+                    toggle(ui, Tool::History, format!("{HISTORY_ICON} History"));
+                    if content.is_none_or(Content::is_text) {
+                        toggle(ui, Tool::Blame, format!("{BLAME_ICON} Blame"));
+                    }
+                    if state.tool == Tool::Diff && content.is_some_and(Content::is_text) {
+                        ui.separator();
+                        // Right to left: the last one first.
+                        for (option, label) in [
+                            (DiffView::Hunk, format!("{HUNK_ICON} Hunk")),
+                            (DiffView::Inline, format!("{INLINE_ICON} Inline")),
+                            (DiffView::Split, format!("{SPLIT_ICON} Split")),
+                        ] {
+                            if ui
+                                .add(egui::Button::selectable(diff_view == option, label).small())
+                                .clicked()
+                                && diff_view != option
+                            {
+                                view.act(Action::SetDiffView(option));
+                            }
+                        }
+                    }
+                });
+            });
+        });
+    close
+}
+
+/// The diff, or why it isn't shown.
+fn body(
+    ui: &mut egui::Ui,
+    state: &mut DiffViewState,
+    view: &mut ViewContext,
+    file: &SelectedFile,
+    content: Option<&Content>,
+    diff_view: DiffView,
+) {
+    let Some(content) = content else {
+        let error = match state.loader.result() {
+            Some(Err(error)) => Some(error.clone()),
+            _ => None,
+        };
+        ui.centered_and_justified(|ui| match error {
+            Some(error) => {
+                ui.colored_label(theme::palette(ui).danger, error);
+            }
+            None => {
+                ui.spinner();
+            }
+        });
+        return;
+    };
+    match content {
+        Content::Text { diff, text } => text_view::show(
+            ui,
+            &mut state.text_view,
+            view,
+            file,
+            ShownText {
+                diff,
+                text,
+                generation: state.generation,
+            },
+            diff_view,
+        ),
+        Content::Image { before, after } => {
+            image_view::show(ui, &mut state.image_view, before, after, state.generation)
+        }
+        Content::Binary {
+            before_size,
+            after_size,
+        } => {
+            ui.centered_and_justified(|ui| {
+                ui.weak(format!(
+                    "Binary file ({} → {})",
+                    format_size(*before_size),
+                    format_size(*after_size)
+                ));
+            });
+        }
+        Content::TooLarge { size } => {
+            ui.centered_and_justified(|ui| {
+                ui.weak(format!(
+                    "File too large to display ({})",
+                    format_size(*size)
+                ));
+            });
+        }
     }
 }
