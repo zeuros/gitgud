@@ -11,6 +11,7 @@ gitgud-git.workspace = true
 egui.workspace = true
 jiff = "1"
 rustext-egui.workspace = true
+rfd = "0.18"
 
 [lints]
 workspace = true
