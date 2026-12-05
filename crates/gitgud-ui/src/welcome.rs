@@ -7,6 +7,8 @@ use egui::{Align2, Button, FontFamily, FontId, Id, Rect, RichText, Sense, Ui, po
 use gitgud_core::repos::{Action, FoundRepository, find_repository};
 
 use crate::app::ViewContext;
+use crate::dialogs::Dialog;
+use crate::dialogs::clone_repo::CloneRepo;
 use crate::toasts::Toast;
 use crate::{fonts, theme};
 
@@ -63,6 +65,14 @@ pub fn show(ui: &mut Ui, state: &mut Welcome, view: &mut ViewContext) {
             .clicked()
         {
             pick_folder(ui.ctx(), state);
+        }
+        ui.add_space(8.0);
+        if ui
+            .add(Button::new("Clone").min_size(vec2(140.0, 36.0)))
+            .on_hover_text("Clone a repository from a URL")
+            .clicked()
+        {
+            view.open_dialog(Dialog::CloneRepo(CloneRepo::default()));
         }
         ui.add_space(32.0);
 
