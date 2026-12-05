@@ -11,6 +11,7 @@ use gitgud_core::repos::{Action, Refresh, Repos, SavedRepos};
 use gitgud_core::settings::Settings;
 use gitgud_git::Git;
 
+use crate::agent_view::{Agent, AgentViewRequest};
 use crate::dialogs::{self, Dialog};
 use crate::toasts::{Toast, Toasts};
 use crate::{
@@ -46,6 +47,8 @@ pub struct ViewContext<'a> {
     pub ptys: &'a Arc<PtySessions>,
     /// The dialog to open once the frame is drawn.
     pub opened_dialog: &'a mut Option<Dialog>,
+    /// What to open or close in the agent view once the frame is drawn.
+    pub agent_view_request: &'a mut Option<AgentViewRequest>,
 }
 
 impl ViewContext<'_> {
@@ -62,6 +65,15 @@ impl ViewContext<'_> {
 
     pub fn open_dialog(&mut self, dialog: Dialog) {
         *self.opened_dialog = Some(dialog);
+    }
+
+    /// Shows the agent in place of the log.
+    pub fn open_agent(&mut self, agent: Agent) {
+        *self.agent_view_request = Some(AgentViewRequest::Open(Box::new(agent)));
+    }
+
+    pub fn close_agent(&mut self) {
+        *self.agent_view_request = Some(AgentViewRequest::Close);
     }
 }
 
@@ -136,6 +148,7 @@ impl App {
 
         let mut actions = Vec::new();
         let mut opened_dialog = None;
+        let mut agent_view_request = None;
         let title = self.repos.current().map_or("GitGud".to_string(), |repo| {
             format!("{} — GitGud", repo.name)
         });
@@ -149,6 +162,7 @@ impl App {
             toasts: &mut self.toasts,
             ptys: &self.ptys,
             opened_dialog: &mut opened_dialog,
+            agent_view_request: &mut agent_view_request,
         };
         let views = &mut self.views;
         let palette = theme::palette(ui);
@@ -198,6 +212,12 @@ impl App {
         dialogs::show(ui, &mut views.dialogs, &mut view);
         if let Some(dialog) = opened_dialog {
             views.dialogs.open = Some(dialog);
+        }
+        if let Some(request) = agent_view_request {
+            if matches!(request, AgentViewRequest::Open(_)) {
+                views.commit_section.selected_file = None;
+            }
+            views.agent_view.apply(ui.ctx(), request);
         }
         self.toasts.show(ui);
         titlebar::resize_edges(ui.ctx());

@@ -18,7 +18,10 @@ use gitgud_core::agents::{AgentStatus, LlmSession, agent_name, agent_status, wor
 use gitgud_core::repos::{Action, Refresh, Repo};
 use gitgud_git::worktree::Worktree;
 
+use crate::agent_view::Agent;
 use crate::app::ViewContext;
+use crate::dialogs::Dialog;
+use crate::dialogs::new_agent::NewAgent;
 use crate::fonts;
 use crate::theme::Palette;
 use background::Background;
@@ -41,6 +44,8 @@ const ARROW_DOWN: &str = "\u{f063}";
 const CARET_RIGHT: &str = "\u{f0da}";
 const CARET_DOWN: &str = "\u{f0d7}";
 const CIRCLE: &str = "\u{f111}";
+const PLUS: &str = "\u{f067}";
+const NEW_AGENT_BUTTON_WIDTH: f32 = 22.0;
 
 /// What the tree was built from: it's built again when one changes.
 #[derive(Clone, Debug, PartialEq)]
@@ -154,6 +159,9 @@ pub fn show(ui: &mut Ui, state: &mut LeftPanel, view: &mut ViewContext) {
                 let mut clicked = None;
                 for row in &rows[range] {
                     let response = draw_row(ui, *row, &context);
+                    if row.node.item == Item::Section(Section::Agents) {
+                        new_agent_button(ui, &response, palette, view);
+                    }
                     menus::row_menu(&response, row.node, view);
                     crate::drag_drop::left_panel_row(ui, &response, row.node, view);
                     let on_caret = row.node.is_expandable()
@@ -312,6 +320,19 @@ fn act(state: &mut LeftPanel, view: &mut ViewContext, node: &Node, interaction: 
         return;
     }
     let sha = commit_sha(&node.item, repo);
+    if let Item::Agent(session) = &node.item {
+        let worktree_path = worktree_of(session, repo)
+            .map_or_else(|| session.cwd.clone(), |worktree| worktree.path.clone());
+        let ptys = view.ptys.list();
+        view.open_agent(Agent::of_session(
+            session,
+            node.label.clone(),
+            worktree_path,
+            &ptys,
+        ));
+    } else if interaction == Interaction::Click && sha.is_some() {
+        view.close_agent();
+    }
     if interaction == Interaction::Click || node.is_expandable() {
         match sha {
             Some(sha) if interaction == Interaction::Click => {
@@ -400,6 +421,35 @@ struct RowLook {
     tooltip: Option<String>,
 }
 
+/// The "+" at the right of the agents section's row: starts an agent.
+fn new_agent_button(ui: &mut Ui, row: &egui::Response, palette: &Palette, view: &mut ViewContext) {
+    let rect = egui::Rect::from_center_size(
+        pos2(
+            row.rect.right() - 4.0 - NEW_AGENT_BUTTON_WIDTH / 2.0,
+            row.rect.center().y,
+        ),
+        vec2(NEW_AGENT_BUTTON_WIDTH, ROW_HEIGHT - 4.0),
+    );
+    let response = ui
+        .interact(rect, row.id.with("new_agent"), Sense::click())
+        .on_hover_text("New agent");
+    if response.hovered() {
+        ui.painter().rect_filled(rect, 4.0, palette.row_selected);
+    }
+    ui.painter().text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        PLUS,
+        FontId::new(12.0, FontFamily::Proportional),
+        palette.text_muted,
+    );
+    if response.clicked() {
+        view.open_dialog(Dialog::NewAgent(NewAgent::new(
+            view.settings.last_agent_cli.as_deref(),
+        )));
+    }
+}
+
 /// Where a row's caret ends, from the row's left.
 fn caret_right(depth: usize) -> f32 {
     6.0 + depth as f32 * INDENT + CARET_WIDTH
@@ -468,6 +518,9 @@ fn draw_row(ui: &mut Ui, row: Row, context: &RowContext) -> egui::Response {
     x += ICON_WIDTH + 4.0;
 
     let mut right = rect.right() - 8.0;
+    if node.item == Item::Section(Section::Agents) {
+        right -= NEW_AGENT_BUTTON_WIDTH;
+    }
     for badge in look.badges.iter().rev() {
         let galley = painter.layout_no_wrap(badge.text.clone(), small_font.clone(), badge.color);
         right -= galley.size().x;

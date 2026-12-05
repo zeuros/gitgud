@@ -35,6 +35,8 @@ pub struct Settings {
     /// Commit message styles the worktree agents are told to follow.
     pub agent_uses_gitmoji: bool,
     pub agent_uses_conventional_commits: bool,
+    /// The CLI the last new agent started with.
+    pub last_agent_cli: Option<String>,
 }
 
 impl Default for Settings {
@@ -47,6 +49,7 @@ impl Default for Settings {
             editor_command: DEFAULT_EDITOR_COMMAND.into(),
             agent_uses_gitmoji: false,
             agent_uses_conventional_commits: false,
+            last_agent_cli: None,
         }
     }
 }
