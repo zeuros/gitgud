@@ -53,8 +53,23 @@ impl CommandHistory {
 /// Runs a git command of the user: recorded in `history`, and journaled in the reflog of HEAD when it wouldn't show
 /// there otherwise (stashes, branches, tags), to be undoable.
 pub fn git_action(git: &Git, history: &CommandHistory, args: &[&str]) -> Result<String> {
+    git_action_with_env(git, history, args, &[])
+}
+
+/// [`git_action`] with variables added to git's environment, e.g. a credential from the sign-in dialog.
+pub fn git_action_with_env(
+    git: &Git,
+    history: &CommandHistory,
+    args: &[&str],
+    env: &[(String, String)],
+) -> Result<String> {
     undo::run_journaled(git, args, || {
-        let result = git.run(args);
+        // The pool's shells keep their environment: only a call with its own spawns a process.
+        let result = if env.is_empty() {
+            git.run(args)
+        } else {
+            git.run_with_env(args, env)
+        };
         history.record(args, git.cwd(), result.is_ok());
         result
     })

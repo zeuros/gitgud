@@ -22,10 +22,13 @@ pub enum ToolbarAction {
     SkipOperation,
     AbortOperation,
     Refresh,
+    ShellHistory,
+    Settings,
 }
 
 /// The keyboard shortcuts, the ones with Shift first: egui matches a shortcut whatever extra Shift is held.
-pub const SHORTCUTS: [(KeyboardShortcut, ToolbarAction); 9] = [
+pub const SHORTCUTS: [(KeyboardShortcut, ToolbarAction); 11] = [
+    (shift_command(Key::H), ToolbarAction::ShellHistory),
     (shift_command(Key::P), ToolbarAction::Pull),
     (shift_command(Key::F), ToolbarAction::Fetch),
     (shift_command(Key::S), ToolbarAction::Stash),
@@ -34,6 +37,7 @@ pub const SHORTCUTS: [(KeyboardShortcut, ToolbarAction); 9] = [
     (command(Key::P), ToolbarAction::Push),
     (command(Key::Z), ToolbarAction::Undo),
     (command(Key::Y), ToolbarAction::Redo),
+    (command(Key::Comma), ToolbarAction::Settings),
     (
         KeyboardShortcut::new(Modifiers::NONE, Key::F5),
         ToolbarAction::Refresh,
@@ -73,7 +77,10 @@ pub fn is_enabled(
     facts: &Facts,
     running: Option<ToolbarAction>,
 ) -> bool {
-    if action == ToolbarAction::Refresh {
+    if matches!(
+        action,
+        ToolbarAction::Refresh | ToolbarAction::ShellHistory | ToolbarAction::Settings
+    ) {
         return true;
     }
     if running.is_some() {
@@ -101,7 +108,7 @@ pub fn is_enabled(
         }),
         ToolbarAction::SkipOperation => operation.is_some_and(GitOperation::can_skip),
         ToolbarAction::AbortOperation => operation.is_some(),
-        ToolbarAction::Refresh => true,
+        ToolbarAction::Refresh | ToolbarAction::ShellHistory | ToolbarAction::Settings => true,
     }
 }
 
@@ -128,7 +135,11 @@ pub fn git_command(action: ToolbarAction, repo: &Repo) -> Option<(Vec<String>, R
         ToolbarAction::ContinueOperation => (strings(&[operation()?, "--continue"]), Refresh::All),
         ToolbarAction::SkipOperation => (strings(&[operation()?, "--skip"]), Refresh::All),
         ToolbarAction::AbortOperation => (strings(&[operation()?, "--abort"]), Refresh::All),
-        ToolbarAction::Undo | ToolbarAction::Redo | ToolbarAction::Refresh => return None,
+        ToolbarAction::Undo
+        | ToolbarAction::Redo
+        | ToolbarAction::Refresh
+        | ToolbarAction::ShellHistory
+        | ToolbarAction::Settings => return None,
     };
     Some(command)
 }

@@ -12,6 +12,7 @@ use egui::{Button, Margin, RichText, Spinner, Ui};
 use gitgud_core::repos::{Refresh, Repo};
 
 use crate::app::{UiAction, ViewContext};
+use crate::dialogs::Dialog;
 use crate::toasts::Toast;
 use crate::{fonts, theme};
 use buttons::{
@@ -29,6 +30,7 @@ const HISTORY: &str = "\u{f1da}";
 const REPEAT: &str = "\u{f01e}";
 const PLAY: &str = "\u{f04b}";
 const FORWARD: &str = "\u{f04e}";
+const TERMINAL: &str = "\u{f120}";
 
 /// The view's state kept between frames.
 #[derive(Default)]
@@ -209,6 +211,18 @@ impl Buttons<'_> {
             REPEAT.into(),
             undo.redo_label.clone().unwrap_or("Nothing to redo".into()),
         );
+        button(
+            ui,
+            ToolbarAction::ShellHistory,
+            TERMINAL.into(),
+            "Git command history".into(),
+        );
+        button(
+            ui,
+            ToolbarAction::Settings,
+            fonts::SETTINGS.into(),
+            "Settings".into(),
+        );
         clicked
     }
 
@@ -274,6 +288,8 @@ fn run(
 ) {
     match action {
         ToolbarAction::Refresh => view.actions.push(UiAction::Refresh(Refresh::All)),
+        ToolbarAction::ShellHistory => view.open_dialog(Dialog::ShellHistory(Default::default())),
+        ToolbarAction::Settings => view.open_dialog(Dialog::Settings(Default::default())),
         ToolbarAction::Undo | ToolbarAction::Redo => {
             let git = repo.git();
             let history = Arc::clone(view.history);

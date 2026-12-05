@@ -115,6 +115,20 @@ pub fn apply(ctx: &egui::Context) {
     ctx.set_style_of(Theme::Dark, style(true));
 }
 
+/// The egui theme a setting picks: the dark variants share the dark palette.
+pub fn preference(theme: gitgud_core::settings::Theme) -> egui::ThemePreference {
+    use gitgud_core::settings::Theme as SettingsTheme;
+    match theme {
+        SettingsTheme::System => egui::ThemePreference::System,
+        SettingsTheme::Light => egui::ThemePreference::Light,
+        SettingsTheme::Dark
+        | SettingsTheme::Forest
+        | SettingsTheme::Submarine
+        | SettingsTheme::Darcula
+        | SettingsTheme::Ember => egui::ThemePreference::Dark,
+    }
+}
+
 /// The whole style for one theme.
 pub fn style(dark: bool) -> egui::Style {
     let palette = if dark { &DARK } else { &LIGHT };

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use gitgud_core::history::{CommandHistory, git_action};
+use gitgud_core::history::{CommandHistory, git_action_with_env};
 use gitgud_core::persistence::JsonFile;
 use gitgud_core::pty::PtySessions;
 use gitgud_core::refresh::{Notice, Refresher};
@@ -33,6 +33,12 @@ pub enum UiAction {
     GitSteps {
         steps: Vec<Vec<String>>,
         refresh: Refresh,
+    },
+    /// [`UiAction::Git`] with variables added to git's environment, e.g. a credential from the sign-in dialog.
+    GitWithEnv {
+        args: Vec<String>,
+        refresh: Refresh,
+        env: Vec<(String, String)>,
     },
     Refresh(Refresh),
     /// Saves the settings and applies them.
@@ -153,6 +159,7 @@ impl App {
             git_action_receiver,
             was_focused: true,
         };
+        ctx.set_zoom_factor(app.settings.zoom_factor as f32);
         app.refresher.refresh(&mut app.repos, Refresh::All);
         app
     }
@@ -160,6 +167,7 @@ impl App {
     /// The whole window's content.
     pub fn show(&mut self, ui: &mut egui::Ui) {
         self.receive(ui.ctx());
+        ui.ctx().set_theme(theme::preference(self.settings.theme));
 
         let mut actions = Vec::new();
         let mut opened_dialog = None;
@@ -293,15 +301,27 @@ impl App {
                         Toast::error("Couldn't save the settings").with_detail(error.to_string()),
                     );
                 }
+                if settings.zoom_factor != self.settings.zoom_factor {
+                    ctx.set_zoom_factor(settings.zoom_factor as f32);
+                }
                 self.settings = *settings;
             }
-            UiAction::Git { args, refresh } => self.run_git(vec![args], refresh, ctx),
-            UiAction::GitSteps { steps, refresh } => self.run_git(steps, refresh, ctx),
+            UiAction::Git { args, refresh } => self.run_git(ctx, vec![args], refresh, Vec::new()),
+            UiAction::GitSteps { steps, refresh } => self.run_git(ctx, steps, refresh, Vec::new()),
+            UiAction::GitWithEnv { args, refresh, env } => {
+                self.run_git(ctx, vec![args], refresh, env)
+            }
         }
         self.save_repos();
     }
 
-    fn run_git(&mut self, steps: Vec<Vec<String>>, refresh: Refresh, ctx: &egui::Context) {
+    fn run_git(
+        &mut self,
+        ctx: &egui::Context,
+        steps: Vec<Vec<String>>,
+        refresh: Refresh,
+        env: Vec<(String, String)>,
+    ) {
         let Some(repo) = self.repos.current() else {
             return;
         };
@@ -318,7 +338,7 @@ impl App {
             };
             for args in steps {
                 let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
-                ended.error = git_action(&git, &history, &arg_refs)
+                ended.error = git_action_with_env(&git, &history, &arg_refs, &env)
                     .err()
                     .map(|error| error.to_string());
                 ended.args = args;
