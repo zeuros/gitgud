@@ -4,6 +4,7 @@ mod commit_details;
 mod commit_form;
 mod file_list;
 mod file_tree;
+pub mod menus;
 mod working_tree;
 
 use std::collections::HashMap;
@@ -122,6 +123,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut CommitSection, view: &mut ViewContext
     let Some(repo) = repos.current() else {
         return;
     };
+    menus::show_confirmation(ui, view);
     state.forget_selection_of_others(repo);
 
     let shas = &repo.selected_commit_shas;
@@ -137,7 +139,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut CommitSection, view: &mut ViewContext
         } else if let Some(commit) = repo.selected_commit() {
             show_commit(ui, state, view, repo, commit);
         } else if shas.len() > 1 {
-            show_commits(ui, state, repo);
+            show_commits(ui, state, view, repo);
         } else {
             ui.weak("No commit selected");
         }
@@ -211,9 +213,19 @@ fn show_working_tree(
         _ => None,
     };
     let mut form = commit_form::FormResponse::default();
-    let actions = working_tree::show(ui, status, selected, &mut state.file_list_view, |ui| {
-        form = commit_form::show(ui, &mut draft.message, readiness);
-    });
+    let mut row_menu = |response: &egui::Response, file: &_, list| {
+        menus::working_tree_file_menu(response, repo, file, list, view);
+    };
+    let actions = working_tree::show(
+        ui,
+        status,
+        selected,
+        &mut state.file_list_view,
+        &mut row_menu,
+        |ui| {
+            form = commit_form::show(ui, &mut draft.message, readiness);
+        },
+    );
 
     if form.toggled_amend {
         let head_message = head_sha
@@ -274,7 +286,12 @@ fn load_changed_files(
 }
 
 /// The loaded files, a spinner while they load; a click selects one.
-fn show_changed_files(ui: &mut egui::Ui, state: &mut CommitSection) {
+fn show_changed_files(
+    ui: &mut egui::Ui,
+    state: &mut CommitSection,
+    view: &mut ViewContext,
+    repo: &Repo,
+) {
     let palette = theme::palette(ui);
     let selected_path = state.selected_committed_path().map(str::to_string);
     let clicked = match state.changed_files.result() {
@@ -313,6 +330,7 @@ fn show_changed_files(ui: &mut egui::Ui, state: &mut CommitSection) {
                 &change_set.files,
                 &mut state.file_list_view,
                 selected_path.as_deref(),
+                |response, file| menus::committed_file_menu(response, repo, file, view),
             )
             .cloned()
         }
@@ -338,7 +356,7 @@ fn show_commit(
     load_changed_files(ui.ctx(), state, repo, vec![commit.sha.clone()], None);
     let action = commit_details::commit_details(ui, commit, |sha| repo.log_index_of(sha).is_some());
     ui.separator();
-    show_changed_files(ui, state);
+    show_changed_files(ui, state, view, repo);
     select_commit(view, action);
 }
 
@@ -392,11 +410,11 @@ fn show_stash(
         });
     }
     ui.separator();
-    show_changed_files(ui, state);
+    show_changed_files(ui, state, view, repo);
     select_commit(view, action);
 }
 
-fn show_commits(ui: &mut egui::Ui, state: &mut CommitSection, repo: &Repo) {
+fn show_commits(ui: &mut egui::Ui, state: &mut CommitSection, view: &mut ViewContext, repo: &Repo) {
     let commits = repo.selected_commits();
     // The log lists the newest first; the files are read oldest first.
     let shas: Vec<String> = commits
@@ -407,7 +425,7 @@ fn show_commits(ui: &mut egui::Ui, state: &mut CommitSection, repo: &Repo) {
     load_changed_files(ui.ctx(), state, repo, shas, None);
     commit_details::commits_overview(ui, &commits);
     ui.separator();
-    show_changed_files(ui, state);
+    show_changed_files(ui, state, view, repo);
 }
 
 #[cfg(test)]

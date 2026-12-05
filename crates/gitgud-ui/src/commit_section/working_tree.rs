@@ -74,6 +74,7 @@ fn file_rows(
     selected_path: Option<&str>,
     view: &mut FileListView,
     actions: &mut Vec<WorkingTreeAction>,
+    row_menu: &mut RowMenu,
 ) {
     let button = match list {
         FileList::Conflicted => "Mark resolved",
@@ -90,6 +91,9 @@ fn file_rows(
         .collect();
     let id_salt = format!("working_tree_files_{}", list as u8);
     let response = show_files(ui, &id_salt, &entries, view, selected_path, Some(button));
+    for (index, row_response) in &response.rows {
+        row_menu(row_response, &files[*index], list);
+    }
     if let Some(file) = response.button_clicked.map(|index| &files[index]) {
         actions.push(match list {
             FileList::Conflicted | FileList::Unstaged => {
@@ -106,6 +110,9 @@ fn file_rows(
     }
 }
 
+/// Draws a file row's context menu from its response.
+pub type RowMenu<'a> = dyn FnMut(&egui::Response, &WorkingDirectoryFileChange, FileList) + 'a;
+
 fn panel_frame() -> egui::Frame {
     egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 4))
 }
@@ -116,6 +123,7 @@ pub fn show(
     status: &WorkDirStatus,
     selected: Option<(&str, FileList)>,
     view: &mut FileListView,
+    row_menu: &mut RowMenu,
     form: impl FnOnce(&mut egui::Ui),
 ) -> Vec<WorkingTreeAction> {
     let palette = theme::palette(ui);
@@ -151,6 +159,7 @@ pub fn show(
                     selected_in(FileList::Conflicted),
                     view,
                     &mut actions,
+                    row_menu,
                 );
             });
     }
@@ -183,6 +192,7 @@ pub fn show(
                 selected_in(FileList::Unstaged),
                 view,
                 &mut actions,
+                row_menu,
             );
         });
     egui::CentralPanel::default()
@@ -203,6 +213,7 @@ pub fn show(
                 selected_in(FileList::Staged),
                 view,
                 &mut actions,
+                row_menu,
             );
         });
     actions

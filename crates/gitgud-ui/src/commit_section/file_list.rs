@@ -92,10 +92,11 @@ pub fn split_path(path: &str) -> (&str, &str) {
 }
 
 /// What the user did on a row.
-#[derive(Default)]
 pub struct RowResponse {
     pub clicked: bool,
     pub button_clicked: bool,
+    /// The row's own response, for its context menu.
+    pub response: egui::Response,
 }
 
 /// One file row filling the width; `button` is shown while the row is hovered.
@@ -183,6 +184,7 @@ pub fn file_row(
     let mut row = RowResponse {
         clicked: response.clicked(),
         button_clicked: false,
+        response: response.clone(),
     };
     if let Some(label) = button.filter(|_| is_hovered) {
         let button_rect = Rect::from_min_max(
@@ -223,6 +225,8 @@ pub struct FileEntry<'a> {
 pub struct FilesResponse {
     pub clicked: Option<usize>,
     pub button_clicked: Option<usize>,
+    /// The drawn file rows' responses, for their context menus.
+    pub rows: Vec<(usize, egui::Response)>,
 }
 
 /// A small button switching between the list and the tree.
@@ -383,6 +387,7 @@ pub fn show_files(
                         if row.clicked {
                             response.clicked = Some(*index);
                         }
+                        response.rows.push((*index, row.response));
                     }
                 }
             }
@@ -432,11 +437,13 @@ fn next_file_position(current: Option<usize>, step: isize, count: usize) -> Opti
 }
 
 /// The files a commit changed, `selected_path` highlighted; returns the clicked file.
+/// `row_menu` gets each drawn row's response.
 pub fn committed_files<'a>(
     ui: &mut egui::Ui,
     files: &'a [CommittedFileChange],
     view: &mut FileListView,
     selected_path: Option<&str>,
+    mut row_menu: impl FnMut(&egui::Response, &CommittedFileChange),
 ) -> Option<&'a CommittedFileChange> {
     let entries: Vec<FileEntry> = files
         .iter()
@@ -451,9 +458,11 @@ pub fn committed_files<'a>(
             icon: committed_icon(&file.status),
         })
         .collect();
-    show_files(ui, "committed_files", &entries, view, selected_path, None)
-        .clicked
-        .map(|index| &files[index])
+    let response = show_files(ui, "committed_files", &entries, view, selected_path, None);
+    for (index, row_response) in &response.rows {
+        row_menu(row_response, &files[*index]);
+    }
+    response.clicked.map(|index| &files[index])
 }
 
 #[cfg(test)]
