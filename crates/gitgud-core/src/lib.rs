@@ -5,3 +5,4 @@ pub mod persistence;
 pub mod refresh;
 pub mod repos;
 pub mod watcher;
+pub mod graph;
