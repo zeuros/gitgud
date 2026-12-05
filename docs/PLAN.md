@@ -84,10 +84,10 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 - [x] Blame, file history, commit file tree; merge editor with "save and mark resolved".
 
 **P5. Interactions and dialogs**
-- Context menus, drag and drop, the 14 dialogs, menu shortcuts, undo menu and reflog.
+- [x] Context menus, drag and drop, the 14 dialogs, menu shortcuts, undo menu and reflog.
 
 **P6. Agents and terminals**
-- PTY sessions that outlive a view; terminal widget from GitCraft; agent view, subagents under their worktrees.
+- [x] PTY sessions that outlive a view; terminal widget from GitCraft; agent view, subagents under their worktrees.
 
 **P7. E2E, videos, screenshots**
 - A `Driver` (click by label, type, key, wait for, read state) with a kittest/AccessKit implementation and a live one under Xvfb recorded with ffmpeg.
@@ -162,3 +162,22 @@ From P4:
 - **Diff view:** stays open when a working-tree file no longer has changes; 2.x closes it.
 - **Blame and history:** a click selects the commit in the log; 2.x opened that revision's diff.
 - **File tree:** no per-file line counts.
+
+From P5:
+
+- **Themes:** only System, Light and Dark; 2.x's Forest, Submarine, Darcula and Ember have no palette.
+- **Git binary path:** saved in the settings, but `Git::new` still runs plain `git`.
+- **Sign-in:** one dialog per failed action (2.x shared one per server); cancelling gives no error.
+- **Settings:** saved on the Save button only, not on close or blur as in 2.x; no Browse button for git.
+- **Push behind its upstream:** the push runs, and the dialog opens on git's rejection after fetching; 2.x checked ahead/behind first.
+- **Diverged branch:** opens only on true divergence; a branch only behind is checked out.
+- **Dialog jobs:** closing a dialog while its git job runs loses that job's toast and refresh.
+- **Two sequential git runners:** `UiAction::GitSteps` and the dialogs' `form`/`git_job` helpers. Merge them?
+
+From P6:
+
+- **Terminal path:** not run in the real app yet.
+- **Agent's PTY:** matched by CLI and folder, as `PtyInfo` has no pid.
+- **Not ported:** "Agent ended: remove the worktree?", "Wrap up", resuming an ended session, opening an agent in the user's terminal. `TemporaryWorktree` is unused.
+- **CLIs other than Claude:** gemini and qwen get the task with `-i`, the others as an argument; unchecked.
+- **Agent view:** stays open when switching repository tab; an agent not started from GitGud shows the status it had when opened.
