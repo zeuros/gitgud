@@ -1,8 +1,8 @@
-struct App;
+struct App(gitgud_ui::app::App);
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        gitgud_ui::show(ui);
+        self.0.show(ui);
     }
 }
 
@@ -32,7 +32,7 @@ fn main() -> eframe::Result {
         Box::new(|cc| {
             gitgud_ui::fonts::install(&cc.egui_ctx);
             gitgud_ui::theme::apply(&cc.egui_ctx);
-            Ok(Box::new(App))
+            Ok(Box::new(App(gitgud_ui::app::App::new(&cc.egui_ctx))))
         }),
     )
 }
