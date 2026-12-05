@@ -68,16 +68,16 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 - [x] Benchmarks: log and status on a large repo, against the current app.
 
 **P2. `gitgud-core`**, headless and unit-tested
-- Stores and persistence, refresh pipeline, watcher.
-- Graph layout (from `graph-layout.ts` with its spec).
-- Conflict prediction, undo, command history, interactive rebase/squash/fixup planning.
-- Auto-fetch, ahead/behind, update check, settings.
-- Agents: LLM sessions, subagents, transcripts, agent worktrees.
+- [x] Stores and persistence, refresh pipeline, watcher.
+- [x] Graph layout (from `graph-layout.ts` with its spec).
+- [x] Conflict prediction, undo, command history, interactive rebase/squash/fixup planning.
+- [x] Auto-fetch, ahead/behind, update check, settings.
+- [x] Agents: LLM sessions, subagents, transcripts, agent worktrees.
 
 **P3. UI shell**
-- Repo tabs and new-tab page, welcome screen, toolbar, left panel (branches, remotes, tags, stashes, worktrees, agents, keyboard navigation).
-- Log table: resizable columns, rows virtualized with `ScrollArea::show_rows`, graph drawn with `Painter`.
-- Search (Ctrl+F), commit section, toasts, splitters.
+- [x] Repo tabs and new-tab page, welcome screen, toolbar, left panel (branches, remotes, tags, stashes, worktrees, agents, keyboard navigation).
+- [x] Log table: resizable columns, rows virtualized with `ScrollArea::show_rows`, graph drawn with `Painter`.
+- [x] Search (Ctrl+F), commit section, toasts, splitters.
 
 **P4. Editors and diffs**
 - File diff, side-by-side and inline; stage, unstage and discard by hunk or line.
@@ -118,3 +118,38 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 - **Fork drift:** pinned to GitCraft's revisions, checked in CI.
 - **Graphics on Windows and macOS:** borrow GitCraft's eframe setup.
 - **Two codebases:** 2.x on main gets fixes only; features added there go into this plan.
+
+## Open questions
+
+To settle before the phase that needs them.
+
+From P0:
+
+- **CI never ran:** the Windows and macOS jobs are untested until the first push to `rust`. No apt step on Linux (eframe loads its libraries at runtime); add one if tests open real windows.
+- **Fork check:** downloads GitCraft's `Cargo.toml` from `ThyMystifiedSky/GitCraft` on `main`; it fails if that repo is renamed or made private. Pin it another way?
+- **Theme:** follows the system's; `Settings::theme` isn't applied yet. Wire it with the settings dialog (P5)?
+- **Fonts:** Nunito at 400, 600 and 700 only; no CJK or system-font fallback (GitCraft loads them with `fontdb`). Needed for 3.0? Font Awesome's minimize glyph sits low.
+- **Titlebar:** macOS gets the app's own buttons instead of the native traffic lights (2.x keeps them); no rounded window corners (needs a transparent window); no logo.
+
+From P1:
+
+- **Two file status enums:** `commit::FileStatus` (committed changes) and `status::FileStatusKind` (working tree). Unify them?
+- **Logical errors:** "a rebase is already in progress", "this stash no longer exists"… come back as `Error::Io(io::Error::other(..))`. Add an `Error` variant for them?
+- **Sign-in retry:** 2.x's `GitSignInService` (rerun a command with the credential once the user signs in) isn't ported; only auto-fetch uses `authentication_failure`. Where does it go: the core's git action runner, with the sign-in dialog in P5?
+- **Credentials and undo journal formats:** the keyring items and the undo journal's JSON still match 2.x. Keep them (2.x credentials keep working), or clean them up under "no 2.x compatibility"?
+- **Shell pool on Windows:** every call spawns a process, as in 2.x. Worth a pool there?
+- **Unix-only tests:** the real-git rebase tests and the "older git" undo test use shell or perl scripts. Port them to Windows?
+- **`remote_tags`:** fails instead of returning an empty list when the remote can't be reached; the caller decides. Is the refresher's handling right (no toast on every offline refresh)?
+
+From P3:
+
+- **Ahead/behind and agent sessions in the core:** the left panel and the toolbar each read ahead/behind on their own threads, and the left panel polls agent sessions every 3 s. Move both into `RepoData` and the refresher, before P6?
+- **Window drag on the tab strip:** dropped by the tabs; the titlebar is the only grab area left. Bring it back? And the new-tab page's background art?
+- **Log column widths:** kept for the session only. Save them across restarts (settings or eframe storage)?
+- **Toasts:** errors with a detail stay 10 s, the others 5 s. Keep, or keep errors until closed?
+- **Ctrl+Tab:** may also move egui's keyboard focus; check on screen.
+- **A folder that isn't a repository:** a warning toast; 2.x offered `git init`. Add it with the P5 dialogs?
+- **Double-click on a remote branch:** does nothing; 2.x checks it out (creating the local branch). Add it?
+- **Undo/redo:** run from the toolbar on its own thread. Make them a `UiAction`, like other git actions?
+- **Branch chips in the log:** a checkout menu and drag and drop, in P5?
+- **Commit section:** single file selection, no keyboard navigation in the file lists, initials instead of avatar images. Enough for 3.0?
