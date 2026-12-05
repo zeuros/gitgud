@@ -80,8 +80,8 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 - [x] Search (Ctrl+F), commit section, toasts, splitters.
 
 **P4. Editors and diffs**
-- File diff, side-by-side and inline; stage, unstage and discard by hunk or line.
-- Blame, file history, commit file tree; merge editor with "save and mark resolved".
+- [x] File diff, side-by-side and inline; stage, unstage and discard by hunk or line.
+- [x] Blame, file history, commit file tree; merge editor with "save and mark resolved".
 
 **P5. Interactions and dialogs**
 - Context menus, drag and drop, the 14 dialogs, menu shortcuts, undo menu and reflog.
@@ -153,3 +153,12 @@ From P3:
 - **Undo/redo:** run from the toolbar on its own thread. Make them a `UiAction`, like other git actions?
 - **Branch chips in the log:** a checkout menu and drag and drop, in P5?
 - **Commit section:** single file selection, no keyboard navigation in the file lists, initials instead of avatar images. Enough for 3.0?
+
+From P4:
+
+- **Git actions in parallel:** each `UiAction::Git` runs on its own thread, so two pushed one after the other can race (the merge editor works around it). Queue them per repository?
+- **Merge editor:** reads the conflict markers, so the base column needs `merge.conflictStyle` diff3 or zdiff3. Read the index stages (`:1:`, `:2:`, `:3:`) instead?
+- **Renamed files:** the diff's before side isn't read from the old path.
+- **Diff view:** stays open when a working-tree file no longer has changes; 2.x closes it.
+- **Blame and history:** a click selects the commit in the log; 2.x opened that revision's diff.
+- **File tree:** no per-file line counts.
