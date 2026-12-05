@@ -58,7 +58,7 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 - [x] CI on three OSes: clippy, tests, the egui fork check.
 - [x] Fonts: Nunito and an icon font (check licenses before bundling).
 - [x] Theme module: palette light and dark, font, radii, spacing.
-- [ ] Custom titlebar: `decorations(false)`, window controls, resize edges.
+- [x] Custom titlebar: `decorations(false)`, window controls, resize edges.
 
 **P1. `gitgud-git`**
 - Models: `Commit`, `Branch`, `Tag`, `Stash`, `Worktree`, `WorkingDirectoryFileChange`.
