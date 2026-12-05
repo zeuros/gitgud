@@ -29,6 +29,11 @@ pub enum UiAction {
         args: Vec<String>,
         refresh: Refresh,
     },
+    /// Runs git commands one after the other, as `Git` does, stopping at the first failure.
+    GitSteps {
+        steps: Vec<Vec<String>>,
+        refresh: Refresh,
+    },
     Refresh(Refresh),
     /// Saves the settings and applies them.
     SaveSettings(Box<Settings>),
@@ -59,6 +64,16 @@ impl ViewContext<'_> {
     pub fn git(&mut self, args: &[&str], refresh: Refresh) {
         self.actions.push(UiAction::Git {
             args: args.iter().map(|arg| arg.to_string()).collect(),
+            refresh,
+        });
+    }
+
+    pub fn git_steps(&mut self, steps: &[&[&str]], refresh: Refresh) {
+        self.actions.push(UiAction::GitSteps {
+            steps: steps
+                .iter()
+                .map(|args| args.iter().map(|arg| arg.to_string()).collect())
+                .collect(),
             refresh,
         });
     }
@@ -280,30 +295,40 @@ impl App {
                 }
                 self.settings = *settings;
             }
-            UiAction::Git { args, refresh } => {
-                let Some(repo) = self.repos.current() else {
-                    return;
-                };
-                let git: Git = repo.git();
-                let history = Arc::clone(&self.history);
-                let sender = self.git_action_sender.clone();
-                let repaint_ctx = ctx.clone();
-                self.git_actions_running += 1;
-                std::thread::spawn(move || {
-                    let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
-                    let error = git_action(&git, &history, &arg_refs)
-                        .err()
-                        .map(|error| error.to_string());
-                    let _ = sender.send(GitActionEnded {
-                        args,
-                        refresh,
-                        error,
-                    });
-                    repaint_ctx.request_repaint();
-                });
-            }
+            UiAction::Git { args, refresh } => self.run_git(vec![args], refresh, ctx),
+            UiAction::GitSteps { steps, refresh } => self.run_git(steps, refresh, ctx),
         }
         self.save_repos();
+    }
+
+    fn run_git(&mut self, steps: Vec<Vec<String>>, refresh: Refresh, ctx: &egui::Context) {
+        let Some(repo) = self.repos.current() else {
+            return;
+        };
+        let git: Git = repo.git();
+        let history = Arc::clone(&self.history);
+        let sender = self.git_action_sender.clone();
+        let repaint_ctx = ctx.clone();
+        self.git_actions_running += 1;
+        std::thread::spawn(move || {
+            let mut ended = GitActionEnded {
+                args: Vec::new(),
+                refresh,
+                error: None,
+            };
+            for args in steps {
+                let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
+                ended.error = git_action(&git, &history, &arg_refs)
+                    .err()
+                    .map(|error| error.to_string());
+                ended.args = args;
+                if ended.error.is_some() {
+                    break;
+                }
+            }
+            let _ = sender.send(ended);
+            repaint_ctx.request_repaint();
+        });
     }
 
     fn save_repos(&mut self) {

@@ -458,8 +458,12 @@ fn caret_right(depth: usize) -> f32 {
 fn draw_row(ui: &mut Ui, row: Row, context: &RowContext) -> egui::Response {
     let palette = context.palette;
     let node = row.node;
-    let (rect, response) =
-        ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::click());
+    let sense = if crate::drag_drop::is_left_panel_drag_source(&node.item) {
+        Sense::click_and_drag()
+    } else {
+        Sense::click()
+    };
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), sense);
     if !ui.is_rect_visible(rect) {
         return response;
     }

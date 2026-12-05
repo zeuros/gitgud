@@ -221,13 +221,18 @@ pub fn show(ui: &mut egui::Ui, state: &mut LogTable, view: &mut ViewContext) {
 
                 let mut clicked = None;
                 for row in rows.clone() {
-                    let (rect, response) =
-                        ui.allocate_exact_size(vec2(row_width, ROW_HEIGHT), Sense::click());
                     let sha = if row == 0 {
                         INDEX_ROW_SHA
                     } else {
                         commits[row - 1].sha.as_str()
                     };
+                    let sense = if crate::drag_drop::is_log_drag_source(repo, sha) {
+                        Sense::click_and_drag()
+                    } else {
+                        Sense::click()
+                    };
+                    let (rect, response) =
+                        ui.allocate_exact_size(vec2(row_width, ROW_HEIGHT), sense);
                     let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
                     if selected_shas.contains(sha) {
                         painter.rect_filled(rect, 0.0, palette.row_selected);
