@@ -12,7 +12,9 @@ use gitgud_git::{Git, Result};
 pub enum FetchResult {
     Fetched,
     /// The server wants a credential: a toast with a Sign in button, as the dialog waits for a fetch of the user's.
-    NeedsSignIn { server_url: String },
+    NeedsSignIn {
+        server_url: String,
+    },
     Failed(String),
 }
 

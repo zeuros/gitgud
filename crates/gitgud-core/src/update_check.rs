@@ -33,11 +33,21 @@ struct GithubRelease {
 /// What the running build is, to pick its package among a release's assets.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Target {
-    Windows { arm: bool },
-    MacOs { arm: bool },
-    LinuxAppImage { arm: bool },
-    LinuxRpm { arm: bool },
-    LinuxDeb { arm: bool },
+    Windows {
+        arm: bool,
+    },
+    MacOs {
+        arm: bool,
+    },
+    LinuxAppImage {
+        arm: bool,
+    },
+    LinuxRpm {
+        arm: bool,
+    },
+    LinuxDeb {
+        arm: bool,
+    },
     /// A dev build, a tarball, a Flatpak: only the release page applies.
     Other,
 }

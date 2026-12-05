@@ -16,6 +16,7 @@ pub mod shell_pool;
 // Log: commits, file history, commit files.
 pub mod commit;
 pub mod commit_files;
+pub mod diff;
 pub mod file_history;
 pub mod log;
 
@@ -28,8 +29,10 @@ pub mod tag;
 pub mod worktree;
 
 // Working tree and operations.
+pub mod conflict;
 pub mod interactive_rebase;
 pub mod operation;
+pub mod patch;
 pub mod rebase;
 pub mod status;
 pub mod undo;

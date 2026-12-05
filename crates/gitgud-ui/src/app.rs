@@ -11,7 +11,9 @@ use gitgud_core::settings::Settings;
 use gitgud_git::Git;
 
 use crate::toasts::{Toast, Toasts};
-use crate::{commit_section, left_panel, log_table, tabs, theme, titlebar, toolbar, welcome};
+use crate::{
+    commit_section, diff_view, left_panel, log_table, tabs, theme, titlebar, toolbar, welcome,
+};
 
 /// What a view asks for; [`App`] carries it out after the frame's views are drawn.
 #[derive(Clone, Debug, PartialEq)]
@@ -19,7 +21,10 @@ pub enum UiAction {
     Repos(Action),
     /// Runs git in the selected repository's worktree on a worker thread, recorded for history and undo.
     /// `refresh` is loaded once it ends; a failure is shown as a toast.
-    Git { args: Vec<String>, refresh: Refresh },
+    Git {
+        args: Vec<String>,
+        refresh: Refresh,
+    },
     Refresh(Refresh),
 }
 
@@ -56,6 +61,7 @@ pub struct Views {
     pub left_panel: left_panel::LeftPanel,
     pub log_table: log_table::LogTable,
     pub commit_section: commit_section::CommitSection,
+    pub diff_view: diff_view::DiffViewState,
 }
 
 struct GitActionEnded {
@@ -110,10 +116,9 @@ impl App {
         self.receive(ui.ctx());
 
         let mut actions = Vec::new();
-        let title = self
-            .repos
-            .current()
-            .map_or("GitGud".to_string(), |repo| format!("{} — GitGud", repo.name));
+        let title = self.repos.current().map_or("GitGud".to_string(), |repo| {
+            format!("{} — GitGud", repo.name)
+        });
         titlebar::show(ui, &title);
         let mut view = ViewContext {
             repos: &self.repos,
@@ -135,7 +140,9 @@ impl App {
                 .default_size(260.0)
                 .size_range(160.0..=600.0)
                 .frame(egui::Frame::new().fill(palette.background))
-                .show(ui, |ui| left_panel::show(ui, &mut views.left_panel, &mut view));
+                .show(ui, |ui| {
+                    left_panel::show(ui, &mut views.left_panel, &mut view)
+                });
             egui::Panel::right("commit_section")
                 .resizable(true)
                 .default_size(380.0)
@@ -146,7 +153,18 @@ impl App {
                 });
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(palette.background))
-                .show(ui, |ui| log_table::show(ui, &mut views.log_table, &mut view));
+                .show(ui, |ui| {
+                    if views.commit_section.selected_file.is_some() {
+                        diff_view::show(
+                            ui,
+                            &mut views.diff_view,
+                            &mut view,
+                            &mut views.commit_section.selected_file,
+                        );
+                    } else {
+                        log_table::show(ui, &mut views.log_table, &mut view);
+                    }
+                });
         } else {
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(palette.background))
@@ -171,11 +189,13 @@ impl App {
         while let Ok(ended) = self.git_action_receiver.try_recv() {
             self.git_actions_running -= 1;
             if let Some(error) = ended.error {
-                self.toasts.push(Toast::error(format!(
-                    "git {} failed",
-                    ended.args.first().map_or("", String::as_str)
-                ))
-                .with_detail(error));
+                self.toasts.push(
+                    Toast::error(format!(
+                        "git {} failed",
+                        ended.args.first().map_or("", String::as_str)
+                    ))
+                    .with_detail(error),
+                );
             }
             self.refresher.refresh(&mut self.repos, ended.refresh);
         }
@@ -199,7 +219,9 @@ impl App {
             UiAction::Repos(action) => self.refresher.apply(&mut self.repos, action),
             UiAction::Refresh(refresh) => self.refresher.refresh(&mut self.repos, refresh),
             UiAction::Git { args, refresh } => {
-                let Some(repo) = self.repos.current() else { return };
+                let Some(repo) = self.repos.current() else {
+                    return;
+                };
                 let git: Git = repo.git();
                 let history = Arc::clone(&self.history);
                 let sender = self.git_action_sender.clone();

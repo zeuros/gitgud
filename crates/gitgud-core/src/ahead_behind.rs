@@ -56,7 +56,13 @@ mod tests {
     #[test]
     fn parses_tab_separated_counts() {
         let counts = parse_counts("3\t0\n").unwrap();
-        assert_eq!(counts, AheadBehind { ahead: 3, behind: 0 });
+        assert_eq!(
+            counts,
+            AheadBehind {
+                ahead: 3,
+                behind: 0
+            }
+        );
         assert!(!counts.is_diverged());
     }
 

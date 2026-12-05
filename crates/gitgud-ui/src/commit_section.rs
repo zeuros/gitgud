@@ -7,7 +7,6 @@ mod working_tree;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, channel};
 
 use egui::RichText;
 use gitgud_core::repos::{Action, INDEX_ROW_SHA, Refresh, Repo};
@@ -19,6 +18,7 @@ pub use commit_form::CommitMessage;
 pub use working_tree::FileList;
 
 use crate::app::ViewContext;
+use crate::loader::Loader;
 use crate::theme;
 use commit_details::DetailsAction;
 use commit_form::CommitReadiness;
@@ -41,62 +41,6 @@ pub struct CommitSection {
     merge_message: Loader<String>,
     /// The repository and commits `selected_file` belongs to.
     selection_owner: (PathBuf, Vec<String>),
-}
-
-/// A value read off the UI thread, for the last key asked.
-struct Loader<T> {
-    key: Option<String>,
-    result: Option<Result<T, String>>,
-    receiver: Option<Receiver<Result<T, String>>>,
-}
-
-impl<T> Default for Loader<T> {
-    fn default() -> Self {
-        Self {
-            key: None,
-            result: None,
-            receiver: None,
-        }
-    }
-}
-
-impl<T: Send + 'static> Loader<T> {
-    fn is_for(&self, key: &str) -> bool {
-        self.key.as_deref() == Some(key)
-    }
-
-    /// Starts `load` on a worker thread, dropping what was loaded for another key.
-    fn load(
-        &mut self,
-        ctx: &egui::Context,
-        key: String,
-        load: impl FnOnce() -> Result<T, String> + Send + 'static,
-    ) {
-        let (sender, receiver) = channel();
-        let repaint_ctx = ctx.clone();
-        std::thread::spawn(move || {
-            let _ = sender.send(load());
-            repaint_ctx.request_repaint();
-        });
-        *self = Self {
-            key: Some(key),
-            result: None,
-            receiver: Some(receiver),
-        };
-    }
-
-    /// The value once loaded.
-    fn result(&mut self) -> Option<&Result<T, String>> {
-        if let Some(result) = self
-            .receiver
-            .as_ref()
-            .and_then(|receiver| receiver.try_recv().ok())
-        {
-            self.result = Some(result);
-            self.receiver = None;
-        }
-        self.result.as_ref()
-    }
 }
 
 /// A commit started from the form, until HEAD moves (it succeeded) or git ends without moving it.
