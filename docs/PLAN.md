@@ -62,10 +62,10 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 - [x] Custom titlebar: `decorations(false)`, window controls, resize edges.
 
 **P1. `gitgud-git`**
-- Models: `Commit`, `Branch`, `Tag`, `Stash`, `Worktree`, `WorkingDirectoryFileChange`.
-- Port the unit specs first: they're the specification.
-- Port the readers and parsers from `services/git/*-reader` and `lib/github-desktop`, and the utils: `log`, `branch`, `rebase`, `undo`, `operation-in-progress`, `git-path`, `worktree`, `git-credential`, `permalink`, `error-message`.
-- Benchmarks: log and status on a large repo, against the current app.
+- [x] Models: `Commit`, `Branch`, `Tag`, `Stash`, `Worktree`, `WorkingDirectoryFileChange`.
+- [x] Port the unit specs first: they're the specification.
+- [x] Port the readers and parsers from `services/git/*-reader` and `lib/github-desktop`, and the utils: `log`, `branch`, `rebase`, `undo`, `operation-in-progress`, `git-path`, `worktree`, `git-credential`, `permalink`, `error-message`.
+- [x] Benchmarks: log and status on a large repo, against the current app.
 
 **P2. `gitgud-core`**, headless and unit-tested
 - Stores and persistence, refresh pipeline, watcher.
