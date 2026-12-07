@@ -1,0 +1,254 @@
+//! The rows: their cells, chips and the graph, virtualized by the scroll area.
+
+use super::*;
+
+fn format_date(seconds: i64, time_zone: &TimeZone) -> String {
+    Timestamp::from_second(seconds)
+        .map(|timestamp| {
+            timestamp
+                .to_zoned_datetime(time_zone.clone())
+                .strftime(DATE_FORMAT)
+                .to_string()
+        })
+        .unwrap_or_default()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn show_row_cells(
+    painter: &Painter,
+    repo: &Repo,
+    row: usize,
+    rect: Rect,
+    cell: &dyn Fn(Rect, Column) -> Rect,
+    time_zone: &TimeZone,
+    palette: &Palette,
+    fade: &dyn Fn(Color32) -> Color32,
+) {
+    let body = FontId::proportional(theme::BODY_SIZE);
+    let Some(commit) = row
+        .checked_sub(1)
+        .and_then(|index| repo.data().logs.get(index))
+    else {
+        let (summary, color) = if repo.data().work_dir_status.has_changes() {
+            ("WIP", palette.text)
+        } else {
+            ("No changes in the working tree", palette.text_muted)
+        };
+        cell_text(
+            painter,
+            cell(rect, Column::Message),
+            summary,
+            body,
+            fade(color),
+        );
+        return;
+    };
+    cell_text(
+        painter,
+        cell(rect, Column::Message),
+        &commit.summary,
+        body.clone(),
+        fade(palette.text),
+    );
+    cell_text(
+        painter,
+        cell(rect, Column::Author),
+        &commit.author.name,
+        body,
+        fade(palette.text_muted),
+    );
+    cell_text(
+        painter,
+        cell(rect, Column::Date),
+        &format_date(commit.author.date_seconds, time_zone),
+        FontId::proportional(13.0),
+        fade(palette.text_muted),
+    );
+    cell_text(
+        painter,
+        cell(rect, Column::Sha),
+        &commit.short_sha,
+        FontId::monospace(12.0),
+        fade(palette.text_muted),
+    );
+}
+
+/// A clicked row and the modifiers held.
+pub(super) type RowClick = (usize, SelectModifiers);
+
+/// Draws the visible rows and the graph; returns the scroll area's output with the row clicked, if any.
+pub(super) fn show_rows(
+    ui: &mut egui::Ui,
+    state: &mut LogTable,
+    repo: &Repo,
+    widths: &[f32],
+    table_id: Id,
+    view: &mut ViewContext,
+) -> ScrollAreaOutput<Option<RowClick>> {
+    let palette = theme::palette(ui);
+    let dark = ui.visuals().dark_mode;
+    let commits = &repo.data().logs;
+    let row_count = commits.len() + 1;
+    let layout = state.graph.layout_for(repo);
+    let selected_shas = selected_shas(repo);
+    let search = state.search_bar.as_ref().map(|bar| &bar.search);
+    let time_zone = TimeZone::system();
+    let mut scroll_area = ScrollArea::vertical()
+        .id_salt(table_id.with("rows"))
+        .auto_shrink(false);
+    if let Some(offset) = state.scroll_request.take() {
+        scroll_area = scroll_area.vertical_scroll_offset(offset);
+    }
+
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::ZERO;
+        scroll_area.show_rows(ui, ROW_HEIGHT, row_count, |ui, rows| {
+            let log_top = ui.max_rect().top() - rows.start as f32 * ROW_HEIGHT;
+            let left = ui.max_rect().left();
+            let row_width = widths.iter().sum::<f32>().max(ui.available_width());
+            let mut column_left = left;
+            let column_x: Vec<(f32, f32)> = widths
+                .iter()
+                .map(|&width| {
+                    let x = (column_left, column_left + width);
+                    column_left += width;
+                    x
+                })
+                .collect();
+            let rows_look = RowsLook {
+                repo,
+                palette,
+                dark,
+                selected_shas: &selected_shas,
+                search,
+                time_zone: &time_zone,
+                layout,
+                column_x: &column_x,
+                row_width,
+            };
+            let mut clicked = None;
+            for row in rows.clone() {
+                clicked = show_row(ui, &rows_look, row, view).or(clicked);
+            }
+
+            let (graph_left, graph_right) = column_x[1];
+            let graph_rect =
+                Rect::from_x_y_ranges(graph_left..=graph_right, ui.clip_rect().y_range());
+            let graph_painter = ui
+                .painter()
+                .with_clip_rect(graph_rect.intersect(ui.clip_rect()));
+            graph::draw(
+                &graph_painter,
+                pos2(graph_left, log_top),
+                layout,
+                rows,
+                commits,
+                dark,
+                palette.background,
+            );
+            clicked
+        })
+    })
+    .inner
+}
+
+/// What every visible row is drawn with.
+struct RowsLook<'a> {
+    repo: &'a Repo,
+    palette: &'static Palette,
+    dark: bool,
+    selected_shas: &'a HashSet<&'a str>,
+    search: Option<&'a LogSearch>,
+    time_zone: &'a TimeZone,
+    layout: &'a GraphLayout,
+    /// Each column's left and right edges.
+    column_x: &'a [(f32, f32)],
+    row_width: f32,
+}
+
+impl RowsLook<'_> {
+    fn cell(&self, rect: Rect, column: Column) -> Rect {
+        let (left, right) = self.column_x[COLUMNS.iter().position(|&c| c == column).unwrap_or(0)];
+        Rect::from_x_y_ranges(left..=right, rect.y_range())
+    }
+}
+
+/// One row: background, cells, chips, menu and drag and drop; returns the click on it.
+fn show_row(
+    ui: &mut egui::Ui,
+    look: &RowsLook,
+    row: usize,
+    view: &mut ViewContext,
+) -> Option<RowClick> {
+    let RowsLook { repo, palette, .. } = *look;
+    let sha = row_sha(&repo.data().logs, row);
+    let sense = if crate::drag_drop::is_log_drag_source(repo, sha) {
+        Sense::click_and_drag()
+    } else {
+        Sense::click()
+    };
+    let (rect, response) = ui.allocate_exact_size(vec2(look.row_width, ROW_HEIGHT), sense);
+    let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    if look.selected_shas.contains(sha) {
+        painter.rect_filled(rect, 0.0, palette.row_selected);
+    } else if response.hovered() {
+        painter.rect_filled(rect, 0.0, palette.row_hover);
+    }
+    let dimmed = look.search.is_some_and(|search| search.is_dimmed(row));
+    let fade = |color: Color32| {
+        if dimmed {
+            color.gamma_multiply(DIMMED_ALPHA)
+        } else {
+            color
+        }
+    };
+    let cell = |rect: Rect, column: Column| look.cell(rect, column);
+    show_row_cells(
+        &painter,
+        repo,
+        row,
+        rect,
+        &cell,
+        look.time_zone,
+        palette,
+        &fade,
+    );
+
+    let lane = look
+        .layout
+        .rows
+        .get(row)
+        .map_or(0, |graph_row| graph_row.lane);
+    let chips_cell = look.cell(rect, Column::Chips);
+    let chips_hovered = response
+        .hover_pos()
+        .is_some_and(|pos| chips_cell.contains(pos));
+    let row_chips = if row == 0 {
+        Vec::new()
+    } else {
+        chips::chips_at(repo, sha)
+    };
+    chips::draw(
+        ui,
+        chips_cell,
+        &row_chips,
+        repo,
+        graph::lane_color(lane, look.dark),
+        palette,
+        chips_hovered,
+    );
+
+    menu::commit_menu(&response, repo, sha, view);
+    crate::drag_drop::log_row(ui, &response, repo, sha, view);
+    if !response.clicked() {
+        return None;
+    }
+    let modifiers = ui.input(|input| input.modifiers);
+    Some((
+        row,
+        SelectModifiers {
+            ctrl: modifiers.command,
+            shift: modifiers.shift,
+        },
+    ))
+}
