@@ -198,10 +198,11 @@ pub enum DetailsAction {
     SelectCommit(String),
 }
 
-/// One commit: SHA, message, author and committer, parents.
+/// One commit: SHA, `message_form`, author and committer, parents.
 pub fn commit_details(
     ui: &mut egui::Ui,
     commit: &Commit,
+    message_form: impl FnOnce(&mut egui::Ui),
     is_parent_in_log: impl Fn(&str) -> bool,
 ) -> Option<DetailsAction> {
     let palette = theme::palette(ui);
@@ -212,23 +213,7 @@ pub fn commit_details(
     });
     ui.separator();
 
-    ui.add(
-        egui::Label::new(
-            RichText::new(&commit.summary)
-                .strong()
-                .color(palette.text_strong),
-        )
-        .wrap(),
-    );
-    if !commit.body.trim().is_empty() {
-        egui::ScrollArea::vertical()
-            .id_salt("commit_body")
-            .max_height(160.0)
-            .auto_shrink([false, true])
-            .show(ui, |ui| {
-                ui.add(egui::Label::new(commit.body.trim()).wrap().selectable(true));
-            });
-    }
+    message_form(ui);
     ui.separator();
 
     let committer = (!commit.authored_by_committer()).then_some(&commit.committer);

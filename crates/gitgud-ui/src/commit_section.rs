@@ -5,6 +5,7 @@ mod commit_form;
 mod file_list;
 mod file_tree;
 pub mod menus;
+mod reword_form;
 mod working_tree;
 
 use std::collections::HashMap;
@@ -45,6 +46,7 @@ pub struct CommitSection {
     merge_message: Loader<String>,
     /// The repository and commits `selected_file` belongs to.
     selection_owner: (PathBuf, Vec<String>),
+    reword_form: reword_form::RewordForm,
 }
 
 /// A commit started from the form, until HEAD moves (it succeeded) or git ends without moving it.
@@ -357,7 +359,13 @@ fn show_commit(
     commit: &Commit,
 ) {
     load_changed_files(ui.ctx(), state, repo, vec![commit.sha.clone()], None);
-    let action = commit_details::commit_details(ui, commit, |sha| repo.log_index_of(sha).is_some());
+    let reword_form = &mut state.reword_form;
+    let action = commit_details::commit_details(
+        ui,
+        commit,
+        |ui| reword_form::show(ui, reword_form, view, commit),
+        |sha| repo.log_index_of(sha).is_some(),
+    );
     ui.separator();
     show_changed_files(ui, state, view, repo);
     select_commit(view, action);
