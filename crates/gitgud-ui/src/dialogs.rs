@@ -8,6 +8,7 @@ pub mod diverged_branch;
 pub mod edit_remote;
 mod form;
 pub mod git_job;
+pub mod init_repo;
 pub mod interactive_rebase;
 pub mod new_agent;
 pub mod prompt;
@@ -28,6 +29,7 @@ pub enum Dialog {
     SetUpstream(set_upstream::SetUpstream),
     CreateWorktree(create_worktree::CreateWorktree),
     CloneRepo(clone_repo::CloneRepo),
+    InitRepo(init_repo::InitRepo),
     BehindRemote(behind_remote::BehindRemote),
     DivergedBranch(diverged_branch::DivergedBranch),
     InteractiveRebase(interactive_rebase::InteractiveRebase),
@@ -47,6 +49,7 @@ impl Dialog {
             Dialog::SetUpstream(dialog) => dialog.title(),
             Dialog::CreateWorktree(_) => "Create worktree".into(),
             Dialog::CloneRepo(_) => "Clone repository".into(),
+            Dialog::InitRepo(_) => "Not a git repository".into(),
             Dialog::BehindRemote(_) => "Push rejected".into(),
             Dialog::DivergedBranch(_) => "Branch has diverged".into(),
             Dialog::InteractiveRebase(dialog) => dialog.title(),
@@ -76,6 +79,7 @@ impl Dialog {
             Dialog::SetUpstream(dialog) => dialog.show(ui, view),
             Dialog::CreateWorktree(dialog) => dialog.show(ui, view),
             Dialog::CloneRepo(dialog) => dialog.show(ui, view),
+            Dialog::InitRepo(dialog) => dialog.show(ui, view),
             Dialog::BehindRemote(dialog) => dialog.show(ui, view),
             Dialog::DivergedBranch(dialog) => dialog.show(ui, view),
             Dialog::InteractiveRebase(dialog) => dialog.show(ui, view),

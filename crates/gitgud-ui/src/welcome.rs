@@ -14,7 +14,7 @@ use gitgud_core::repos::{Action, FoundRepository, find_repository};
 use crate::app::ViewContext;
 use crate::dialogs::Dialog;
 use crate::dialogs::clone_repo::CloneRepo;
-use crate::toasts::Toast;
+use crate::dialogs::init_repo::InitRepo;
 use crate::{fonts, theme};
 use art::{EMBER, PANEL, TEXT};
 
@@ -243,7 +243,7 @@ fn lookup_folder(folder: PathBuf) -> FolderLookup {
     FolderLookup { folder, found }
 }
 
-/// Opens the repository looked up, or says the folder isn't in one.
+/// Opens the repository looked up, or offers to create one in the folder.
 fn receive(state: &mut Welcome, view: &mut ViewContext) {
     let Some(receiver) = &state.opening else {
         return;
@@ -256,10 +256,7 @@ fn receive(state: &mut Welcome, view: &mut ViewContext) {
     let Some(lookup) = lookup else { return };
     match lookup.found {
         Some(found) => view.act(Action::OpenRepo(found)),
-        None => view.toasts.push(Toast::warning(format!(
-            "{} isn't in a git repository",
-            lookup.folder.display()
-        ))),
+        None => view.open_dialog(Dialog::InitRepo(InitRepo::new(lookup.folder))),
     }
 }
 
