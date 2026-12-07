@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, SystemTime};
 
-use egui::{Button, Margin, RichText, Spinner, Ui};
+use egui::{Align, Button, Layout, Margin, Rect, RichText, Spinner, Ui, UiBuilder};
 use gitgud_core::repos::{Refresh, Repo};
 
 use crate::app::{UiAction, ViewContext};
@@ -27,6 +27,7 @@ use buttons::{
 use facts::{Facts, FactsLoader};
 
 pub const HEIGHT: f32 = 44.0;
+const GAP: f32 = 16.0;
 
 const ARROW_UP: &str = "\u{f062}";
 const ARROW_DOWN: &str = "\u{f063}";
@@ -47,6 +48,8 @@ pub struct Toolbar {
     running: Option<ToolbarAction>,
     /// What undo or redo did, or why it failed.
     undo_answer: Option<Receiver<Result<String, String>>>,
+    /// The centered buttons' width last frame.
+    buttons_width: f32,
 }
 
 pub fn show(ui: &mut Ui, state: &mut Toolbar, view: &mut ViewContext) {
@@ -72,28 +75,46 @@ pub fn show(ui: &mut Ui, state: &mut Toolbar, view: &mut ViewContext) {
                 .inner_margin(Margin::symmetric(12, 0)),
         )
         .show(ui, |ui| {
-            ui.horizontal_centered(|ui| {
-                head_badge(ui, repo);
-                ui.separator();
-                let buttons = Buttons {
-                    repo,
-                    facts: &facts,
-                    running: state.running,
-                };
-                if let Some(action) = buttons.show(ui) {
-                    clicked = Some(action);
-                }
-                window_choice = window_buttons(ui);
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if let Some(choice) = zoom_menu(ui, zoom_percent) {
-                        window_choice = Some(choice);
-                    }
+            let bar = ui.max_rect();
+            let row = |rect: Rect, layout| UiBuilder::new().max_rect(rect).layout(layout);
+            let head_badge_right = ui
+                .scope_builder(row(bar, Layout::left_to_right(Align::Center)), |ui| {
+                    head_badge(ui, repo)
+                })
+                .response
+                .rect
+                .right();
+            let window_buttons_left = ui
+                .scope_builder(row(bar, Layout::right_to_left(Align::Center)), |ui| {
+                    window_choice = zoom_menu(ui, zoom_percent).or(window_buttons(ui));
                     if view.is_refreshing {
                         ui.add(Spinner::new().size(16.0))
                             .on_hover_text("Running git…");
                     }
+                })
+                .response
+                .rect
+                .left();
+
+            // Centered in the window, unless that would cover the head badge.
+            let left = (bar.center().x - state.buttons_width / 2.0).max(head_badge_right + GAP);
+            let rect = Rect::from_x_y_ranges(left..=window_buttons_left - GAP, bar.y_range());
+            let buttons = Buttons {
+                repo,
+                facts: &facts,
+                running: state.running,
+            };
+            let response =
+                ui.scope_builder(row(rect, Layout::left_to_right(Align::Center)), |ui| {
+                    if let Some(action) = buttons.show(ui) {
+                        clicked = Some(action);
+                    }
                 });
-            });
+            let buttons_width = response.response.rect.width();
+            if buttons_width != state.buttons_width {
+                state.buttons_width = buttons_width;
+                ui.ctx().request_discard("toolbar buttons resized");
+            }
         });
 
     match window_choice {

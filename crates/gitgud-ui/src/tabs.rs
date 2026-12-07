@@ -10,9 +10,8 @@ use gitgud_core::repos::{Action, TabSwitch};
 use crate::app::ViewContext;
 use crate::{fonts, theme};
 
-const HEIGHT: f32 = 36.0;
-/// Space above the tabs, showing the strip's color.
-const TAB_TOP: f32 = 4.0;
+/// Space above the tabs, showing the title bar's color.
+const TAB_TOP: f32 = 8.0;
 const TAB_GAP: f32 = 2.0;
 const STRIP_MARGIN: f32 = 6.0;
 const PADDING_LEFT: f32 = 12.0;
@@ -44,7 +43,8 @@ struct TabLabel<'a> {
     text: &'a str,
 }
 
-pub fn show(ui: &mut Ui, state: &mut Tabs, view: &mut ViewContext) {
+/// The tabs, in the title bar's `rect`.
+pub fn show(ui: &mut Ui, rect: Rect, state: &mut Tabs, view: &mut ViewContext) {
     for action in take_shortcuts(ui) {
         view.act(action);
     }
@@ -54,12 +54,7 @@ pub fn show(ui: &mut Ui, state: &mut Tabs, view: &mut ViewContext) {
         state.dragged = None;
         return;
     }
-    let palette = theme::palette(ui);
-    egui::Panel::top("tabs")
-        .exact_size(HEIGHT)
-        .frame(egui::Frame::new().fill(palette.chrome))
-        .show_separator_line(false)
-        .show(ui, |ui| strip(ui, state, view));
+    strip(ui, rect, state, view);
 }
 
 /// Removes the tab shortcuts from this frame's key presses, returning what they ask.
@@ -185,14 +180,7 @@ pub fn fit_widths(natural_widths: &[f32], available_width: f32) -> Vec<f32> {
     natural.iter().map(|width| width.min(max_width)).collect()
 }
 
-fn strip(ui: &mut Ui, state: &mut Tabs, view: &mut ViewContext) {
-    let palette = theme::palette(ui);
-    let bar = ui.max_rect();
-    ui.painter().line_segment(
-        [bar.left_bottom(), bar.right_bottom()],
-        Stroke::new(1.0, palette.separator),
-    );
-
+fn strip(ui: &mut Ui, bar: Rect, state: &mut Tabs, view: &mut ViewContext) {
     let all_repos = view.repos;
     let repos = all_repos.repos();
     let repo_count = repos.len();
@@ -224,9 +212,9 @@ fn strip(ui: &mut Ui, state: &mut Tabs, view: &mut ViewContext) {
         })
         .collect();
     let gaps = TAB_GAP * labels.len() as f32;
-    let available_width = bar.width() - 2.0 * STRIP_MARGIN - PLUS_SIZE - gaps;
+    let available_width = bar.width() - STRIP_MARGIN - PLUS_SIZE - gaps;
     let widths = fit_widths(&natural_widths, available_width);
-    let mut left = bar.left() + STRIP_MARGIN;
+    let mut left = bar.left();
     let rects: Vec<Rect> = widths
         .iter()
         .map(|width| {

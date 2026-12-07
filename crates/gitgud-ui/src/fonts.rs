@@ -21,9 +21,6 @@ pub const COMMIT: &str = "\u{f192}";
 pub const REFRESH: &str = "\u{f021}";
 pub const SETTINGS: &str = "\u{f013}";
 pub const CLOSE: &str = "\u{f00d}";
-pub const MINIMIZE: &str = "\u{f2d1}";
-pub const MAXIMIZE: &str = "\u{f2d0}";
-pub const RESTORE: &str = "\u{f2d2}";
 
 const NUNITO: &[u8] = include_bytes!("../assets/fonts/Nunito[wght].ttf");
 const FONT_AWESOME: &[u8] = include_bytes!("../assets/fonts/FontAwesome.ttf");

@@ -102,6 +102,7 @@ impl ViewContext<'_> {
 /// Each view's own state, kept between frames.
 #[derive(Default)]
 pub struct Views {
+    pub titlebar: titlebar::Titlebar,
     pub tabs: tabs::Tabs,
     pub welcome: welcome::Welcome,
     pub toolbar: toolbar::Toolbar,
@@ -204,10 +205,6 @@ impl App {
         let mut actions = Vec::new();
         let mut opened_dialog = None;
         let mut agent_view_request = None;
-        let title = self.repos.current().map_or("GitGud".to_string(), |repo| {
-            format!("{} — GitGud", repo.name)
-        });
-        titlebar::show(ui, &title);
         let mut view = ViewContext {
             repos: &self.repos,
             settings: &self.settings,
@@ -223,7 +220,10 @@ impl App {
         let palette = theme::palette(ui);
 
         shortcuts::handle(ui, views, &mut view);
-        tabs::show(ui, &mut views.tabs, &mut view);
+        let is_refreshing = view.is_refreshing;
+        titlebar::show(ui, &mut views.titlebar, is_refreshing, |ui, rect| {
+            tabs::show(ui, rect, &mut views.tabs, &mut view);
+        });
         let showing_repo = view.repos.current().is_some() && !view.repos.is_new_tab_selected();
         if showing_repo {
             toolbar::show(ui, &mut views.toolbar, &mut view);

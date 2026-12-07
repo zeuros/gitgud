@@ -1,41 +1,36 @@
-//! The undecorated window's chrome: the title bar with its buttons, and the resize edges.
+//! The undecorated window's chrome: the title bar holding the tabs, and the resize edges.
 //! Cut down from GitCraft's `crates/gitcraft/src/app/frame.rs`.
+
+mod bonfire;
 
 use crate::{fonts, theme};
 use egui::{
-    Align2, Area, CursorIcon, FontFamily, FontId, Id, LayerId, Order, Rect, ResizeDirection, Sense,
-    Stroke, StrokeKind, Ui, ViewportCommand, pos2, vec2,
+    Align2, Area, Color32, CursorIcon, FontFamily, FontId, Id, LayerId, Order, Rect,
+    ResizeDirection, Sense, Stroke, StrokeKind, Ui, ViewportCommand, pos2, vec2,
 };
 
 pub const HEIGHT: f32 = 40.0;
 const BUTTON_SIZE: f32 = 28.0;
-const BUTTON_GAP: f32 = 4.0;
 const BUTTON_PADDING: f32 = 8.0;
 /// How far in from the window's border the resize edges reach; corners twice as far.
 const EDGE_WIDTH: f32 = 5.0;
+const GAP: f32 = 8.0;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WindowButton {
-    Minimize,
-    Maximize,
-    Close,
+/// The title bar's state kept between frames.
+#[derive(Default)]
+pub struct Titlebar {
+    bonfire: bonfire::Bonfire,
 }
 
-/// The buttons' click areas in the title `bar`, right-aligned as 2.x does.
-pub fn button_rects(bar: Rect) -> [(WindowButton, Rect); 3] {
-    let center_y = bar.center().y;
-    let rect_at = |index_from_right: f32| {
-        let right = bar.right() - BUTTON_PADDING - index_from_right * (BUTTON_SIZE + BUTTON_GAP);
-        Rect::from_center_size(
-            pos2(right - BUTTON_SIZE / 2.0, center_y),
-            vec2(BUTTON_SIZE, BUTTON_SIZE),
-        )
-    };
-    [
-        (WindowButton::Minimize, rect_at(2.0)),
-        (WindowButton::Maximize, rect_at(1.0)),
-        (WindowButton::Close, rect_at(0.0)),
-    ]
+/// The close button's click area in the title `bar`, at its right as in 2.x.
+pub fn close_button_rect(bar: Rect) -> Rect {
+    Rect::from_center_size(
+        pos2(
+            bar.right() - BUTTON_PADDING - BUTTON_SIZE / 2.0,
+            bar.center().y,
+        ),
+        vec2(BUTTON_SIZE, BUTTON_SIZE),
+    )
 }
 
 /// The resize handles of a `window` rect, edges first and corners last so corners win.
@@ -110,11 +105,14 @@ fn fullscreen(ctx: &egui::Context) -> bool {
     ctx.input(|input| input.viewport().fullscreen.unwrap_or(false))
 }
 
-/// The title bar along the window's top: dragging it moves the window, a double click maximizes it.
-pub fn show(ui: &mut Ui, title: &str) {
-    if fullscreen(ui.ctx()) {
-        return;
-    }
+/// The window's top row, like a browser's: the fire and the app's name, `content` (the tabs) in the rect it's
+/// given, and the close button. Dragging its empty space moves the window, a double click maximizes it.
+pub fn show(
+    ui: &mut Ui,
+    state: &mut Titlebar,
+    is_refreshing: bool,
+    content: impl FnOnce(&mut Ui, Rect),
+) {
     let palette = theme::palette(ui);
     let is_maximized = maximized(ui.ctx());
     egui::Panel::top("titlebar")
@@ -128,7 +126,7 @@ pub fn show(ui: &mut Ui, title: &str) {
                 Stroke::new(1.0, palette.separator),
             );
 
-            // Before the buttons, so they sit on top and take their own clicks.
+            // Before the rest, so the tabs and buttons sit on top and take their own clicks.
             let empty_area =
                 ui.interact(bar, Id::NULL.with("titlebar_drag"), Sense::click_and_drag());
             if empty_area.double_clicked() {
@@ -138,27 +136,37 @@ pub fn show(ui: &mut Ui, title: &str) {
                 ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
             }
 
-            ui.painter().text(
-                pos2(bar.left() + 12.0, bar.center().y),
+            let center_y = bar.center().y;
+            let bonfire = state
+                .bonfire
+                .show(ui, bar.left() + GAP, center_y, is_refreshing);
+            let name_color = if ui.visuals().dark_mode {
+                Color32::from_rgb(0xf3, 0xc8, 0x6b)
+            } else {
+                Color32::from_rgb(0xa0, 0x58, 0x00)
+            };
+            let name = ui.painter().text(
+                pos2(bonfire.right() + GAP, center_y),
                 Align2::LEFT_CENTER,
-                title,
-                FontId::new(theme::BODY_SIZE, FontFamily::Name(fonts::BOLD.into())),
-                palette.text,
+                "GitGud",
+                FontId::new(15.0, FontFamily::Name(fonts::BOLD.into())),
+                name_color,
             );
-            for (button, rect) in button_rects(bar) {
-                window_button(ui, button, rect, is_maximized);
-            }
+
+            let close = close_button_rect(bar);
+            close_button(ui, close);
+            let content_rect = Rect::from_x_y_ranges(
+                (name.right() + 2.0 * GAP)..=(close.left() - GAP),
+                bar.y_range(),
+            );
+            content(ui, content_rect);
         });
 }
 
-/// A round button as 2.x draws them: a faint disc of the text color, stronger on hover and press.
-fn window_button(ui: &mut Ui, button: WindowButton, rect: Rect, is_maximized: bool) {
+/// A round button as 2.x draws it: a faint disc of the text color, stronger on hover and press.
+fn close_button(ui: &mut Ui, rect: Rect) {
     let palette = theme::palette(ui);
-    let response = ui.interact(
-        rect,
-        Id::NULL.with(("window_button", button as u8)),
-        Sense::click(),
-    );
+    let response = ui.interact(rect, Id::NULL.with("close_window"), Sense::click());
     let fill_alpha = if response.is_pointer_button_down_on() {
         0.28
     } else if response.hovered() {
@@ -172,31 +180,15 @@ fn window_button(ui: &mut Ui, button: WindowButton, rect: Rect, is_maximized: bo
         BUTTON_SIZE / 2.0,
         palette.text.gamma_multiply(fill_alpha),
     );
-    let (icon, tooltip, command) = match button {
-        WindowButton::Minimize => (
-            fonts::MINIMIZE,
-            "Minimize",
-            ViewportCommand::Minimized(true),
-        ),
-        WindowButton::Maximize if is_maximized => {
-            (fonts::RESTORE, "Restore", ViewportCommand::Maximized(false))
-        }
-        WindowButton::Maximize => (
-            fonts::MAXIMIZE,
-            "Maximize",
-            ViewportCommand::Maximized(true),
-        ),
-        WindowButton::Close => (fonts::CLOSE, "Close", ViewportCommand::Close),
-    };
     painter.text(
         rect.center(),
         Align2::CENTER_CENTER,
-        icon,
+        fonts::CLOSE,
         FontId::proportional(11.0),
         palette.text,
     );
-    if response.on_hover_text(tooltip).clicked() {
-        ui.ctx().send_viewport_cmd(command);
+    if response.on_hover_text("Close").clicked() {
+        ui.ctx().send_viewport_cmd(ViewportCommand::Close);
     }
 }
 
@@ -207,12 +199,11 @@ pub fn resize_edges(ctx: &egui::Context) {
     }
     let window = ctx.content_rect();
     let bar = Rect::from_min_size(window.min, vec2(window.width(), HEIGHT));
-    let hovered_button = ctx.pointer_hover_pos().and_then(|pointer| {
-        button_rects(bar)
-            .into_iter()
-            .map(|(_, rect)| rect)
-            .find(|rect| rect.contains(pointer))
-    });
+    let close = close_button_rect(bar);
+    let hovered_button = ctx
+        .pointer_hover_pos()
+        .is_some_and(|pointer| close.contains(pointer))
+        .then_some(close);
 
     // Above dialogs and menus, which would otherwise cover the edges once raised.
     let id = Id::NULL.with("resize_edges");

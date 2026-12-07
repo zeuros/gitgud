@@ -1,25 +1,11 @@
 use super::*;
 
 #[test]
-fn buttons_are_right_aligned_in_order() {
+fn close_button_is_right_aligned() {
     let bar = Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, HEIGHT));
-    let [
-        (minimize, minimize_rect),
-        (maximize, maximize_rect),
-        (close, close_rect),
-    ] = button_rects(bar);
-    assert_eq!(
-        (minimize, maximize, close),
-        (
-            WindowButton::Minimize,
-            WindowButton::Maximize,
-            WindowButton::Close
-        )
-    );
-    assert_eq!(close_rect.right(), 800.0 - BUTTON_PADDING);
-    assert!(minimize_rect.right() < maximize_rect.left());
-    assert!(maximize_rect.right() < close_rect.left());
-    assert_eq!(close_rect.center().y, HEIGHT / 2.0);
+    let close = close_button_rect(bar);
+    assert_eq!(close.right(), 800.0 - BUTTON_PADDING);
+    assert_eq!(close.center().y, HEIGHT / 2.0);
 }
 
 #[test]

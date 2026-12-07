@@ -95,8 +95,8 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 - [x] Panel sizes: remember the left panel, commit section and log column widths across restarts (`layout.json`). The commit section is cut off on the right.
 - [x] Window: remember its size, position (not on Wayland) and maximized state in `layout.json`; panels capped by the window's width.
 - [x] Left panel: its own scrollbar, and Local, Remote, Tags, Stashes, Worktrees and Agents share the height as in 2.x. Shares are saved globally, not per repository.
-- [ ] Window chrome: tabs form the top row of the app, with no system title bar and only a close button on the right. Center the toolbar.
-- [ ] Little fire (bonfire) at the top left, with the version in its tooltip; animated on hover and while refreshing.
+- [x] Window chrome: tabs form the top row of the app, with no system title bar and only a close button on the right. Center the toolbar.
+- [x] Little fire (bonfire) at the top left, with the version in its tooltip; animated on hover and while refreshing.
 - [ ] Commit details: the author as in 2.x (avatar, name, email on hover, authored date).
 - [ ] Editors: use rustext (`rustext-egui`, `rustext-diff`, `rustext-syntax`) for the diff view, merge editor and blame; it's a dependency, but no code uses it yet.
 - [ ] Auto-fetch: broken (the toolbar shows "Fetch 23h ago"). Fix it and check it runs on its interval.
