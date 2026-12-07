@@ -25,17 +25,8 @@ const EDGE_WIDTH: f32 = 2.0;
 const AVATAR_SHARE: f32 = 0.85;
 const LANE_COLOR_COUNT: usize = 7;
 
-/// The base lane colors: lane `n` is the base hue-rotated by `n / 7` of a turn.
-const DARK_BASE_COLOR: Color32 = Color32::from_rgb(188, 135, 198);
-const LIGHT_BASE_COLOR: Color32 = Color32::from_rgb(183, 144, 183);
-
-/// The color of `lane`: hue-rotated variants of a base color, so neighbor lanes differ.
-pub fn lane_color(lane: usize, dark: bool) -> Color32 {
-    let base = if dark {
-        DARK_BASE_COLOR
-    } else {
-        LIGHT_BASE_COLOR
-    };
+/// The color of `lane`: `base` hue-rotated by `lane / 7` of a turn, so neighbor lanes differ.
+pub fn lane_color(lane: usize, base: Color32) -> Color32 {
     let mut hsva = egui::ecolor::HsvaGamma::from(base);
     hsva.h = (hsva.h + (lane % LANE_COLOR_COUNT) as f32 / LANE_COLOR_COUNT as f32).fract();
     Color32::from(hsva)
@@ -182,7 +173,7 @@ pub fn draw(
     layout: &GraphLayout,
     rows: Range<usize>,
     commits: &[Commit],
-    dark: bool,
+    lane_base: Color32,
     background: Color32,
 ) {
     let offset = origin.to_vec2();
@@ -197,7 +188,7 @@ pub fn draw(
     for edge in layout.edges_in_rows(rows.clone()) {
         let stroke = Stroke::new(
             EDGE_WIDTH,
-            faded(lane_color(edge.lane, dark), edge.other_tree),
+            faded(lane_color(edge.lane, lane_base), edge.other_tree),
         );
         let points = edge_points(&edge_segments(edge), offset);
         if edge.from_work_in_progress {
@@ -212,7 +203,7 @@ pub fn draw(
             break;
         };
         let center = pos2(lane_x(graph_row.lane), row_y(row)) + offset;
-        let color = faded(lane_color(graph_row.lane, dark), graph_row.other_tree);
+        let color = faded(lane_color(graph_row.lane, lane_base), graph_row.other_tree);
         draw_node(painter, center, node_kind(row, commits), color, background);
     }
 }

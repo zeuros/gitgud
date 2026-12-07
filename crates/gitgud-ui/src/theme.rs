@@ -1,7 +1,8 @@
-//! Colors, text sizes, spacing and radii, light and dark, taken from the 2.x app's
+//! Colors, text sizes, spacing and radii, light, dark and the dark variants, taken from the 2.x app's
 //! `variables.scss` and PrimeNG preset (`gitgud-preset.ts`, Aura).
 
 use egui::{Color32, CornerRadius, FontFamily, FontId, Margin, Stroke, TextStyle, Theme, Vec2};
+use gitgud_core::settings::Theme as SettingsTheme;
 
 /// Every color the views draw with, for one theme.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -37,6 +38,8 @@ pub struct Palette {
     pub diff_removed_line: Color32,
     pub diff_added_word: Color32,
     pub diff_removed_word: Color32,
+    /// The graph's first lane color, hue-rotated for the others.
+    pub lane_base: Color32,
 }
 
 const fn rgb(hex: u32) -> Color32 {
@@ -77,6 +80,7 @@ pub const LIGHT: Palette = Palette {
     diff_removed_line: rgba(0xf8da_da30),
     diff_added_word: rgba(0xc8f0_d040),
     diff_removed_word: rgba(0xf8d0_d040),
+    lane_base: rgb(0xb790b7),
 };
 
 pub const DARK: Palette = Palette {
@@ -103,28 +107,122 @@ pub const DARK: Palette = Palette {
     diff_removed_line: rgba(0x6a2a_2a38),
     diff_added_word: rgba(0x2a6a_3a60),
     diff_removed_word: rgba(0x6a2a_2a60),
+    lane_base: rgb(0xbc87c6),
 };
+
+pub const FOREST: Palette = Palette {
+    background: rgb(0x1b2520),
+    chrome: rgb(0x0f1612),
+    surface: rgb(0x243028),
+    field: rgb(0x151d19),
+    border: rgba(0x417d_4b73),
+    separator: rgba(0x78c8_821a),
+    primary: rgb(0x78c97e),
+    primary_hover: rgb(0x5eb564),
+    primary_text: rgb(0x051008),
+    row_hover: rgba(0x64be_641a),
+    row_selected: rgba(0x64be_6433),
+    identity_card: rgba(0x2a40_3073),
+    lane_base: rgb(0x64be64),
+    ..DARK
+};
+
+pub const SUBMARINE: Palette = Palette {
+    background: rgb(0x0e1c2a),
+    chrome: rgb(0x09101a),
+    surface: rgb(0x132438),
+    field: rgb(0x0a1622),
+    border: rgba(0x1c5f_8780),
+    separator: rgba(0x3caa_d71a),
+    primary: rgb(0x29b6d8),
+    primary_hover: rgb(0x1da0c0),
+    primary_text: rgb(0x020d16),
+    row_hover: rgba(0x28b6_d21a),
+    row_selected: rgba(0x28b6_d233),
+    identity_card: rgba(0x1830_4a73),
+    lane_base: rgb(0x29b6d8),
+    ..DARK
+};
+
+pub const DARCULA: Palette = Palette {
+    background: rgb(0x2b2b2b),
+    chrome: rgb(0x222222),
+    surface: rgb(0x3c3f41),
+    field: rgb(0x313335),
+    border: rgba(0x644b_2685),
+    separator: rgba(0xd2a0_641a),
+    primary: rgb(0xffc66d),
+    primary_hover: rgb(0xe6ad55),
+    primary_text: rgb(0x180e00),
+    row_hover: rgba(0xc878_321f),
+    row_selected: rgba(0xc878_3238),
+    identity_card: rgba(0x4a3d_2c73),
+    lane_base: rgb(0xcc7832),
+    ..DARK
+};
+
+pub const EMBER: Palette = Palette {
+    background: rgb(0x1e1815),
+    chrome: rgb(0x191411),
+    surface: rgb(0x2b221d),
+    field: rgb(0x1a1512),
+    text: rgb(0xc8bdb4),
+    border: rgba(0x6e4c_3a73),
+    separator: rgba(0xce8c_641a),
+    primary: rgb(0xd08a5c),
+    primary_hover: rgb(0xbf784a),
+    primary_text: rgb(0x1a0e06),
+    row_hover: rgba(0xce80_5412),
+    row_selected: rgba(0xce80_5424),
+    identity_card: rgba(0x3a28_1f73),
+    warning: rgb(0xe8c27e),
+    lane_base: rgb(0xbe764e),
+    ..DARK
+};
+
+/// The palette egui's dark style uses for `theme`: its own for a dark variant, else the plain dark one.
+pub fn dark_palette(theme: SettingsTheme) -> &'static Palette {
+    match theme {
+        SettingsTheme::Forest => &FOREST,
+        SettingsTheme::Submarine => &SUBMARINE,
+        SettingsTheme::Darcula => &DARCULA,
+        SettingsTheme::Ember => &EMBER,
+        SettingsTheme::Dark | SettingsTheme::Light | SettingsTheme::System => &DARK,
+    }
+}
+
+fn dark_palette_id() -> egui::Id {
+    egui::Id::NULL.with("dark_palette")
+}
 
 pub const BODY_SIZE: f32 = 14.0;
 
 /// The palette of the theme `ui` is drawn with.
 pub fn palette(ui: &egui::Ui) -> &'static Palette {
-    if ui.visuals().dark_mode {
-        &DARK
-    } else {
-        &LIGHT
+    if !ui.visuals().dark_mode {
+        return &LIGHT;
     }
+    let theme = ui.data(|data| data.get_temp::<SettingsTheme>(dark_palette_id()));
+    dark_palette(theme.unwrap_or(SettingsTheme::Dark))
 }
 
-/// Installs the light and dark styles; egui picks one from the theme preference, the system's by default.
-pub fn apply(ctx: &egui::Context) {
-    ctx.set_style_of(Theme::Light, style(false));
-    ctx.set_style_of(Theme::Dark, style(true));
+/// Installs the light style and `theme`'s dark one, then picks between them; does nothing once installed.
+pub fn apply(ctx: &egui::Context, theme: SettingsTheme) {
+    let dark_theme = match theme {
+        SettingsTheme::Light | SettingsTheme::System => SettingsTheme::Dark,
+        dark_variant => dark_variant,
+    };
+    let installed = ctx.data(|data| data.get_temp::<SettingsTheme>(dark_palette_id()));
+    if installed != Some(dark_theme) {
+        ctx.data_mut(|data| data.insert_temp(dark_palette_id(), dark_theme));
+        ctx.set_style_of(Theme::Light, style(&LIGHT, false));
+        ctx.set_style_of(Theme::Dark, style(dark_palette(dark_theme), true));
+    }
+    ctx.set_theme(preference(theme));
 }
 
-/// The egui theme a setting picks: the dark variants share the dark palette.
-pub fn preference(theme: gitgud_core::settings::Theme) -> egui::ThemePreference {
-    use gitgud_core::settings::Theme as SettingsTheme;
+/// The egui theme a setting picks: the dark variants are dark.
+pub fn preference(theme: SettingsTheme) -> egui::ThemePreference {
     match theme {
         SettingsTheme::System => egui::ThemePreference::System,
         SettingsTheme::Light => egui::ThemePreference::Light,
@@ -136,9 +234,8 @@ pub fn preference(theme: gitgud_core::settings::Theme) -> egui::ThemePreference 
     }
 }
 
-/// The whole style for one theme.
-pub fn style(dark: bool) -> egui::Style {
-    let palette = if dark { &DARK } else { &LIGHT };
+/// The whole style for one palette.
+pub fn style(palette: &Palette, dark: bool) -> egui::Style {
     let text_styles = [
         (
             TextStyle::Heading,
@@ -228,3 +325,6 @@ fn visuals(palette: &Palette, dark: bool) -> egui::Visuals {
     }
     visuals
 }
+
+#[cfg(test)]
+mod tests;

@@ -35,7 +35,6 @@ fn main() -> eframe::Result {
         options,
         Box::new(|cc| {
             gitgud_ui::fonts::install(&cc.egui_ctx);
-            gitgud_ui::theme::apply(&cc.egui_ctx);
             Ok(Box::new(App(gitgud_ui::app::App::new(&cc.egui_ctx))))
         }),
     )

@@ -107,7 +107,7 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 - [x] Commit details: reword the selected commit (2.x's "Amend commit message" form).
 - [x] Avatars: GitHub/Gravatar pictures with an identicon fallback, instead of initials.
 - [x] Diff view: "Open in Editor at This Line", with the editor command setting.
-- [ ] Themes: 2.x's Forest, Submarine, Darcula and Ember palettes.
+- [x] Themes: 2.x's Forest, Submarine, Darcula and Ember palettes.
 - [ ] A folder that isn't a repository: offer `git init`.
 - [ ] Double-click a remote branch: check it out, creating the local branch.
 - [ ] Log: no working tree row ("No changes in the working tree") when there are no changes, as in 2.x.

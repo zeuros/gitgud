@@ -8,10 +8,14 @@ use gitgud_git::Git;
 use crate::app::{UiAction, ViewContext};
 use crate::theme;
 
-const THEMES: [(Theme, &str); 3] = [
+const THEMES: [(Theme, &str); 7] = [
     (Theme::System, "System"),
     (Theme::Light, "Light"),
     (Theme::Dark, "Dark"),
+    (Theme::Forest, "Forest"),
+    (Theme::Submarine, "Submarine"),
+    (Theme::Darcula, "Darcula"),
+    (Theme::Ember, "Ember"),
 ];
 
 /// `user.name` and `user.email` in one config file.
@@ -47,7 +51,7 @@ impl SettingsDialog {
 
         section(ui, "General");
         ui.label("Theme");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             for (theme_value, label) in THEMES {
                 ui.selectable_value(&mut draft.theme, theme_value, label);
             }

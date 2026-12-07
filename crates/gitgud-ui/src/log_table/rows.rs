@@ -86,7 +86,6 @@ pub(super) fn show_rows(
     view: &mut ViewContext,
 ) -> ScrollAreaOutput<Option<RowClick>> {
     let palette = theme::palette(ui);
-    let dark = ui.visuals().dark_mode;
     let commits = &repo.data().logs;
     let row_count = commits.len() + 1;
     let layout = state.graph.layout_for(repo);
@@ -118,7 +117,6 @@ pub(super) fn show_rows(
             let rows_look = RowsLook {
                 repo,
                 palette,
-                dark,
                 selected_shas: &selected_shas,
                 search,
                 time_zone: &time_zone,
@@ -143,7 +141,7 @@ pub(super) fn show_rows(
                 layout,
                 rows,
                 commits,
-                dark,
+                palette.lane_base,
                 palette.background,
             );
             clicked
@@ -156,7 +154,6 @@ pub(super) fn show_rows(
 struct RowsLook<'a> {
     repo: &'a Repo,
     palette: &'static Palette,
-    dark: bool,
     selected_shas: &'a HashSet<&'a str>,
     search: Option<&'a LogSearch>,
     time_zone: &'a TimeZone,
@@ -233,7 +230,7 @@ fn show_row(
         chips_cell,
         &row_chips,
         repo,
-        graph::lane_color(lane, look.dark),
+        graph::lane_color(lane, palette.lane_base),
         palette,
         chips_hovered,
     );

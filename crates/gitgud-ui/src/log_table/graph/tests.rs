@@ -1,6 +1,7 @@
 use gitgud_git::commit::CommitIdentity;
 
 use super::*;
+use crate::theme::DARK;
 
 fn edge(child: (usize, usize), parent: (usize, usize), lane: usize) -> Edge {
     Edge {
@@ -78,8 +79,8 @@ fn makes_initials_from_the_first_two_words() {
 
 #[test]
 fn rotates_the_lane_colors_every_seven_lanes() {
-    assert_eq!(lane_color(0, true), lane_color(7, true));
-    assert_ne!(lane_color(0, true), lane_color(1, true));
+    assert_eq!(lane_color(0, DARK.lane_base), lane_color(7, DARK.lane_base));
+    assert_ne!(lane_color(0, DARK.lane_base), lane_color(1, DARK.lane_base));
 }
 
 #[test]

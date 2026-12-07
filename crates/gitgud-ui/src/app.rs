@@ -203,7 +203,7 @@ impl App {
     /// The whole window's content.
     pub fn show(&mut self, ui: &mut egui::Ui) {
         self.receive(ui.ctx());
-        ui.ctx().set_theme(theme::preference(self.settings.theme));
+        theme::apply(ui.ctx(), self.settings.theme);
 
         let mut actions = Vec::new();
         let mut opened_dialog = None;
