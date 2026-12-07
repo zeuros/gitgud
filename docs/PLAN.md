@@ -103,7 +103,7 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 - [x] Zoom: only in the toolbar's top-right control; remove it from the settings dialog.
 - [x] Settings: remove "Worktree agents' commits" (Gitmoji, Conventional Commits). The commit style is the user's to set in their agent.
 - [x] Toolbar: an update-available button, a "Report an issue" button (prefilled GitHub issue), and the worktree badge naming the linked worktree the repository works in.
-- [ ] New-tab page: 2.x's background art.
+- [x] New-tab page: 2.x's background art.
 - [ ] Commit details: reword the selected commit (2.x's "Amend commit message" form).
 - [ ] Avatars: GitHub/Gravatar pictures with an identicon fallback, instead of initials.
 - [ ] Diff view: "Open in Editor at This Line", with the editor command setting.

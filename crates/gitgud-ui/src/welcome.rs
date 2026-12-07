@@ -1,9 +1,14 @@
-//! The welcome screen and the new-tab page: open or reopen a repository.
+//! The welcome screen and the new-tab page: open or reopen a repository, over 2.x's bonfire art.
+
+mod art;
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 
-use egui::{Align2, Button, FontFamily, FontId, Id, Rect, RichText, Sense, Ui, pos2, vec2};
+use egui::{
+    Align2, Button, Color32, CornerRadius, FontFamily, FontId, Frame, Id, Margin, Rect, RichText,
+    Sense, Stroke, Ui, pos2, vec2,
+};
 use gitgud_core::repos::{Action, FoundRepository, find_repository};
 
 use crate::app::ViewContext;
@@ -11,8 +16,10 @@ use crate::dialogs::Dialog;
 use crate::dialogs::clone_repo::CloneRepo;
 use crate::toasts::Toast;
 use crate::{fonts, theme};
+use art::{EMBER, PANEL, TEXT};
 
-const CONTENT_WIDTH: f32 = 480.0;
+const CONTENT_WIDTH: f32 = 420.0;
+const TITLE_SIZE: f32 = 72.0;
 const RECENT_ROW_HEIGHT: f32 = 48.0;
 const REMOVE_SIZE: f32 = 24.0;
 
@@ -24,6 +31,7 @@ pub struct Welcome {
     opening: Option<Receiver<Option<FolderLookup>>>,
     /// The frame this page was last drawn in, to tell when it shows again.
     last_shown_pass: Option<u64>,
+    art: art::Art,
 }
 
 struct FolderLookup {
@@ -42,43 +50,46 @@ pub fn show(ui: &mut Ui, state: &mut Welcome, view: &mut ViewContext) {
     }
     receive(state, view);
 
-    let palette = theme::palette(ui);
+    art::paint(ui, &mut state.art, ui.max_rect());
     let width = CONTENT_WIDTH.min(ui.available_width() - 32.0);
     ui.vertical_centered(|ui| {
         ui.add_space((ui.available_height() * 0.18).min(160.0));
-        ui.label(
-            RichText::new("GitGud")
-                .font(FontId::new(36.0, FontFamily::Name(fonts::BOLD.into())))
-                .color(palette.primary),
-        );
-        ui.add_space(24.0);
+        title(ui);
+        ui.add_space(28.0);
 
         let is_opening = state.opening.is_some();
-        let open = Button::new(
-            RichText::new(format!("{}  Open", fonts::FOLDER_OPEN)).color(palette.primary_text),
-        )
-        .fill(palette.primary)
-        .min_size(vec2(140.0, 36.0));
-        if ui
-            .add_enabled(!is_opening, open)
-            .on_hover_text("Open a repository's folder")
-            .clicked()
-        {
+        let mut open_clicked = false;
+        let mut clone_clicked = false;
+        let buttons_width = 2.0 * 150.0 + 20.0;
+        ui.allocate_ui(vec2(buttons_width, 44.0), |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 20.0;
+                open_clicked = ui
+                    .add_enabled(!is_opening, ember_button(fonts::FOLDER_OPEN, "Open"))
+                    .on_hover_text("Open a repository's folder")
+                    .clicked();
+                clone_clicked = ui
+                    .add(ember_button(CLOUD_DOWNLOAD, "Clone"))
+                    .on_hover_text("Clone a repository from a URL")
+                    .clicked();
+            });
+        });
+        if open_clicked {
             pick_folder(ui.ctx(), state);
         }
-        ui.add_space(8.0);
-        if ui
-            .add(Button::new("Clone").min_size(vec2(140.0, 36.0)))
-            .on_hover_text("Clone a repository from a URL")
-            .clicked()
-        {
+        if clone_clicked {
             view.open_dialog(Dialog::CloneRepo(CloneRepo::default()));
         }
         ui.add_space(32.0);
 
         if !view.repos.recent_repo_ids().is_empty() {
             ui.allocate_ui(vec2(width, 0.0), |ui| {
-                recent_list(ui, state, view, width);
+                Frame::new()
+                    .fill(PANEL)
+                    .stroke(Stroke::new(1.0, ember(0.28)))
+                    .corner_radius(8)
+                    .inner_margin(Margin::symmetric(12, 10))
+                    .show(ui, |ui| recent_list(ui, state, view, width - 24.0));
             });
         }
     });
@@ -86,14 +97,14 @@ pub fn show(ui: &mut Ui, state: &mut Welcome, view: &mut ViewContext) {
 
 /// The recent repositories under their header: a click opens one, the cross forgets it.
 fn recent_list(ui: &mut Ui, state: &mut Welcome, view: &mut ViewContext, width: f32) {
-    let palette = theme::palette(ui);
     let repos = view.repos;
     let recent_ids = repos.recent_repo_ids();
     ui.vertical(|ui| {
         ui.label(
             RichText::new("RECENT REPOSITORIES")
                 .small()
-                .color(palette.text_muted),
+                .strong()
+                .color(Color32::from_rgba_unmultiplied(255, 165, 80, 191)),
         );
         ui.add_space(4.0);
         for id in recent_ids {
@@ -112,7 +123,7 @@ fn recent_list(ui: &mut Ui, state: &mut Welcome, view: &mut ViewContext, width: 
                 .on_hover_text("Remove from the list");
             let painter = ui.painter();
             if response.hovered() || remove.hovered() {
-                painter.rect_filled(rect, 6, palette.row_hover);
+                painter.rect_filled(rect, 6, Color32::from_white_alpha(15));
             }
 
             let text_left = rect.left() + 12.0;
@@ -121,21 +132,21 @@ fn recent_list(ui: &mut Ui, state: &mut Welcome, view: &mut ViewContext, width: 
                 Align2::LEFT_TOP,
                 folder_name(id),
                 FontId::new(theme::BODY_SIZE, FontFamily::Name(fonts::SEMIBOLD.into())),
-                palette.text_strong,
+                TEXT,
             );
             painter.text(
                 pos2(text_left, rect.bottom() - 7.0),
                 Align2::LEFT_BOTTOM,
                 id.display().to_string(),
                 FontId::proportional(12.0),
-                palette.text_muted,
+                muted_text(),
             );
             if response.hovered() || remove.hovered() {
                 if remove.hovered() {
                     painter.circle_filled(
                         remove_rect.center(),
                         REMOVE_SIZE / 2.0,
-                        palette.row_hover,
+                        Color32::from_white_alpha(15),
                     );
                 }
                 painter.text(
@@ -143,7 +154,7 @@ fn recent_list(ui: &mut Ui, state: &mut Welcome, view: &mut ViewContext, width: 
                     Align2::CENTER_CENTER,
                     fonts::CLOSE,
                     FontId::proportional(11.0),
-                    palette.text_muted,
+                    muted_text(),
                 );
             }
 
@@ -154,6 +165,51 @@ fn recent_list(ui: &mut Ui, state: &mut Welcome, view: &mut ViewContext, width: 
             }
         }
     });
+}
+
+const CLOUD_DOWNLOAD: &str = "\u{f0ed}";
+
+/// "GitGud" in cream, over an orange glow.
+fn title(ui: &mut Ui) {
+    let font = FontId::new(TITLE_SIZE, FontFamily::Name(fonts::BOLD.into()));
+    let galley = ui.painter().layout_no_wrap("GITGUD".into(), font, TEXT);
+    let (rect, _) = ui.allocate_exact_size(galley.size(), Sense::hover());
+    let painter = ui.painter();
+    for (radius, alpha) in [(6.0, 40), (3.0, 70), (1.5, 110)] {
+        for step in 0..8 {
+            let angle = step as f32 / 8.0 * std::f32::consts::TAU;
+            let offset = vec2(angle.cos(), angle.sin()) * radius;
+            painter.galley_with_override_text_color(
+                rect.min + offset,
+                galley.clone(),
+                Color32::from_rgba_unmultiplied(255, 110, 30, alpha),
+            );
+        }
+    }
+    painter.galley(rect.min, galley, TEXT);
+}
+
+/// 2.x's night-blue button with an ember border.
+fn ember_button(icon: &str, label: &str) -> Button<'static> {
+    Button::new(
+        RichText::new(format!("{icon}  {label}"))
+            .size(16.0)
+            .color(TEXT),
+    )
+    .fill(PANEL)
+    .stroke(Stroke::new(1.5, ember(0.58)))
+    .corner_radius(CornerRadius::same(5))
+    .min_size(vec2(150.0, 44.0))
+}
+
+fn ember(alpha: f32) -> Color32 {
+    let [red, green, blue, _] = EMBER.to_array();
+    Color32::from_rgba_unmultiplied(red, green, blue, (alpha * 255.0) as u8)
+}
+
+fn muted_text() -> Color32 {
+    let [red, green, blue, _] = TEXT.to_array();
+    Color32::from_rgba_unmultiplied(red, green, blue, 150)
 }
 
 /// Asks for a folder with the system's picker, on a worker thread, then looks its repository up.
