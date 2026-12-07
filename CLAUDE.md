@@ -40,7 +40,7 @@ GitGud 2.x is a Tauri 2 + Angular app (`src/`, `src-tauri/`, `e2e/`). This branc
 | `refresh` (`load`, `watch`), `watcher` | `services/{git-refresh,file-watcher}.service.ts`, `utils/file-watcher.utils.ts`, `src-tauri/src/commands/watcher.rs` |
 | `graph` | `services/{graph-layout,log-builder.service}.ts` |
 | `history`, `undo`, `rebase_plan` | `services/{git-command-history,undo,rebase,interactive-rebase,fixup,squash}.service.ts` |
-| `auto_fetch`, `ahead_behind`, `conflict_prediction`, `update_check`, `report_issue` | `services/{auto-fetch,branch-ahead-behind,conflict-prediction,update-check}.service.ts`, `utils/{conflict-prediction,report-issue}.utils.ts` |
+| `auto_fetch`, `ahead_behind`, `conflict_prediction`, `update_check`, `report_issue`, `avatar` | `services/{auto-fetch,branch-ahead-behind,conflict-prediction,update-check,identicon-pipe}.service.ts`, `utils/{conflict-prediction,report-issue}.utils.ts`, `components/commit-section/commit-infos/avatar/` |
 | `agents` (`processes`, `claude_files`, `labels`, `worktrees`, `search`), `agent_worktree`, `transcript`, `pty` | `services/{llm-sessions,agent-worktree,agent-terminals}.service.ts`, `utils/{llm-session-utils,agent-worktree-utils,claude-transcript-utils}.ts`, `src-tauri/src/commands/{agent,pty,transcript,process}.rs` |
 
 | `gitgud-ui` | 2.x sources (`components/` unless named) |

@@ -1633,6 +1633,7 @@ dependencies = [
  "gitgud-git",
  "ignore",
  "jiff",
+ "md-5",
  "memchr",
  "notify",
  "percent-encoding",

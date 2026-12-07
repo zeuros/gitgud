@@ -15,9 +15,10 @@ pub mod history;
 pub mod rebase_plan;
 pub mod undo;
 
-// Settings, background fetch and update check.
+// Settings, background fetch, update check and avatars.
 pub mod ahead_behind;
 pub mod auto_fetch;
+pub mod avatar;
 pub mod report_issue;
 pub mod settings;
 pub mod update_check;
