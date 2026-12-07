@@ -1,8 +1,10 @@
-//! The branch and tag chips of a log row: the first one in the cell with a +N badge, all of them stacked downwards
-//! while the cell is hovered.
+//! The branch and tag chips of a log row, as wide as their text: the first one with a +N badge, all of them stacked
+//! downwards and full width while the cell is hovered.
 
+use egui::text::{LayoutJob, TextWrapping};
 use egui::{
-    Align2, CornerRadius, FontId, LayerId, Order, Painter, Rect, Stroke, StrokeKind, pos2, vec2,
+    Align2, CornerRadius, FontId, LayerId, Order, Painter, Pos2, Rect, Stroke, StrokeKind, pos2,
+    vec2,
 };
 use gitgud_core::repos::Repo;
 use gitgud_git::branch::{LocalAndRemoteBranch, normalized_branch_name};
@@ -18,12 +20,16 @@ const TREE: &str = "\u{f1bb}";
 const UNLINK: &str = "\u{f127}";
 const TAG: &str = "\u{f02b}";
 
-const CHIP_HEIGHT: f32 = 22.0;
+const CHIP_HEIGHT: f32 = 26.0;
 /// Between the tops of two stacked chips.
-const STACK_STEP: f32 = 26.0;
+const STACK_STEP: f32 = 30.0;
 const MARGIN_LEFT: f32 = 6.0;
 /// Room kept on the chip's right for the +N badge.
 const BADGE_WIDTH: f32 = 30.0;
+/// Between the chip's border and its text: 8px padding plus the 1px border.
+const PADDING_X: f32 = 9.0;
+/// The narrowest a chip is squeezed to in a narrow column.
+const MIN_WIDTH: f32 = 40.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Chip<'a> {
@@ -90,7 +96,7 @@ pub fn chip_text(chip: &Chip, other_worktree_of: impl Fn(&str) -> bool) -> Strin
     }
 }
 
-/// Draws the chips of a row in `cell`, hue-rotated like the commit's `lane`; all of them while `hovered`.
+/// Draws the chips of a row in `cell`, hue-rotated like the commit's `lane`; all of them, full width, while `hovered`.
 pub fn draw(
     ui: &egui::Ui,
     cell: Rect,
@@ -102,53 +108,72 @@ pub fn draw(
 ) {
     let Some(first) = chips.first() else { return };
     let other_worktree_of = |name: &str| repo.other_worktree_of(name).is_some();
-    let chip_width = (cell.width() - MARGIN_LEFT - BADGE_WIDTH).max(40.0);
-    let chip_rect = |index: usize| {
-        Rect::from_min_size(
-            pos2(
-                cell.left() + MARGIN_LEFT,
-                cell.center().y - CHIP_HEIGHT / 2.0 + index as f32 * STACK_STEP,
-            ),
-            vec2(chip_width, CHIP_HEIGHT),
-        )
-    };
+    let left = cell.left() + MARGIN_LEFT;
+    let top = |index: usize| cell.center().y - CHIP_HEIGHT / 2.0 + index as f32 * STACK_STEP;
 
+    if hovered {
+        let layer = LayerId::new(Order::Tooltip, ui.make_persistent_id("log_chips"));
+        let stack_painter = ui.ctx().layer_painter(layer);
+        for (index, chip) in chips.iter().enumerate() {
+            let text = chip_text(chip, other_worktree_of);
+            draw_chip(
+                &stack_painter,
+                pos2(left, top(index)),
+                &text,
+                f32::INFINITY,
+                lane,
+                palette,
+            );
+        }
+        return;
+    }
     let painter = ui.painter().with_clip_rect(cell.intersect(ui.clip_rect()));
-    draw_chip(
+    let max_width = (cell.right() - left - BADGE_WIDTH).max(MIN_WIDTH);
+    let text = chip_text(first, other_worktree_of);
+    let rect = draw_chip(
         &painter,
-        chip_rect(0),
-        &chip_text(first, other_worktree_of),
+        pos2(left, top(0)),
+        &text,
+        max_width,
         lane,
         palette,
     );
     if chips.len() > 1 {
-        let badge_center = pos2(chip_rect(0).right() + BADGE_WIDTH / 2.0, cell.center().y);
         painter.text(
-            badge_center,
+            pos2(rect.right() + BADGE_WIDTH / 2.0, cell.center().y),
             Align2::CENTER_CENTER,
             format!("+{}", chips.len() - 1),
             FontId::proportional(12.0),
             palette.text_strong,
         );
     }
-
-    if hovered && chips.len() > 1 {
-        let layer = LayerId::new(Order::Tooltip, ui.make_persistent_id("log_chips"));
-        let stack_painter = ui.ctx().layer_painter(layer);
-        for (index, chip) in chips.iter().enumerate().skip(1) {
-            let rect = chip_rect(index);
-            draw_chip(
-                &stack_painter,
-                rect,
-                &chip_text(chip, other_worktree_of),
-                lane,
-                palette,
-            );
-        }
-    }
 }
 
-fn draw_chip(painter: &Painter, rect: Rect, text: &str, lane: usize, palette: &Palette) {
+/// The width of a chip around a text `text_width` wide, at most `max_width`.
+pub fn chip_width(text_width: f32, max_width: f32) -> f32 {
+    (text_width + 2.0 * PADDING_X).min(max_width)
+}
+
+/// Draws a chip at `top_left`, fitting `text` up to `max_width` and eliding the rest; returns its rect.
+fn draw_chip(
+    painter: &Painter,
+    top_left: Pos2,
+    text: &str,
+    max_width: f32,
+    lane: usize,
+    palette: &Palette,
+) -> Rect {
+    let mut job = LayoutJob::simple_singleline(
+        text.to_string(),
+        FontId::proportional(13.0),
+        palette.text_strong,
+    );
+    job.wrap = TextWrapping::truncate_at_width(max_width - 2.0 * PADDING_X);
+    let galley = painter.layout_job(job);
+    let rect = Rect::from_min_size(
+        top_left,
+        vec2(chip_width(galley.size().x, max_width), CHIP_HEIGHT),
+    );
     let radius = CornerRadius::same(3);
     painter.add(palette.chip_shadow.as_shape(rect, radius));
     painter.rect(
@@ -158,14 +183,13 @@ fn draw_chip(painter: &Painter, rect: Rect, text: &str, lane: usize, palette: &P
         Stroke::new(1.0, graph::lane_color(lane, palette.chip_border)),
         StrokeKind::Inside,
     );
-    let text_painter = painter.with_clip_rect(rect.shrink(1.0).intersect(painter.clip_rect()));
-    text_painter.text(
-        pos2(rect.left() + 5.0, rect.center().y),
-        Align2::LEFT_CENTER,
-        text,
-        FontId::proportional(13.0),
+    let text_top = rect.center().y - galley.size().y / 2.0;
+    painter.galley(
+        pos2(rect.left() + PADDING_X, text_top),
+        galley,
         palette.text_strong,
     );
+    rect
 }
 
 #[cfg(test)]

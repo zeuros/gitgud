@@ -61,3 +61,9 @@ fn lists_the_detached_head_first() {
     assert_eq!(chips[0], Chip::DetachedHead);
     assert!(chips_at(&repo, "other").is_empty());
 }
+
+#[test]
+fn a_chip_fits_its_text_with_padding_up_to_the_column() {
+    assert_eq!(chip_width(30.0, 200.0), 30.0 + 2.0 * PADDING_X);
+    assert_eq!(chip_width(300.0, 200.0), 200.0);
+}
