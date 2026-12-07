@@ -136,7 +136,8 @@ pub fn show(
                 ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
             }
 
-            let center_y = bar.center().y;
+            // On the tabs' center line.
+            let center_y = bar.center().y + crate::tabs::TAB_TOP / 2.0;
             let bonfire = state
                 .bonfire
                 .show(ui, bar.left() + GAP, center_y, is_refreshing);

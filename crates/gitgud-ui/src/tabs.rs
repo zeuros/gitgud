@@ -11,7 +11,7 @@ use crate::app::ViewContext;
 use crate::{fonts, theme};
 
 /// Space above the tabs, showing the title bar's color.
-const TAB_TOP: f32 = 8.0;
+pub const TAB_TOP: f32 = 4.0;
 const TAB_GAP: f32 = 2.0;
 const STRIP_MARGIN: f32 = 6.0;
 const PADDING_LEFT: f32 = 12.0;
@@ -329,7 +329,7 @@ fn strip(ui: &mut Ui, bar: Rect, state: &mut Tabs, view: &mut ViewContext) {
     plus_button(
         ui,
         Rect::from_center_size(
-            pos2(left + PLUS_SIZE / 2.0, bar.center().y),
+            pos2(left + PLUS_SIZE / 2.0, bar.center().y + TAB_TOP / 2.0),
             vec2(PLUS_SIZE, PLUS_SIZE),
         ),
         view,
