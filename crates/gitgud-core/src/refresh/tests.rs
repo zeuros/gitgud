@@ -1,6 +1,8 @@
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+use super::load::tag_remote_name;
+use super::watch::{changed_since, is_index};
 use super::*;
 use crate::repos::FoundRepository;
 
