@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use gitgud_core::history::{CommandHistory, git_action_with_env};
-use gitgud_core::layout::Layout;
+use gitgud_core::layout::{Layout, WindowGeometry};
 use gitgud_core::persistence::JsonFile;
 use gitgud_core::pty::PtySessions;
 use gitgud_core::refresh::{Notice, Refresher};
@@ -138,6 +138,24 @@ pub struct App {
     was_focused: bool,
 }
 
+/// `builder` with the window's size, position and maximized state saved last.
+pub fn restore_window(builder: egui::ViewportBuilder) -> egui::ViewportBuilder {
+    let layout: Layout = JsonFile::in_config_dir("layout.json")
+        .as_mut()
+        .map(JsonFile::load)
+        .unwrap_or_default();
+    let Some(window) = layout.window else {
+        return builder;
+    };
+    let builder = builder
+        .with_inner_size(window.inner_size)
+        .with_maximized(window.maximized);
+    match window.outer_position {
+        Some(position) => builder.with_position(position),
+        None => builder,
+    }
+}
+
 impl App {
     pub fn new(ctx: &egui::Context) -> Self {
         let mut saved_repos_file = JsonFile::in_config_dir("repos.json");
@@ -209,10 +227,12 @@ impl App {
         let showing_repo = view.repos.current().is_some() && !view.repos.is_new_tab_selected();
         if showing_repo {
             toolbar::show(ui, &mut views.toolbar, &mut view);
+            // Capped by the window's width, so the log keeps room after a restart in a smaller window.
+            let width = ui.available_width();
             let left_panel = egui::Panel::left("left_panel")
                 .resizable(true)
                 .default_size(self.layout.left_panel_width.unwrap_or(260.0))
-                .size_range(160.0..=600.0)
+                .size_range(160.0..=(width * 0.3).clamp(160.0, 600.0))
                 .frame(egui::Frame::new().fill(palette.background))
                 .show(ui, |ui| {
                     left_panel::show(ui, &mut views.left_panel, &mut view)
@@ -220,7 +240,7 @@ impl App {
             let commit_section = egui::Panel::right("commit_section")
                 .resizable(true)
                 .default_size(self.layout.commit_section_width.unwrap_or(380.0))
-                .size_range(240.0..=900.0)
+                .size_range(240.0..=(width * 0.45).clamp(240.0, 900.0))
                 .frame(egui::Frame::new().fill(palette.background))
                 .show(ui, |ui| {
                     commit_section::show(ui, &mut views.commit_section, &mut view)
@@ -373,6 +393,7 @@ impl App {
         if ctx.input(|input| input.pointer.any_down()) {
             return;
         }
+        self.layout.window = window_geometry(ctx, self.layout.window);
         self.layout.log_column_shares = Some(self.views.log_table.column_shares().to_vec());
         self.layout.left_panel_section_shares =
             Some(self.views.left_panel.section_shares().to_vec());
@@ -387,4 +408,19 @@ impl App {
             let _ = file.save(&self.repos.saved());
         }
     }
+}
+
+/// The window's geometry now; while maximized or fullscreen, the size and position it returns to.
+fn window_geometry(ctx: &egui::Context, saved: Option<WindowGeometry>) -> Option<WindowGeometry> {
+    let viewport = ctx.input(|input| input.viewport().clone());
+    let maximized = viewport.maximized.unwrap_or(false);
+    if maximized || viewport.fullscreen.unwrap_or(false) || viewport.minimized.unwrap_or(false) {
+        return saved.map(|saved| WindowGeometry { maximized, ..saved });
+    }
+    let inner_rect = viewport.inner_rect?;
+    Some(WindowGeometry {
+        inner_size: inner_rect.size().into(),
+        outer_position: viewport.outer_rect.map(|rect| rect.min.into()),
+        maximized: false,
+    })
 }

@@ -1,5 +1,4 @@
-//! JSON files in the config dir, for what is kept between runs (the open repositories…).
-//! eframe keeps the window state itself.
+//! JSON files in the config dir, for what is kept between runs (the open repositories, the layout…).
 
 use std::io;
 use std::path::{Path, PathBuf};
