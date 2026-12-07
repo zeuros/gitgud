@@ -289,7 +289,7 @@ impl Buttons<'_> {
                 fonts::REFRESH,
                 fetched_ago.unwrap_or_default()
             ),
-            "Fetch from all remotes, forgetting the branches they deleted".into(),
+            "Fetch".into(),
         );
         ui.separator();
         let undo = &self.facts.undo;
