@@ -73,10 +73,15 @@ pub fn show(ui: &mut egui::Ui, form: &mut RewordForm, view: &mut ViewContext, co
         return;
     }
     let palette = theme::palette(ui);
+    // The shortcut goes in the tooltip, a shortcut text would push the label left.
     let button = filled_button(ui, "Update message", palette.primary)
-        .shortcut_text(ui.ctx().format_shortcut(&REWORD_SHORTCUT))
-        .min_size(egui::vec2(ui.available_width(), 0.0));
-    let clicked = ui.add_enabled(form.can_reword(), button).clicked();
+        .min_size(egui::vec2(ui.available_width(), 32.0));
+    // A button aligns its label as its parent layout does.
+    let clicked = ui
+        .vertical_centered(|ui| ui.add_enabled(form.can_reword(), button))
+        .inner
+        .on_hover_text(ui.ctx().format_shortcut(&REWORD_SHORTCUT))
+        .clicked();
     let form_has_focus = summary.has_focus() || description.has_focus();
     let pressed_shortcut =
         form_has_focus && ui.input_mut(|input| input.consume_shortcut(&REWORD_SHORTCUT));
