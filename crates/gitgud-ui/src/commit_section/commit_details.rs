@@ -121,7 +121,11 @@ pub fn avatar(ui: &mut egui::Ui, identity: &CommitIdentity) -> egui::Response {
 /// A short SHA as a link copying the whole SHA.
 pub fn copyable_sha(ui: &mut egui::Ui, sha: &str) {
     let link = ui
-        .link(RichText::new(short(sha)).monospace())
+        .link(
+            RichText::new(short(sha))
+                .monospace()
+                .color(theme::palette(ui).primary),
+        )
         .on_hover_text(format!("{sha}\nClick to copy"));
     if link.clicked() {
         ui.ctx().copy_text(sha.to_string());
@@ -207,7 +211,11 @@ pub fn commit_details(
                 let link = ui
                     .add_enabled(
                         in_log,
-                        egui::Link::new(RichText::new(short(parent_sha)).monospace()),
+                        egui::Link::new(
+                            RichText::new(short(parent_sha))
+                                .monospace()
+                                .color(theme::palette(ui).primary),
+                        ),
                     )
                     .on_hover_text(parent_sha);
                 if link.clicked() {

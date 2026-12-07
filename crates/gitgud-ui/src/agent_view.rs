@@ -279,7 +279,10 @@ fn show_transcript(ui: &mut egui::Ui, feed: &mut TranscriptFeed, palette: &crate
                 .show(ui, |ui| {
                     if hidden_count > 0 {
                         shows_earlier = ui
-                            .link(format!("Show earlier ({hidden_count} more)"))
+                            .link(
+                                RichText::new(format!("Show earlier ({hidden_count} more)"))
+                                    .color(crate::theme::palette(ui).primary),
+                            )
                             .clicked();
                     }
                     if entries.is_empty() {

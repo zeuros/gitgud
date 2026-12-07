@@ -102,7 +102,12 @@ impl SignIn {
                  not the account's password.",
             );
             if let Some(token_page_url) = help.token_page_url {
-                ui.hyperlink_to(RichText::new("Get a token").small(), token_page_url);
+                ui.hyperlink_to(
+                    RichText::new("Get a token")
+                        .small()
+                        .color(theme::palette(ui).primary),
+                    token_page_url,
+                );
             }
         });
         ui.small("Saved in the system's keyring once the server accepts it");
@@ -110,7 +115,7 @@ impl SignIn {
             ui.small(
                 "Tip: an SSH remote (git@host:owner/repo.git) never asks for a password once your key is set up.",
             );
-            ui.hyperlink_to(RichText::new("Set up SSH").small(), help.ssh_guide_url);
+            ui.hyperlink_to(RichText::new("Set up SSH").small().color(theme::palette(ui).primary), help.ssh_guide_url);
         });
         ui.add_space(8.0);
 

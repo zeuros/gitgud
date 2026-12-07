@@ -411,7 +411,9 @@ fn show_stash(
                 .add_enabled(
                     in_log,
                     egui::Link::new(
-                        RichText::new(gitgud_git::commit::short(parent_sha)).monospace(),
+                        RichText::new(gitgud_git::commit::short(parent_sha))
+                            .monospace()
+                            .color(palette.primary),
                     ),
                 )
                 .on_hover_text(parent_sha);
