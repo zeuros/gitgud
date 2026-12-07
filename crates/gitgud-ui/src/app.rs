@@ -17,8 +17,8 @@ use crate::auto_fetcher::AutoFetcher;
 use crate::dialogs::{self, Dialog};
 use crate::toasts::{Toast, Toasts};
 use crate::{
-    agent_view, commit_section, diff_view, left_panel, log_table, shortcuts, tabs, theme, titlebar,
-    toolbar, welcome,
+    agent_view, commit_section, diff_view, left_panel, log_table, shortcuts, splitter, tabs, theme,
+    titlebar, toolbar, welcome,
 };
 
 /// What a view asks for; [`App`] carries it out after the frame's views are drawn.
@@ -234,6 +234,7 @@ impl App {
             let width = ui.available_width();
             let left_panel = egui::Panel::left("left_panel")
                 .resizable(true)
+                .show_separator_line(false)
                 .default_size(self.layout.left_panel_width.unwrap_or(260.0))
                 .size_range(160.0..=(width * 0.3).clamp(160.0, 600.0))
                 .frame(egui::Frame::new().fill(palette.background))
@@ -242,12 +243,20 @@ impl App {
                 });
             let commit_section = egui::Panel::right("commit_section")
                 .resizable(true)
+                .show_separator_line(false)
                 .default_size(self.layout.commit_section_width.unwrap_or(380.0))
                 .size_range(240.0..=(width * 0.45).clamp(240.0, 900.0))
                 .frame(egui::Frame::new().fill(palette.background))
                 .show(ui, |ui| {
                     commit_section::show(ui, &mut views.commit_section, &mut view)
                 });
+            splitter::paint(ui, "left_panel", &left_panel.response, splitter::Side::Left);
+            splitter::paint(
+                ui,
+                "commit_section",
+                &commit_section.response,
+                splitter::Side::Right,
+            );
             self.layout.left_panel_width = Some(left_panel.response.rect.width());
             self.layout.commit_section_width = Some(commit_section.response.rect.width());
             egui::CentralPanel::default()

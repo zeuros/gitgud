@@ -4,6 +4,7 @@ use egui::RichText;
 use gitgud_git::status::{WorkDirStatus, WorkingDirectoryFileChange};
 
 use super::file_list::{FileEntry, FileListView, show_files, view_toggle, working_tree_icon};
+use crate::splitter::{self, Side};
 use crate::theme;
 
 /// Which list a file is in.
@@ -135,8 +136,9 @@ pub fn show(
     };
 
     if !status.conflicted.is_empty() {
-        egui::Panel::top("conflicted_files")
+        let conflicted = egui::Panel::top("conflicted_files")
             .resizable(true)
+            .show_separator_line(false)
             .default_size(140.0)
             .frame(panel_frame())
             .show(ui, |ui| {
@@ -162,16 +164,20 @@ pub fn show(
                     row_menu,
                 );
             });
+        splitter::paint(ui, "conflicted_files", &conflicted.response, Side::Top);
     }
-    egui::Panel::bottom("commit_form")
+    let commit_form = egui::Panel::bottom("commit_form")
         .resizable(true)
+        .show_separator_line(false)
         .default_size(220.0)
         .size_range(150.0..=600.0)
         .frame(panel_frame())
         .show(ui, form);
+    splitter::paint(ui, "commit_form", &commit_form.response, Side::Bottom);
     let lists_height = ui.available_height();
-    egui::Panel::top("unstaged_files")
+    let unstaged = egui::Panel::top("unstaged_files")
         .resizable(true)
+        .show_separator_line(false)
         .default_size(lists_height / 2.0)
         .size_range(60.0..=(lists_height - 60.0).max(60.0))
         .frame(panel_frame())
@@ -195,6 +201,7 @@ pub fn show(
                 row_menu,
             );
         });
+    splitter::paint(ui, "unstaged_files", &unstaged.response, Side::Top);
     egui::CentralPanel::default()
         .frame(panel_frame())
         .show(ui, |ui| {
