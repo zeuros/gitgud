@@ -65,6 +65,8 @@ GitGud 2.x is a Tauri 2 + Angular app (`src/`, `src-tauri/`, `e2e/`). This branc
 - Git's own vocabulary (main worktree, linked worktree, upstream…), one term per concept across code, tests and UI.
 - Comments: one terse line, only when needed, saying what the code does or why, not its history.
 - Commits: gitmoji + conventional subject (`✨ feat(git): status reader and parser`), one body line at most.
+- One commit per plan item or area, each building and passing its tests. Split a core change from the UI using it,
+  and a removal from an addition. Aim for under ~300 changed lines, not counting tests, assets and `Cargo.lock`.
 
 ## Agent tasks
 
@@ -78,6 +80,7 @@ GitGud 2.x is a Tauri 2 + Angular app (`src/`, `src-tauri/`, `e2e/`). This branc
 
 ### Orchestrating agents
 
+- "Do the next N items" means N commits at least, one per item, even when the tests run once at the end.
 - Prompts of a few lines: the task, the modules owned, anything the map lacks. Don't repeat the rules above.
 - `model: "sonnet"` for mechanical ports (parsers and their specs); the default model for design work (layout, refresh pipeline, graph, editors).
 - Group small areas into one agent; send follow-ups to a finished agent with `SendMessage` rather than spawning another.
