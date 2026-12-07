@@ -14,6 +14,7 @@ use gitgud_core::repos::{Refresh, Repo};
 
 use crate::app::{UiAction, ViewContext};
 use crate::dialogs::Dialog;
+use crate::dialogs::behind_remote::BehindRemote;
 use crate::dialogs::settings::SettingsDialog;
 use crate::dialogs::shell_history::ShellHistory;
 use crate::shortcuts::{
@@ -127,7 +128,7 @@ pub fn show(ui: &mut Ui, state: &mut Toolbar, view: &mut ViewContext) {
     }
     let Some(action) = clicked else { return };
     if is_enabled(action, repo, &facts, state.running) {
-        run(ui.ctx(), state, view, repo, action);
+        run(ui.ctx(), state, view, repo, &facts, action);
     }
 }
 
@@ -331,7 +332,7 @@ impl Buttons<'_> {
             (None, _) => format!("Push: {} has no upstream yet", branch.name),
             (Some(upstream), Some(counts)) if counts.behind > 0 => {
                 format!(
-                    "Push: {upstream} has commits {} lacks, pull first",
+                    "Push: {upstream} has commits {} lacks, choose how to reconcile",
                     branch.name
                 )
             }
@@ -365,9 +366,26 @@ fn run(
     state: &mut Toolbar,
     view: &mut ViewContext,
     repo: &Repo,
+    facts: &Facts,
     action: ToolbarAction,
 ) {
     match action {
+        ToolbarAction::Push if facts.head_counts.is_some_and(|counts| counts.behind > 0) => {
+            // Git would reject it: asks how to reconcile instead.
+            let Some(branch) = repo.head_branch() else {
+                return;
+            };
+            let Some(upstream) = &branch.upstream else {
+                return;
+            };
+            let is_diverged = facts.head_counts.is_some_and(|counts| counts.ahead > 0);
+            view.open_dialog(Dialog::BehindRemote(BehindRemote::new(
+                &branch.name,
+                upstream,
+                is_diverged,
+                None,
+            )));
+        }
         ToolbarAction::Refresh => view.actions.push(UiAction::Refresh(Refresh::All)),
         ToolbarAction::Undo | ToolbarAction::Redo => {
             let git = repo.git();

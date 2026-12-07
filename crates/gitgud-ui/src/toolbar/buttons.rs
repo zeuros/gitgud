@@ -85,9 +85,9 @@ pub fn is_enabled(
     match action {
         ToolbarAction::Push => {
             operation.is_none()
-                && repo.head_branch().is_some_and(|branch| branch.upstream.is_some())
-                // Behind its upstream, git would reject it: reconciling asks how (P5).
-                && facts.head_counts.is_none_or(|counts| counts.behind == 0)
+                && repo
+                    .head_branch()
+                    .is_some_and(|branch| branch.upstream.is_some())
         }
         ToolbarAction::Pull => operation.is_none() && head_upstream_exists(repo),
         ToolbarAction::Fetch => !data.remotes.is_empty(),

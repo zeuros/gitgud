@@ -113,7 +113,7 @@ fn a_gone_upstream_is_pushed_again_but_not_pulled() {
 }
 
 #[test]
-fn behind_its_upstream_the_branch_is_pulled_not_pushed() {
+fn behind_its_upstream_the_branch_is_pulled_or_reconciled() {
     let repo = tracking_repo();
     let behind = Facts {
         head_counts: Some(AheadBehind {
@@ -122,7 +122,7 @@ fn behind_its_upstream_the_branch_is_pulled_not_pushed() {
         }),
         ..Facts::default()
     };
-    assert!(!is_enabled(ToolbarAction::Push, &repo, &behind, None));
+    assert!(is_enabled(ToolbarAction::Push, &repo, &behind, None));
     assert!(is_enabled(ToolbarAction::Pull, &repo, &behind, None));
     assert_eq!(args(ToolbarAction::Pull, &repo), ["pull"]);
 }
