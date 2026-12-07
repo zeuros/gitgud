@@ -11,6 +11,7 @@ regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 similar = "2"
+tempfile = { version = "3", optional = true }
 url = "2"
 
 [target.'cfg(unix)'.dependencies]
@@ -28,6 +29,10 @@ apple-native-keyring-store = { version = "1", features = ["keychain"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-native-keyring-store = "1"
+
+[features]
+# The shared `test_repo` module, for other crates' tests.
+test-support = ["dep:tempfile"]
 
 [dev-dependencies]
 tempfile = "3"

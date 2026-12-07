@@ -1,6 +1,6 @@
 use super::*;
 use crate::commit::Trailer;
-use crate::commit::test_repo::TestRepo;
+use crate::test_repo::TestRepo;
 
 fn commit(sha: &str, parent_shas: &[&str]) -> Commit {
     Commit {
@@ -288,14 +288,14 @@ fn parses_an_empty_log() {
 
 #[test]
 fn reads_the_log_of_a_repository() {
-    let repo = TestRepo::new();
+    let repo = TestRepo::empty();
     repo.write("a.txt", "one");
-    let first_sha = repo.commit("First", "1700000000 +0100");
+    let first_sha = repo.commit_all_at("First", "1700000000 +0100");
     repo.write("a.txt", "two");
-    let second_sha = repo.commit("Second\n\nThe body\n\nFixes: #3", "1700000100 +0100");
-    repo.run_as_ada(&["tag", "v1"]);
+    let second_sha = repo.commit_all_at("Second\n\nThe body\n\nFixes: #3", "1700000100 +0100");
+    repo.run(&["tag", "v1"]);
 
-    let commits = log(&repo.git, None, Some(10), None, &[]).unwrap();
+    let commits = log(&repo.git(), None, Some(10), None, &[]).unwrap();
 
     assert_eq!(commits.len(), 2);
     let second = &commits[0];
@@ -305,26 +305,26 @@ fn reads_the_log_of_a_repository() {
     assert_eq!(second.parent_shas, vec![first_sha.clone()]);
     assert_eq!(second.branches, "HEAD -> main, tag: v1");
     assert_eq!(second.tags, vec!["v1"]);
-    assert_eq!(second.author.to_string(), "Ada Lovelace <ada@example.com>");
+    assert_eq!(second.author.to_string(), "Solaire <solaire@astora>");
     assert_eq!(second.author.date_seconds, 1700000100);
     assert_eq!(second.author.timezone_offset_minutes, 60);
     assert_eq!(second.trailers[0].token, "Fixes");
     assert_eq!(commits[1].sha, first_sha);
 
-    let skipped = log(&repo.git, None, Some(10), Some(1), &[]).unwrap();
+    let skipped = log(&repo.git(), None, Some(10), Some(1), &[]).unwrap();
     assert_eq!(skipped.len(), 1);
     assert_eq!(skipped[0].sha, first_sha);
 }
 
 #[test]
 fn reads_the_stash_list() {
-    let repo = TestRepo::new();
+    let repo = TestRepo::empty();
     repo.write("a.txt", "one");
-    repo.commit("First", "1700000000 +0000");
+    repo.commit_all_at("First", "1700000000 +0000");
     repo.write("a.txt", "changed");
-    repo.run_as_ada(&["stash", "push", "-q", "-m", "wip"]);
+    repo.run(&["stash", "push", "-q", "-m", "wip"]);
 
-    let stashes = read_commits(&repo.git, &["stash", "list"]).unwrap();
+    let stashes = read_commits(&repo.git(), &["stash", "list"]).unwrap();
 
     assert_eq!(stashes.len(), 1);
     assert!(stashes[0].summary.ends_with("wip"));

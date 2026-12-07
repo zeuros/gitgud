@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_repo::TestRepo;
+use gitgud_git::test_repo::TestRepo;
 
 #[test]
 fn keeps_the_newest_records_first() {

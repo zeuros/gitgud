@@ -1,5 +1,5 @@
 use super::*;
-use crate::commit::test_repo::TestRepo;
+use crate::test_repo::TestRepo;
 
 #[test]
 fn reads_commits_with_the_path_the_file_had_in_each_of_them() {
@@ -124,15 +124,15 @@ fn finds_where_blocks_start() {
 
 #[test]
 fn follows_a_file_across_a_rename_and_blames_it() {
-    let repo = TestRepo::new();
+    let repo = TestRepo::empty();
     repo.write("old.txt", "one\ntwo\nthree\nfour\n");
-    let add_sha = repo.commit("Add", "1700000000 +0000");
-    repo.run_as_ada(&["mv", "old.txt", "new.txt"]);
-    let rename_sha = repo.commit("Rename", "1700000100 +0000");
+    let add_sha = repo.commit_all_at("Add", "1700000000 +0000");
+    repo.run(&["mv", "old.txt", "new.txt"]);
+    let rename_sha = repo.commit_all_at("Rename", "1700000100 +0000");
     repo.write("new.txt", "one\ntwo\nthree\nfour\nfive\n");
-    let edit_sha = repo.commit("Edit", "1700000200 +0000");
+    let edit_sha = repo.commit_all_at("Edit", "1700000200 +0000");
 
-    let history = file_history(&repo.git, "new.txt", "HEAD").unwrap();
+    let history = file_history(&repo.git(), "new.txt", "HEAD").unwrap();
 
     let shas: Vec<&str> = history.iter().map(|entry| entry.sha.as_str()).collect();
     assert_eq!(
@@ -146,18 +146,18 @@ fn follows_a_file_across_a_rename_and_blames_it() {
         }
     );
     assert_eq!(history[2].path, "old.txt");
-    assert_eq!(history[0].author, "Ada Lovelace");
+    assert_eq!(history[0].author, "Solaire");
     assert_eq!(history[0].date_seconds, 1700000200);
 
     repo.write("new.txt", "one\ntwo\nthree\nfour\nfive\nsix\n");
-    let blame = blame(&repo.git, "new.txt", None).unwrap();
+    let blame = blame(&repo.git(), "new.txt", None).unwrap();
     let line_shas: Vec<&str> = blame.lines.iter().map(|line| line.sha.as_str()).collect();
     assert_eq!(line_shas[0], add_sha);
     assert_eq!(line_shas[4], edit_sha);
     assert!(!blame.commits[line_shas[5]].committed);
     assert_eq!(blame.commits[&add_sha].path, "old.txt");
 
-    let at_rename = super::blame(&repo.git, "new.txt", Some(&rename_sha)).unwrap();
+    let at_rename = super::blame(&repo.git(), "new.txt", Some(&rename_sha)).unwrap();
     assert_eq!(at_rename.lines.len(), 4);
-    assert!(repo.path().join("new.txt").exists());
+    assert!(repo.path.join("new.txt").exists());
 }

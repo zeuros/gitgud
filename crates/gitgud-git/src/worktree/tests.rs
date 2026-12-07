@@ -1,5 +1,5 @@
 use super::*;
-use crate::branch::tests::test_repo;
+use crate::test_repo::TestRepo;
 
 fn worktree(path: &str, branch_name: Option<&str>, is_main: bool) -> Worktree {
     Worktree {
@@ -92,8 +92,9 @@ fn parses_porcelain_blocks() {
 
 #[test]
 fn reads_worktrees_from_git() {
-    let (dir, git) = test_repo();
-    let linked_path = dir.path().join("linked");
+    let repo = TestRepo::new();
+    let git = repo.git();
+    let linked_path = repo.root.path().join("linked");
     git.run(&[
         "worktree",
         "add",

@@ -1,6 +1,6 @@
 use super::*;
 use crate::history::git_action;
-use crate::test_repo::TestRepo;
+use gitgud_git::test_repo::TestRepo;
 
 #[test]
 fn undoes_then_redoes_a_commit() {

@@ -1,5 +1,5 @@
 use super::*;
-use crate::status::test_repo::TestRepo;
+use crate::test_repo::TestRepo;
 
 fn strings(lines: &[&str]) -> Vec<String> {
     lines.iter().map(|line| line.to_string()).collect()

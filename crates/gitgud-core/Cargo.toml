@@ -20,6 +20,7 @@ sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 ureq = { version = "3", features = ["json"] }
 
 [dev-dependencies]
+gitgud-git = { workspace = true, features = ["test-support"] }
 tempfile = "3"
 
 [lints]

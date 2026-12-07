@@ -1,5 +1,5 @@
-use super::test_repo::TestRepo;
 use super::*;
+use crate::test_repo::TestRepo;
 
 fn change(path: &str, kind: FileStatusKind, staged: bool) -> WorkingDirectoryFileChange {
     WorkingDirectoryFileChange {
@@ -153,7 +153,7 @@ fn reads_a_real_conflict() {
     repo.commit("a", "theirs", "theirs");
     repo.run(&["checkout", "-q", "main"]);
     repo.commit("a", "ours", "ours");
-    let merge = super::test_repo::try_git_in(&repo.path, &["merge", "feature"], &[]);
+    let merge = crate::test_repo::try_git_in(&repo.path, &["merge", "feature"], &[]);
     assert!(!merge.status.success());
 
     let status = status(&repo.git()).unwrap();

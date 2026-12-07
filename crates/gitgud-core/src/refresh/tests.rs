@@ -1,39 +1,10 @@
-use std::process::Command;
 use std::time::{Duration, Instant};
 
 use super::load::tag_remote_name;
 use super::watch::{changed_since, is_index};
 use super::*;
 use crate::repos::FoundRepository;
-
-fn git_in(dir: &Path, args: &[&str]) {
-    let output = Command::new("git")
-        .args(args)
-        .current_dir(dir)
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_AUTHOR_NAME", "Test")
-        .env("GIT_AUTHOR_EMAIL", "test@example.com")
-        .env("GIT_COMMITTER_NAME", "Test")
-        .env("GIT_COMMITTER_EMAIL", "test@example.com")
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
-
-/// A repository on `main` with one commit.
-fn test_repo() -> (tempfile::TempDir, PathBuf) {
-    let root = tempfile::tempdir().unwrap();
-    let path = root.path().join("repo");
-    git_in(root.path(), &["init", "-q", "-b", "main", "repo"]);
-    std::fs::write(path.join("a"), "a").unwrap();
-    git_in(&path, &["add", "a"]);
-    git_in(&path, &["commit", "-q", "-m", "add a"]);
-    (root, path)
-}
+use gitgud_git::test_repo::{TestRepo, git_in};
 
 fn opened(path: &Path) -> (Refresher, Repos) {
     let mut refresher = Refresher::new(|| {});
@@ -58,7 +29,7 @@ fn receive_until(refresher: &mut Refresher, repos: &mut Repos, done: impl Fn(&Re
 
 #[test]
 fn refreshing_all_loads_the_log_refs_and_status() {
-    let (_root, path) = test_repo();
+    let TestRepo { root: _root, path } = TestRepo::new();
     std::fs::write(path.join("b"), "b").unwrap();
     git_in(&path, &["stash", "-u", "-q"]);
     std::fs::write(path.join("c"), "c").unwrap();
@@ -100,7 +71,7 @@ fn logs_loaded(repos: &Repos) -> bool {
 
 #[test]
 fn an_older_status_load_is_dropped() {
-    let (_root, path) = test_repo();
+    let TestRepo { root: _root, path } = TestRepo::new();
     let (mut refresher, mut repos) = opened(&path);
     let repo_id = repos.current().unwrap().id.clone();
     let stale_generation = refresher.generations[&(repo_id.clone(), Query::Status)];
@@ -144,8 +115,11 @@ fn an_older_status_load_is_dropped() {
 
 #[test]
 fn a_result_goes_to_the_repo_it_was_loaded_for() {
-    let (_root, path) = test_repo();
-    let (_other_root, other_path) = test_repo();
+    let TestRepo { root: _root, path } = TestRepo::new();
+    let TestRepo {
+        root: _other_root,
+        path: other_path,
+    } = TestRepo::new();
     let (mut refresher, mut repos) = opened(&path);
     repos.apply(Action::OpenRepo(FoundRepository {
         main_worktree_path: other_path.clone(),
@@ -163,7 +137,7 @@ fn a_result_goes_to_the_repo_it_was_loaded_for() {
 
 #[test]
 fn a_file_written_refreshes_the_status() {
-    let (_root, path) = test_repo();
+    let TestRepo { root: _root, path } = TestRepo::new();
     let (mut refresher, mut repos) = opened(&path);
     receive_until(&mut refresher, &mut repos, logs_loaded);
     refresher.receive(&mut repos);
@@ -185,7 +159,7 @@ fn a_file_written_refreshes_the_status() {
 
 #[test]
 fn a_commit_made_elsewhere_reloads_the_log() {
-    let (_root, path) = test_repo();
+    let TestRepo { root: _root, path } = TestRepo::new();
     let (mut refresher, mut repos) = opened(&path);
     receive_until(&mut refresher, &mut repos, logs_loaded);
     refresher.receive(&mut repos);
@@ -204,7 +178,7 @@ fn a_commit_made_elsewhere_reloads_the_log() {
 
 #[test]
 fn a_removed_repo_folder_closes_its_tab_on_refresh() {
-    let (root, path) = test_repo();
+    let TestRepo { root, path } = TestRepo::new();
     let (mut refresher, mut repos) = opened(&path);
     drop(root);
 

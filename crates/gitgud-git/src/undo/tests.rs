@@ -1,5 +1,5 @@
 use super::*;
-use crate::status::test_repo::{TestRepo, configure, git_in, try_git_in};
+use crate::test_repo::{TestRepo, configure, git_in, try_git_in};
 
 mod history;
 mod journal;

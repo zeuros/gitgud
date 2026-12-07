@@ -1,5 +1,5 @@
 use super::*;
-use crate::commit::test_repo::TestRepo;
+use crate::test_repo::TestRepo;
 
 // `git diff <older> <newer> --raw --numstat -z` output for one modified file.
 const RANGE_OUTPUT: &str = ":100644 100644 aaaaaaa bbbbbbb M\0src/a.ts\x0036\t1\tsrc/a.ts\0";
@@ -147,17 +147,17 @@ fn merges_change_sets() {
 
 #[test]
 fn reads_the_files_of_commits_ranges_and_stashes() {
-    let repo = TestRepo::new();
+    let repo = TestRepo::empty();
     repo.write("a.txt", "one\ntwo\nthree\nfour\nfive\n");
     repo.write("b.txt", "b\n");
-    let first_sha = repo.commit("First", "1700000000 +0000");
-    repo.run_as_ada(&["mv", "a.txt", "renamed.txt"]);
+    let first_sha = repo.commit_all_at("First", "1700000000 +0000");
+    repo.run(&["mv", "a.txt", "renamed.txt"]);
     repo.write("b.txt", "b\nmore\n");
-    let second_sha = repo.commit("Second", "1700000100 +0000");
+    let second_sha = repo.commit_all_at("Second", "1700000100 +0000");
     repo.write("c.txt", "c\n");
-    let third_sha = repo.commit("Third", "1700000200 +0000");
+    let third_sha = repo.commit_all_at("Third", "1700000200 +0000");
 
-    let second = commit_files(&repo.git, &second_sha).unwrap();
+    let second = commit_files(&repo.git(), &second_sha).unwrap();
     assert_eq!(
         paths_and_statuses(&second),
         vec![
@@ -172,7 +172,7 @@ fn reads_the_files_of_commits_ranges_and_stashes() {
     );
     assert_eq!((second.lines_added, second.lines_deleted), (1, 0));
 
-    let range = commits_files(&repo.git, &[&first_sha, &third_sha]).unwrap();
+    let range = commits_files(&repo.git(), &[&first_sha, &third_sha]).unwrap();
     assert_eq!(range.files.len(), 3);
     assert!(
         range
@@ -181,7 +181,7 @@ fn reads_the_files_of_commits_ranges_and_stashes() {
             .all(|file| file.before_revision() == first_sha)
     );
 
-    let merged = commits_files(&repo.git, &[&first_sha, &second_sha, &third_sha]).unwrap();
+    let merged = commits_files(&repo.git(), &[&first_sha, &second_sha, &third_sha]).unwrap();
     assert!(
         merged
             .files
@@ -189,14 +189,14 @@ fn reads_the_files_of_commits_ranges_and_stashes() {
             .any(|file| file.path == "c.txt" && file.status == FileStatus::New)
     );
 
-    let root = commit_files(&repo.git, &first_sha).unwrap();
+    let root = commit_files(&repo.git(), &first_sha).unwrap();
     assert_eq!(root.files.len(), 2);
     assert!(root.files.iter().all(|file| file.status == FileStatus::New));
 
     repo.write("b.txt", "stashed\n");
-    repo.run_as_ada(&["stash", "push", "-q"]);
-    let stash_sha = repo.git.run(&["rev-parse", "stash@{0}"]).unwrap();
-    let stash = stash_files(&repo.git, stash_sha.trim()).unwrap();
+    repo.run(&["stash", "push", "-q"]);
+    let stash_sha = repo.git().run(&["rev-parse", "stash@{0}"]).unwrap();
+    let stash = stash_files(&repo.git(), stash_sha.trim()).unwrap();
     assert_eq!(
         paths_and_statuses(&stash),
         vec![("b.txt", &FileStatus::Modified)]

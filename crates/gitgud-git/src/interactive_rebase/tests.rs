@@ -1,5 +1,5 @@
 use super::*;
-use crate::status::test_repo::TestRepo;
+use crate::test_repo::TestRepo;
 
 fn entry(sha: &str, action: RebaseAction) -> RebaseEntry {
     RebaseEntry {

@@ -1,30 +1,5 @@
 use super::*;
-
-/// A repo with one commit on `main`, git configured to commit without the user's config.
-pub(crate) fn test_repo() -> (tempfile::TempDir, Git) {
-    let dir = tempfile::tempdir().unwrap();
-    let git = Git::new(dir.path());
-    git.run(&["init", "-q", "-b", "main"]).unwrap();
-    commit(&git, "first");
-    (dir, git)
-}
-
-pub(crate) fn commit(git: &Git, message: &str) {
-    git.run(&[
-        "-c",
-        "user.name=Test",
-        "-c",
-        "user.email=test@example.com",
-        "-c",
-        "commit.gpgsign=false",
-        "commit",
-        "-q",
-        "--allow-empty",
-        "-m",
-        message,
-    ])
-    .unwrap();
-}
+use crate::test_repo::TestRepo;
 
 fn local_branch(name: &str, upstream: Option<&str>, is_head_pointed: bool) -> Branch {
     Branch {
@@ -200,7 +175,8 @@ fn parses_for_each_ref_and_marks_the_branch_origin_head_points_to() {
 
 #[test]
 fn reads_branches_and_detached_head_from_git() {
-    let (_dir, git) = test_repo();
+    let repo = TestRepo::new();
+    let git = repo.git();
     git.run(&["branch", "feature"]).unwrap();
     let branches = branches(&git).unwrap();
     let names: Vec<_> = branches

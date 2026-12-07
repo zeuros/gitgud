@@ -1,5 +1,5 @@
 use super::*;
-use crate::branch::tests::test_repo;
+use crate::test_repo::TestRepo;
 
 #[test]
 fn parses_records_keeping_empty_fields() {
@@ -40,28 +40,18 @@ fn rejects_a_truncated_record() {
 
 #[test]
 fn reads_stashes_from_git() {
-    let (dir, git) = test_repo();
+    let repo = TestRepo::new();
+    let git = repo.git();
     assert_eq!(stashes(&git).unwrap(), []);
 
-    std::fs::write(dir.path().join("untracked.txt"), "work").unwrap();
-    git.run(&[
-        "-c",
-        "user.name=Test",
-        "-c",
-        "user.email=test@example.com",
-        "stash",
-        "push",
-        "-q",
-        "-u",
-        "-m",
-        "my work",
-    ])
-    .unwrap();
+    std::fs::write(repo.path.join("untracked.txt"), "work").unwrap();
+    git.run(&["stash", "push", "-q", "-u", "-m", "my work"])
+        .unwrap();
 
     let stashes = stashes(&git).unwrap();
     assert_eq!(stashes.len(), 1);
     assert_eq!(stashes[0].stash_ref, "stash@{0}");
     assert_eq!(stashes[0].summary, "On main: my work");
     assert_eq!(stashes[0].parent_shas.len(), 3);
-    assert_eq!(stashes[0].author_name, "Test");
+    assert_eq!(stashes[0].author_name, "Solaire");
 }

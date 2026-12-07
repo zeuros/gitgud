@@ -1,5 +1,5 @@
 use super::*;
-use crate::branch::tests::test_repo;
+use crate::test_repo::TestRepo;
 
 fn tag(name: &str, sha: &str) -> Tag {
     Tag {
@@ -79,23 +79,12 @@ fn groups_tags_by_sha_then_name() {
 
 #[test]
 fn reads_tags_from_git() {
-    let (_dir, git) = test_repo();
+    let repo = TestRepo::new();
+    let git = repo.git();
     let head_sha = git.run(&["rev-parse", "HEAD"]).unwrap().trim().to_string();
     git.run(&["tag", "light"]).unwrap();
-    git.run(&[
-        "-c",
-        "user.name=Test",
-        "-c",
-        "user.email=test@example.com",
-        "-c",
-        "tag.gpgsign=false",
-        "tag",
-        "-a",
-        "annotated",
-        "-m",
-        "Release",
-    ])
-    .unwrap();
+    git.run(&["tag", "-a", "annotated", "-m", "Release"])
+        .unwrap();
 
     let tags = tags(&git).unwrap();
     assert_eq!(
@@ -106,7 +95,7 @@ fn reads_tags_from_git() {
                 ..tag("annotated", &head_sha)
             },
             Tag {
-                message: Some("first".into()),
+                message: Some("add a".into()),
                 ..tag("light", &head_sha)
             },
         ]

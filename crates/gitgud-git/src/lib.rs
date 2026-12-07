@@ -35,4 +35,6 @@ pub mod operation;
 pub mod patch;
 pub mod rebase;
 pub mod status;
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_repo;
 pub mod undo;

@@ -25,6 +25,3 @@ pub mod agent_worktree;
 pub mod agents;
 pub mod pty;
 pub mod transcript;
-
-#[cfg(test)]
-mod test_repo;

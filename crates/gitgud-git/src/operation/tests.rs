@@ -1,5 +1,5 @@
 use super::*;
-use crate::status::test_repo::{TestRepo, git_in, try_git_in};
+use crate::test_repo::{TestRepo, git_in, try_git_in};
 
 fn git_dir_with(names: &[&str]) -> tempfile::TempDir {
     let git_dir = tempfile::tempdir().unwrap();

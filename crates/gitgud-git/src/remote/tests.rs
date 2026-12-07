@@ -1,5 +1,5 @@
 use super::*;
-use crate::branch::tests::test_repo;
+use crate::test_repo::TestRepo;
 
 #[test]
 fn keeps_the_fetch_url_of_each_remote() {
@@ -23,7 +23,8 @@ fn keeps_the_fetch_url_of_each_remote() {
 
 #[test]
 fn reads_remotes_from_git() {
-    let (_dir, git) = test_repo();
+    let repo = TestRepo::new();
+    let git = repo.git();
     assert_eq!(remotes(&git).unwrap(), []);
     git.run(&["remote", "add", "origin", "https://example.com/repo.git"])
         .unwrap();

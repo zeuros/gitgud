@@ -1,7 +1,7 @@
 use gitgud_git::interactive_rebase::{RebaseAction, rebase_entries};
 
 use super::*;
-use crate::test_repo::TestRepo;
+use gitgud_git::test_repo::TestRepo;
 
 fn subjects(repo: &TestRepo) -> String {
     repo.run(&["log", "--format=%s"])

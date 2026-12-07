@@ -1,5 +1,5 @@
 use super::*;
-use crate::status::test_repo::TestRepo;
+use crate::test_repo::TestRepo;
 
 fn lines(text: &str) -> Vec<String> {
     split_lines(text.as_bytes())
