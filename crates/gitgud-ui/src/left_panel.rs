@@ -16,6 +16,7 @@ use egui::{
 };
 use gitgud_core::agents::{AgentStatus, LlmSession, agent_name, agent_status, worktree_holding};
 use gitgud_core::repos::{Action, Refresh, Repo};
+use gitgud_git::branch::{Branch, local_branch_of, parse_remote};
 use gitgud_git::worktree::Worktree;
 
 use crate::agent_view::Agent;

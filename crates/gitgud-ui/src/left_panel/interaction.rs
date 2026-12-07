@@ -106,7 +106,7 @@ pub(super) fn act(
                 None => view.git(&["checkout", &branch.name], Refresh::All),
             }
         }
-        Item::RemoteBranch(branch) => checkout_remote_branch(state, view, repo, &branch.name),
+        Item::RemoteBranch(branch) => checkout_remote_branch(state, view, repo, branch),
         Item::Worktree(worktree) | Item::AgentWorktree(worktree) => {
             switch_worktree(view, repo, &worktree.path)
         }
@@ -119,38 +119,40 @@ pub(super) fn act(
     }
 }
 
-/// Checks out the local branch tracking a remote branch, creating it when there's none; one that diverged from
-/// it asks first how to reconcile.
+/// Checks out the local branch of a remote branch (tracking it, else of its name), creating it when there's none;
+/// one tracking it that diverged asks first how to reconcile.
 pub(super) fn checkout_remote_branch(
     state: &LeftPanel,
     view: &mut ViewContext,
     repo: &Repo,
-    remote_branch_name: &str,
+    remote_branch: &Branch,
 ) {
-    let local_branch =
-        repo.data().branches.iter().find(|branch| {
-            branch.is_local() && branch.upstream.as_deref() == Some(remote_branch_name)
-        });
-    let Some(local_branch) = local_branch else {
-        let (_, branch_name) = remote_branch_name
-            .split_once('/')
-            .unwrap_or(("", remote_branch_name));
+    let Some(local_branch) = local_branch_of(remote_branch, &repo.data().branches) else {
+        let branch_name = parse_remote(&remote_branch.name).branch;
         view.git(
-            &["checkout", "-b", branch_name, "--track", remote_branch_name],
+            &[
+                "checkout",
+                "-b",
+                &branch_name,
+                "--track",
+                &remote_branch.name,
+            ],
             Refresh::All,
         );
         return;
     };
+    let is_tracking = local_branch.upstream.as_deref() == Some(remote_branch.name.as_str());
     if let Some(worktree_path) = repo.other_worktree_of(&local_branch.name) {
         view.act(Action::SwitchWorktree(worktree_path.into()));
-    } else if state
-        .background
-        .ahead_behind(&local_branch.name)
-        .is_some_and(|counts| counts.is_diverged())
+    } else if is_tracking
+        && state
+            .background
+            .ahead_behind(&local_branch.name)
+            .is_some_and(|counts| counts.is_diverged())
     {
         view.open_dialog(Dialog::DivergedBranch(DivergedBranch::new(
             &local_branch.name,
-            remote_branch_name,
+            &remote_branch.name,
         )));
     } else if !local_branch.is_head_pointed {
         view.git(&["checkout", &local_branch.name], Refresh::All);
