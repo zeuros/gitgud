@@ -98,9 +98,9 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 - [x] Window chrome: tabs form the top row of the app, with no system title bar and only a close button on the right. Center the toolbar.
 - [x] Little fire (bonfire) at the top left, with the version in its tooltip; animated on hover and while refreshing.
 - [x] Commit details: the author as in 2.x (avatar, name, email on hover, authored date).
-- [ ] Editors: use rustext (`rustext-egui`, `rustext-diff`, `rustext-syntax`) for the diff view, merge editor and blame; it's a dependency, but no code uses it yet.
-- [ ] Auto-fetch: broken (the toolbar shows "Fetch 23h ago"). Fix it and check it runs on its interval.
-- [ ] Zoom: only in the toolbar's top-right control; remove it from the settings dialog.
+- [x] Editors: use rustext (`rustext-egui`, `rustext-diff`, `rustext-syntax`) for the diff view, merge editor and blame; it's a dependency, but no code uses it yet.
+- [x] Auto-fetch: broken (the toolbar shows "Fetch 23h ago"). Fix it and check it runs on its interval.
+- [x] Zoom: only in the toolbar's top-right control; remove it from the settings dialog.
 - [ ] Settings: remove "Worktree agents' commits" (Gitmoji, Conventional Commits). The commit style is the user's to set in their agent.
 - [ ] Toolbar: an update-available button, a "Report an issue" button (prefilled GitHub issue), and the worktree badge naming the linked worktree the repository works in.
 - [ ] New-tab page: 2.x's background art.

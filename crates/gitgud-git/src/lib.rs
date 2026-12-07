@@ -29,7 +29,6 @@ pub mod tag;
 pub mod worktree;
 
 // Working tree and operations.
-pub mod conflict;
 pub mod interactive_rebase;
 pub mod operation;
 pub mod patch;

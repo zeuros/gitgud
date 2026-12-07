@@ -1,30 +1,5 @@
 use super::*;
 
-fn change(
-    original_start: usize,
-    original_end: usize,
-    modified_start: usize,
-    modified_end: usize,
-) -> LineChange {
-    LineChange {
-        original_start,
-        original_end,
-        modified_start,
-        modified_end,
-    }
-}
-
-#[test]
-fn finds_the_changes_with_selected_original_lines() {
-    let changes = [change(1, 0, 2, 2), change(3, 4, 4, 4), change(6, 6, 6, 0)];
-    assert_eq!(changes_with_original_lines(&changes, 1, 3), [1]);
-    assert_eq!(changes_with_original_lines(&changes, 4, 6), [1, 2]);
-    assert_eq!(
-        changes_with_original_lines(&changes, 5, 5),
-        [] as [usize; 0]
-    );
-}
-
 #[test]
 fn stages_only_working_tree_files_outside_conflicts() {
     let file = |list| SelectedFile::WorkingTree {
@@ -36,4 +11,31 @@ fn stages_only_working_tree_files_outside_conflicts() {
         Some(("a.txt", FileList::Unstaged))
     );
     assert_eq!(working_tree_file(&file(FileList::Conflicted)), None);
+    assert_eq!(labels(&file(FileList::Staged)), ["Unstage"]);
+    assert!(labels(&file(FileList::Conflicted)).is_empty());
+}
+
+#[test]
+fn a_hunk_patch_stages_its_lines() {
+    let document = DiffDocument::new("a\nb\nc\n", "a\nB\nc\nd\n");
+    let lines = LineSelection::hunk(document.diff(), 0);
+    assert_eq!(
+        line_patch(&document, &lines, PatchDirection::Stage, "f.txt").as_deref(),
+        Some("--- a/f.txt\n+++ b/f.txt\n@@ -2 +2 @@\n-b\n+B\n")
+    );
+}
+
+#[test]
+fn only_changed_lines_are_selected() {
+    let mut document = DiffDocument::new("a\nb\nc\n", "a\nB\nc\n");
+    rustext_egui::diff_editor::select_lines(&mut document.new, 0, 2);
+    let lines = changed_lines(&document);
+    assert!(lines.old_lines.is_empty());
+    assert_eq!(lines.new_lines.into_iter().collect::<Vec<_>>(), [1]);
+}
+
+#[test]
+fn names_the_lines_discarded() {
+    assert_eq!(describe_lines(1), "this line");
+    assert_eq!(describe_lines(3), "these 3 lines");
 }

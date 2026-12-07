@@ -4,7 +4,6 @@ pub mod blame;
 pub mod file_history;
 pub mod hunk_actions;
 mod image_view;
-mod lines;
 mod text_view;
 
 use std::sync::Arc;
@@ -12,14 +11,13 @@ use std::sync::Arc;
 use egui::{Align, Key, Layout, RichText};
 use gitgud_core::repos::{Action, DiffView};
 use gitgud_git::Git;
-use gitgud_git::diff::{DiffSide, DiffSides, FileDiff, TextDiff, file_diff};
+use gitgud_git::diff::{DiffSide, DiffSides, FileDiff, file_diff};
 
 use crate::app::ViewContext;
 use crate::commit_section::{FileList, SelectedFile};
 use crate::loader::Loader;
 use crate::{fonts, merge_editor, theme};
 use image_view::{ImageSide, ImageView, format_size};
-use lines::{DisplayText, display_text};
 use text_view::{ShownText, TextView};
 
 const DIFF_ICON: &str = "\u{f0ec}";
@@ -44,7 +42,7 @@ pub struct DiffViewState {
     pub tool: Tool,
     pub blame: blame::BlameView,
     pub history: file_history::FileHistoryView,
-    pub merge_editor: merge_editor::MergeEditor,
+    pub merge_editor: merge_editor::MergeEditorState,
     /// The file `tool` was chosen for: another file opens on its diff.
     tool_file: Option<SelectedFile>,
     loader: Loader<Arc<Content>>,
@@ -63,7 +61,7 @@ struct ShownDiff {
 
 /// A file's diff, ready to draw.
 enum Content {
-    Text { diff: TextDiff, text: DisplayText },
+    Text { before: String, after: String },
     Image { before: ImageSide, after: ImageSide },
     Binary { before_size: u64, after_size: u64 },
     TooLarge { size: u64 },
@@ -72,10 +70,7 @@ enum Content {
 impl Content {
     fn prepare(file_diff: FileDiff) -> Self {
         match file_diff {
-            FileDiff::Text(diff) => Content::Text {
-                text: display_text(&diff),
-                diff,
-            },
+            FileDiff::Text { before, after } => Content::Text { before, after },
             FileDiff::Image { before, after } => Content::Image {
                 before: image_view::decode(&before),
                 after: image_view::decode(&after),
@@ -205,17 +200,11 @@ fn load(
         .as_ref()
         .is_none_or(|shown| !Arc::ptr_eq(&shown.content, content));
     if is_new {
-        let content = Arc::clone(content);
-        let same_file = state
-            .shown
-            .as_ref()
-            .is_some_and(|shown| shown.file == *file);
         state.shown = Some(ShownDiff {
             file: file.clone(),
-            content,
+            content: Arc::clone(content),
         });
         state.generation += 1;
-        state.text_view.on_new_diff(same_file);
     }
 }
 
@@ -310,14 +299,14 @@ fn body(
         return;
     };
     match content {
-        Content::Text { diff, text } => text_view::show(
+        Content::Text { before, after } => text_view::show(
             ui,
             &mut state.text_view,
             view,
             file,
             ShownText {
-                diff,
-                text,
+                before,
+                after,
                 generation: state.generation,
             },
             diff_view,

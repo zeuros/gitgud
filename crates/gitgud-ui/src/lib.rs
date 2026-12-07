@@ -1,8 +1,10 @@
 //! The egui views: reads the core's state, returns what the user did.
 
 pub mod app;
+pub mod auto_fetcher;
 pub mod dialogs;
 pub mod drag_drop;
+pub mod editor;
 pub mod fonts;
 pub mod loader;
 pub mod shortcuts;

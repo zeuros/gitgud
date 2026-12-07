@@ -31,7 +31,7 @@ GitGud 2.x is a Tauri 2 + Angular app (`src/`, `src-tauri/`, `e2e/`). This branc
 | `git`, `error`, `shell_pool`, `git_path`, `error_message`, `credential`, `sequence_editor` | `src-tauri/src/{shell_pool,credential_helper,sequence_editor}.rs`, `services/git/{git-api,git-sign-in}.service.ts`, `utils/{git-path,error-message,git-credential}.utils.ts` |
 | `log`, `commit`, `commit_files`, `file_history` | `services/git/{log-reader,file-history-reader}.service.ts`, `lib/github-desktop/{log,commit-files-changes*}.ts`, `model/{commit,commit-identity}.ts`, `utils/{log-utils,file-history.utils}.ts` |
 | `branch`, `tag`, `remote`, `stash`, `worktree`, `permalink` | `services/git/{branch,tag,remote,stash,worktree}-reader.service.ts`, `model/{branch,display-ref}.ts`, `utils/{branch-utils,tag-utils,worktree-utils,permalink.utils}.ts` |
-| `status`, `operation`, `diff`, `patch`, `conflict` | `services/git/working-directory.service.ts`, `services/conflict.service.ts`, `model/{status,workdir,change-set}.ts`, `lib/github-desktop/diff/`, `components/monaco-editor-view/monaco-patch-builder.ts`, `utils/operation-in-progress.utils.ts` |
+| `status`, `operation`, `diff`, `patch` | `services/git/working-directory.service.ts`, `services/conflict.service.ts`, `model/{status,workdir,change-set}.ts`, `lib/github-desktop/diff/`, `components/monaco-editor-view/monaco-patch-builder.ts`, `utils/operation-in-progress.utils.ts` |
 | `rebase`, `interactive_rebase`, `undo` (`reflog`, `plan`, `journal`, `run`), `test_repo` (tests' temp repos) | `utils/{rebase,interactive-rebase,undo}.utils.ts` |
 
 | `gitgud-core` | 2.x sources |
@@ -51,7 +51,7 @@ GitGud 2.x is a Tauri 2 + Angular app (`src/`, `src-tauri/`, `e2e/`). This branc
 | `log_table` (`header`, `rows`, `columns`, `graph`, `chips`, `search`, `search_bar`, `selection`, `menu`) | `logs/` (canvas drawer, columns, row selection, search), `logs/chips`, `search-logs`, `services/commit-context-menu.service.ts` |
 | `drag_drop` (`targets`, `items`, `steps`, `menu`) | `services/{branch,tag,log}-drag-drop.service.ts` |
 | `commit_section` (`commit_details`, `commit_form`, `file_list`, `file_tree`, `working_tree`, `menus`) | `commit-section/` (`commit-infos`, `avatar`, `identity-card`, `make-a-commit`, `commit-file-list`, `commits-timeline`), `services/{commit,working-dir-file-selection,committed-file-context-menu,unstaged-file-context-menu,identicon-pipe}.service.ts` |
-| `diff_view` (`text_view`, `lines`, `hunk_actions`, `blame`, `file_history`, `image_view`), `merge_editor` | `monaco-editor-view/`, `merge-editor`, `services/file-diff{,-panel}.service.ts`, `utils/{diff-editor,editor-command,language-detection}.ts` |
+| `diff_view` (`text_view`, `hunk_actions`, `blame`, `file_history`, `image_view`), `merge_editor` | `monaco-editor-view/`, `merge-editor`, `services/file-diff{,-panel}.service.ts`, `utils/{diff-editor,editor-command,language-detection}.ts` |
 | `dialogs/<name>` (`form`, `git_job` shared) | `dialogs/<name>-dialog`, `services/{gitgud-dialog,prompt}.service.ts` |
 | `agent_view`, `terminal` | `agent-view`, `services/agent-terminals.service.ts` |
 | `toasts`, `shortcuts`, `theme`, `fonts`, `reflog` | `services/{toast,theme}.service.ts`, `utils/menu-shortcuts.ts`, `theme/gitgud-preset.ts`, `lord-reflog` |

@@ -52,18 +52,6 @@ impl SettingsDialog {
                 ui.selectable_value(&mut draft.theme, theme_value, label);
             }
         });
-        ui.label("Zoom");
-        let mut zoom_percent = (draft.zoom_factor * 100.0).round() as u32;
-        if ui
-            .add(
-                egui::Slider::new(&mut zoom_percent, 70..=150)
-                    .step_by(10.0)
-                    .suffix(" %"),
-            )
-            .changed()
-        {
-            draft.zoom_factor = f64::from(zoom_percent) / 100.0;
-        }
         ui.label("Auto-fetch interval (seconds)");
         ui.add(egui::DragValue::new(&mut draft.auto_fetch_interval_seconds).range(10..=3600));
 

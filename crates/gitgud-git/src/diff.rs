@@ -1,4 +1,4 @@
-//! A file's two versions and the lines that changed between them.
+//! A file's two versions, read for the diff view.
 
 use crate::{Error, Git, Result};
 
@@ -17,28 +17,10 @@ pub struct DiffSides {
     pub after: DiffSide,
 }
 
-/// A block of changed lines, 1-based and inclusive. An end of 0 means no lines on that side:
-/// the start is then the line after which the other side's lines go.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LineChange {
-    pub original_start: usize,
-    pub original_end: usize,
-    pub modified_start: usize,
-    pub modified_end: usize,
-}
-
-/// A file's two versions, split into lines (without their `\n`), and their changes.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct TextDiff {
-    pub original: Vec<String>,
-    pub modified: Vec<String>,
-    pub changes: Vec<LineChange>,
-}
-
-/// What a diff shows instead of text.
+/// A file's two versions, as text when they are.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FileDiff {
-    Text(TextDiff),
+    Text { before: String, after: String },
     Binary { before_size: u64, after_size: u64 },
     Image { before: Vec<u8>, after: Vec<u8> },
     TooLarge { size: u64 },
@@ -50,33 +32,6 @@ const MAX_IMAGE_BYTES: u64 = 50 * 1024 * 1024;
 const BINARY_SNIFF_BYTES: usize = 8000;
 /// Raster formats shown as images; svg stays a text diff.
 const IMAGE_EXTENSIONS: [&str; 8] = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "avif"];
-
-/// The changed blocks between two texts.
-pub fn line_changes(original: &[String], modified: &[String]) -> Vec<LineChange> {
-    similar::capture_diff_slices(similar::Algorithm::Myers, original, modified)
-        .into_iter()
-        .filter(|op| !matches!(op, similar::DiffOp::Equal { .. }))
-        .map(|op| {
-            let (original_start, original_end) = block_lines(op.old_range());
-            let (modified_start, modified_end) = block_lines(op.new_range());
-            LineChange {
-                original_start,
-                original_end,
-                modified_start,
-                modified_end,
-            }
-        })
-        .collect()
-}
-
-/// A 0-based range as 1-based inclusive bounds; with no lines, the line before it and an end of 0.
-fn block_lines(range: std::ops::Range<usize>) -> (usize, usize) {
-    if range.is_empty() {
-        (range.start, 0)
-    } else {
-        (range.start + 1, range.end)
-    }
-}
 
 /// The file's bytes on one side; empty when the file doesn't exist there.
 pub fn read_side(git: &Git, path: &str, side: &DiffSide) -> Result<Vec<u8>> {
@@ -129,17 +84,7 @@ fn is_binary(bytes: &[u8]) -> bool {
     bytes.iter().take(BINARY_SNIFF_BYTES).any(|&byte| byte == 0)
 }
 
-/// Lines without their `\n` (a `\r` stays); a final newline doesn't start another line.
-fn split_lines(bytes: &[u8]) -> Vec<String> {
-    let text = String::from_utf8_lossy(bytes);
-    let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
-    if lines.last().is_some_and(String::is_empty) {
-        lines.pop();
-    }
-    lines
-}
-
-/// Reads both sides and diffs them.
+/// Reads both sides, as text unless they are an image, binary or too large.
 pub fn file_diff(git: &Git, path: &str, sides: &DiffSides) -> Result<FileDiff> {
     let before_size = side_size(git, path, &sides.before)?;
     let after_size = side_size(git, path, &sides.after)?;
@@ -168,14 +113,10 @@ pub fn file_diff(git: &Git, path: &str, sides: &DiffSides) -> Result<FileDiff> {
         });
     }
 
-    let original = split_lines(&before);
-    let modified = split_lines(&after);
-    let changes = line_changes(&original, &modified);
-    Ok(FileDiff::Text(TextDiff {
-        original,
-        modified,
-        changes,
-    }))
+    Ok(FileDiff::Text {
+        before: String::from_utf8_lossy(&before).into_owned(),
+        after: String::from_utf8_lossy(&after).into_owned(),
+    })
 }
 
 #[cfg(test)]

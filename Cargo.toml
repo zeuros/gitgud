@@ -18,6 +18,9 @@ egui = "0.37"
 eframe = { version = "0.37", default-features = false, features = ["wgpu", "default_fonts", "system_fonts", "x11", "wayland", "accesskit"] }
 # Keep every rustext crate on the same version.
 rustext-egui = { version = "0.2.1", features = ["storytold-egui"] }
+rustext-core = "0.2.1"
+rustext-diff = "0.2.1"
+rustext-syntax = "0.2.1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

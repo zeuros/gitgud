@@ -2,28 +2,14 @@
 
 use egui::{Button, Id, Modal, RichText};
 use gitgud_core::repos::Refresh;
-use gitgud_git::diff::{LineChange, TextDiff};
 use gitgud_git::patch::{self, PatchAction};
+use rustext_diff::{LineSelection, PatchDirection, build_patch};
+use rustext_egui::{DiffDocument, HunkAction};
 
 use crate::app::ViewContext;
 use crate::commit_section::{FileList, SelectedFile};
 use crate::theme;
 use crate::toasts::Toast;
-
-/// The side of a diff some lines were selected on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DiffEditorSide {
-    Original,
-    Modified,
-}
-
-/// Lines selected in the diff, 1-based and inclusive.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LineSelection {
-    pub side: DiffEditorSide,
-    pub start: usize,
-    pub end: usize,
-}
 
 /// A discard waiting for the user's confirmation, kept in egui's memory.
 #[derive(Clone, Debug)]
@@ -35,51 +21,48 @@ struct PendingDiscard {
 
 const PENDING_DISCARD_ID: &str = "hunk-actions-pending-discard";
 
-/// Buttons drawn by a change of `diff.changes`, e.g. in the gutter or above it in the hunk view.
-pub fn change_buttons(
-    ui: &mut egui::Ui,
+const UNSTAGED_ACTIONS: [&str; 2] = ["Stage", "Discard"];
+const STAGED_ACTIONS: [&str; 1] = ["Unstage"];
+
+/// The actions above each hunk of `file`'s diff.
+pub fn labels(file: &SelectedFile) -> &'static [&'static str] {
+    match working_tree_file(file) {
+        Some((_, FileList::Unstaged)) => &UNSTAGED_ACTIONS,
+        Some((_, FileList::Staged)) => &STAGED_ACTIONS,
+        _ => &[],
+    }
+}
+
+/// Runs the hunk action clicked, the labels being [`labels`]'s.
+pub fn on_hunk_action(
+    ui: &egui::Ui,
     view: &mut ViewContext,
     file: &SelectedFile,
-    diff: &TextDiff,
-    change_index: usize,
+    document: &DiffDocument,
+    action: HunkAction,
 ) {
     let Some((path, list)) = working_tree_file(file) else {
         return;
     };
-    let Some(patch) = patch::changes_patch(diff, path, &[change_index]) else {
-        return;
-    };
-
-    let palette = theme::palette(ui);
-    ui.horizontal(|ui| match list {
-        FileList::Unstaged => {
-            if ui
-                .small_button("Stage")
-                .on_hover_text("Stage this change")
-                .clicked()
-            {
+    let lines = LineSelection::hunk(document.diff(), action.hunk_index);
+    match (list, action.action_index) {
+        (FileList::Unstaged, 0) => {
+            if let Some(patch) = line_patch(document, &lines, PatchDirection::Stage, path) {
                 apply(view, &patch, PatchAction::Stage);
             }
-            let discard = Button::new(RichText::new("Discard").color(palette.danger)).small();
-            if ui
-                .add(discard)
-                .on_hover_text("Discard this change")
-                .clicked()
-            {
-                ask_discard(ui, patch.clone(), "this change".into());
+        }
+        (FileList::Unstaged, _) => {
+            if let Some(patch) = line_patch(document, &lines, PatchDirection::Revert, path) {
+                ask_discard(ui, patch, "this change".into());
             }
         }
-        FileList::Staged => {
-            if ui
-                .small_button("Unstage")
-                .on_hover_text("Unstage this change")
-                .clicked()
-            {
+        (FileList::Staged, _) => {
+            if let Some(patch) = line_patch(document, &lines, PatchDirection::Revert, path) {
                 apply(view, &patch, PatchAction::Unstage);
             }
         }
-        FileList::Conflicted => {}
-    });
+        (FileList::Conflicted, _) => {}
+    }
 }
 
 /// The items of the diff's context menu for the selected lines.
@@ -87,28 +70,20 @@ pub fn context_menu(
     ui: &mut egui::Ui,
     view: &mut ViewContext,
     file: &SelectedFile,
-    diff: &TextDiff,
-    lines: LineSelection,
+    document: &DiffDocument,
 ) {
     let Some((path, list)) = working_tree_file(file) else {
+        ui.close();
         return;
     };
-    let is_single_line = lines.start == lines.end;
-    let in_original = lines.side == DiffEditorSide::Original;
-    let reverting_patch = patch::reverting_patch(diff, path, lines.start, lines.end, in_original);
+    let lines = changed_lines(document);
+    let line_count = lines.old_lines.len() + lines.new_lines.len();
+    let is_single_line = line_count == 1;
+    let reverting_patch = line_patch(document, &lines, PatchDirection::Revert, path);
 
     match list {
         FileList::Unstaged => {
-            let staging_patch = match lines.side {
-                DiffEditorSide::Modified => {
-                    patch::staging_patch(diff, path, lines.start, lines.end)
-                }
-                DiffEditorSide::Original => patch::changes_patch(
-                    diff,
-                    path,
-                    &changes_with_original_lines(&diff.changes, lines.start, lines.end),
-                ),
-            };
+            let staging_patch = line_patch(document, &lines, PatchDirection::Stage, path);
             let stage_label = if is_single_line {
                 "Stage this line"
             } else {
@@ -124,7 +99,7 @@ pub fn context_menu(
                 "Discard lines"
             };
             if let Some(patch) = menu_item(ui, discard_label, reverting_patch) {
-                ask_discard(ui, patch, describe_lines(lines));
+                ask_discard(ui, patch, describe_lines(line_count));
             }
         }
         FileList::Staged => {
@@ -141,33 +116,40 @@ pub fn context_menu(
     }
 }
 
-/// The path and list of a working tree file whose lines can be staged or unstaged.
-fn working_tree_file(file: &SelectedFile) -> Option<(&str, FileList)> {
-    match file {
-        SelectedFile::WorkingTree { path, list } if *list != FileList::Conflicted => {
-            Some((path.as_str(), *list))
-        }
-        _ => None,
-    }
+/// The selected lines that changed, the only ones a patch holds.
+fn changed_lines(document: &DiffDocument) -> LineSelection {
+    let mut lines = document.selected_lines();
+    let hunks = &document.diff().hunks;
+    lines
+        .old_lines
+        .retain(|line| hunks.iter().any(|hunk| hunk.old.contains(*line)));
+    lines
+        .new_lines
+        .retain(|line| hunks.iter().any(|hunk| hunk.new.contains(*line)));
+    lines
 }
 
-/// Indexes of the changes with original lines in `start..=end`: staging them from the original side stages them whole.
-fn changes_with_original_lines(changes: &[LineChange], start: usize, end: usize) -> Vec<usize> {
-    changes
-        .iter()
-        .enumerate()
-        .filter(|(_, change)| {
-            change.original_end != 0 && change.original_start <= end && change.original_end >= start
-        })
-        .map(|(index, _)| index)
-        .collect()
+fn line_patch(
+    document: &DiffDocument,
+    lines: &LineSelection,
+    direction: PatchDirection,
+    path: &str,
+) -> Option<String> {
+    build_patch(
+        document.diff(),
+        document.old.text(),
+        document.new.text(),
+        lines,
+        direction,
+        path,
+    )
 }
 
-fn describe_lines(lines: LineSelection) -> String {
-    if lines.start == lines.end {
-        format!("line {}", lines.start)
+fn describe_lines(line_count: usize) -> String {
+    if line_count == 1 {
+        "this line".into()
     } else {
-        format!("lines {} to {}", lines.start, lines.end)
+        format!("these {line_count} lines")
     }
 }
 
@@ -182,6 +164,16 @@ fn menu_item(ui: &mut egui::Ui, label: &str, patch: Option<String>) -> Option<St
 
     ui.close();
     patch
+}
+
+/// The path and list of a working tree file whose lines can be staged or unstaged.
+fn working_tree_file(file: &SelectedFile) -> Option<(&str, FileList)> {
+    match file {
+        SelectedFile::WorkingTree { path, list } if *list != FileList::Conflicted => {
+            Some((path.as_str(), *list))
+        }
+        _ => None,
+    }
 }
 
 /// Writes the patch to the git dir and runs `git apply` on it.

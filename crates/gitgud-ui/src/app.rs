@@ -13,6 +13,7 @@ use gitgud_core::settings::Settings;
 use gitgud_git::Git;
 
 use crate::agent_view::{Agent, AgentViewRequest};
+use crate::auto_fetcher::AutoFetcher;
 use crate::dialogs::{self, Dialog};
 use crate::toasts::{Toast, Toasts};
 use crate::{
@@ -133,6 +134,7 @@ pub struct App {
     toasts: Toasts,
     ptys: Arc<PtySessions>,
 
+    auto_fetcher: AutoFetcher,
     git_actions_running: usize,
     git_action_sender: Sender<GitActionEnded>,
     git_action_receiver: Receiver<GitActionEnded>,
@@ -190,6 +192,7 @@ impl App {
             git_actions_running: 0,
             git_action_sender,
             git_action_receiver,
+            auto_fetcher: AutoFetcher::default(),
             was_focused: true,
         };
         ctx.set_zoom_factor(app.settings.zoom_factor as f32);
@@ -314,6 +317,18 @@ impl App {
             self.refresher.refresh(&mut self.repos, ended.refresh);
         }
 
+        let (fetched, toast) = self.auto_fetcher.update(
+            ctx,
+            self.repos.current(),
+            self.settings.auto_fetch_interval(),
+        );
+        if fetched {
+            self.refresher
+                .refresh(&mut self.repos, Refresh::LogsAndBranches);
+        }
+        if let Some(toast) = toast {
+            self.toasts.push(toast);
+        }
         self.refresher.receive(&mut self.repos);
         for notice in self.refresher.take_notices() {
             self.toasts.push(match notice {

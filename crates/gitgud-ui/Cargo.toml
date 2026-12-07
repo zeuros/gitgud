@@ -12,7 +12,10 @@ egui.workspace = true
 fontique = { version = "0.11.1", default-features = false, features = ["system", "fontconfig-dlopen"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "ico"] }
 jiff = "1"
+rustext-core.workspace = true
+rustext-diff.workspace = true
 rustext-egui.workspace = true
+rustext-syntax.workspace = true
 rfd = "0.18"
 
 [lints]

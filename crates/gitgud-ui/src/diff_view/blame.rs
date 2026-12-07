@@ -1,22 +1,26 @@
 //! Who last changed each line of the selected file.
 
-use egui::{Align2, Color32, CursorIcon, FontId, Rect, RichText, Sense, pos2, vec2};
+use egui::{Align2, Color32, CursorIcon, FontId, Rect, RichText, Sense, UiBuilder, pos2, vec2};
 use gitgud_core::repos::{Action, Repo};
 use gitgud_git::commit::{FileStatus, short};
 use gitgud_git::file_history::{Blame, BlameCommit, blame, starts_blame_block};
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
+use rustext_core::{EditingConfig, EditorState};
+use rustext_egui::CodeEditor;
+use rustext_egui::code_editor::{EditorView, MouseTarget};
+use rustext_syntax::SyntaxHighlighter;
 
 use crate::app::ViewContext;
 use crate::commit_section::SelectedFile;
+use crate::editor::EditorStyle;
 use crate::loader::Loader;
 use crate::theme;
 use crate::toasts::Toast;
 
 const AUTHOR_WIDTH: usize = 14;
-/// `abc123 2026-01-31 Author name   ` in front of the line number.
-const LABEL_WIDTH: usize = 6 + 1 + 10 + 1 + AUTHOR_WIDTH + 1;
-const TAB_SPACES: &str = "    ";
+/// `abc123 2026-01-31 Author name` left of the editor.
+const LABEL_WIDTH: usize = 6 + 1 + 10 + 1 + AUTHOR_WIDTH;
 const GUTTER_PADDING: f32 = 6.0;
 /// How opaque the gutter of the newest and oldest commits is.
 const NEWEST_ALPHA: f32 = 0.45;
@@ -27,6 +31,32 @@ pub struct BlameView {
     blame: Loader<Blame>,
     /// The commit of the line under the pointer, from the last frame.
     hovered_sha: Option<String>,
+    /// The blamed text in a read-only editor, dropped when another blame loads.
+    editor: Option<BlameEditor>,
+    style: EditorStyle,
+}
+
+struct BlameEditor {
+    state: EditorState,
+    view: EditorView,
+    styler: SyntaxHighlighter,
+}
+
+impl BlameEditor {
+    fn new(path: &str, blame: &Blame, style: &EditorStyle) -> Self {
+        let text: Vec<&str> = blame.lines.iter().map(|line| line.text.as_str()).collect();
+        let read_only = EditingConfig {
+            read_only: true,
+            ..EditingConfig::default()
+        };
+        let state = EditorState::new(&text.join("\n")).with_config(read_only);
+        let styler = style.highlighter(path, state.text());
+        Self {
+            state,
+            view: EditorView::default(),
+            styler,
+        }
+    }
 }
 
 /// What to blame: the path and revision. A deleted file is blamed as it was before;
@@ -56,15 +86,14 @@ fn iso_date(date_seconds: i64) -> String {
         .unwrap_or_default()
 }
 
-/// The gutter's label at the start of a block, padded to `LABEL_WIDTH`.
+/// The gutter's label at the start of a block.
 fn blame_label(commit: &BlameCommit, date: &str) -> String {
-    let label = if commit.committed {
+    if commit.committed {
         let author: String = commit.author.chars().take(AUTHOR_WIDTH).collect();
         format!("{} {date} {author}", short(&commit.sha))
     } else {
         "Not committed yet".to_string()
-    };
-    format!("{label:<LABEL_WIDTH$}")
+    }
 }
 
 /// Where `date_seconds` falls between the oldest and newest commits: 0 for the oldest, 1 for the newest.
@@ -113,6 +142,7 @@ fn load(ctx: &egui::Context, state: &mut BlameView, repo: &Repo, file: &Selected
     }
     let git = repo.git();
     let path = path.to_string();
+    state.editor = None;
     state.blame.load(ctx, key, move || {
         blame(&git, &path, revision.as_deref()).map_err(|error| error.to_string())
     });
@@ -169,7 +199,21 @@ pub fn show(ui: &mut egui::Ui, state: &mut BlameView, view: &mut ViewContext, fi
     });
     ui.separator();
 
-    let clicked = show_lines(ui, blame, &mut state.hovered_sha, palette);
+    let theme_changed = state.style.update(ui);
+    let editor = state
+        .editor
+        .get_or_insert_with(|| BlameEditor::new(path, blame, &state.style));
+    if theme_changed {
+        editor.styler.set_theme(state.style.syntax_theme());
+    }
+    let clicked = show_lines(
+        ui,
+        blame,
+        editor,
+        &state.style,
+        &mut state.hovered_sha,
+        palette,
+    );
     if let Some(sha) = clicked {
         select_in_log(view, repo, sha);
     }
@@ -187,99 +231,114 @@ pub(super) fn select_in_log(view: &mut ViewContext, repo: &Repo, sha: String) {
     }
 }
 
-/// Draws the lines with their gutter; returns the committed commit whose gutter was clicked.
+/// The line at screen height `y` in the editor, from its last frame.
+fn line_at(editor: &BlameEditor, y: f32) -> Option<usize> {
+    let geometry = editor.view.geometry()?;
+    let offset = y - geometry.row_top(0);
+    (offset >= 0.0).then(|| (offset / geometry.row_height) as usize)
+}
+
+/// Draws the blame gutter left of the editor; returns the committed commit whose gutter was clicked.
 fn show_lines(
     ui: &mut egui::Ui,
     blame: &Blame,
+    editor: &mut BlameEditor,
+    style: &EditorStyle,
     hovered_sha: &mut Option<String>,
     palette: &theme::Palette,
 ) -> Option<String> {
-    let font = FontId::monospace(theme::BODY_SIZE - 1.0);
+    let font = FontId::monospace(style.view_config.font_size);
     let char_width = ui
         .painter()
         .layout_no_wrap("0".into(), font.clone(), palette.text)
         .size()
         .x;
-    let row_height = ui
-        .text_style_height(&egui::TextStyle::Monospace)
-        .max(font.size + 4.0);
-    let digits = blame.lines.len().to_string().len();
-    let gutter_width = (LABEL_WIDTH + digits) as f32 * char_width + 2.0 * GUTTER_PADDING;
-    let longest_line_chars = blame
-        .lines
-        .iter()
-        .map(|line| line.text.replace('\t', TAB_SPACES).chars().count())
-        .max()
-        .unwrap_or_default();
-    let row_width = gutter_width + GUTTER_PADDING + longest_line_chars as f32 * char_width;
+    let gutter_width = LABEL_WIDTH as f32 * char_width + 2.0 * GUTTER_PADDING;
+    let rect = ui.available_rect_before_wrap();
+    let gutter_rect = Rect::from_min_max(rect.min, pos2(rect.left() + gutter_width, rect.bottom()));
+    let editor_rect = Rect::from_min_max(pos2(gutter_rect.right(), rect.top()), rect.max);
+    let gutter_response = ui
+        .interact(
+            gutter_rect,
+            ui.scope_id().with("blame-gutter"),
+            Sense::click(),
+        )
+        .on_hover_cursor(CursorIcon::PointingHand);
+    if gutter_response.hovered() {
+        // The wheel over the gutter scrolls the editor.
+        let delta = ui.input(|input| input.smooth_scroll_delta.y);
+        editor.view.scroll_offset.y = (editor.view.scroll_offset.y - delta).max(0.0);
+    }
+
+    let response = ui
+        .scope_builder(UiBuilder::new().max_rect(editor_rect), |ui| {
+            CodeEditor::new(
+                &mut editor.state,
+                &mut editor.view,
+                &style.view_config,
+                &style.theme,
+                &style.keymap,
+            )
+            .styler(&mut editor.styler)
+            .id_salt("blame")
+            .show(ui)
+        })
+        .inner;
+    ui.advance_cursor_after_rect(rect);
+
+    let geometry = editor.view.geometry()?;
+    let painter = ui.painter_at(gutter_rect);
     let range = date_range(blame);
-    let mut clicked = None;
-    let mut hovered = None;
-
-    egui::ScrollArea::both().auto_shrink(false).show_rows(
-        ui,
-        row_height,
-        blame.lines.len(),
-        |ui, rows| {
-            ui.spacing_mut().item_spacing.y = 0.0;
-            for index in rows {
-                let line = &blame.lines[index];
-                let Some(commit) = blame.commits.get(&line.sha) else {
-                    continue;
-                };
-                let width = row_width.max(ui.available_width());
-                let (row_rect, row_response) =
-                    ui.allocate_exact_size(vec2(width, row_height), Sense::hover());
-                let gutter_rect = Rect::from_min_size(row_rect.min, vec2(gutter_width, row_height));
-                let gutter_response = ui
-                    .interact(
-                        gutter_rect,
-                        ui.scope_id().with(("blame-gutter", index)),
-                        Sense::click(),
-                    )
-                    .on_hover_cursor(CursorIcon::PointingHand);
-                let painter = ui.painter();
-
-                painter.rect_filled(gutter_rect, 0.0, gutter_color(commit, range, palette));
-                if starts_blame_block(blame, index) {
-                    if index > 0 {
-                        painter.hline(row_rect.x_range(), row_rect.top(), (1.0, palette.separator));
-                    }
-                    painter.text(
-                        pos2(gutter_rect.left() + GUTTER_PADDING, row_rect.center().y),
-                        Align2::LEFT_CENTER,
-                        blame_label(commit, &iso_date(commit.date_seconds)),
-                        font.clone(),
-                        palette.text_muted,
-                    );
-                }
-                painter.text(
-                    pos2(gutter_rect.right() - GUTTER_PADDING, row_rect.center().y),
-                    Align2::RIGHT_CENTER,
-                    (index + 1).to_string(),
-                    font.clone(),
-                    palette.text_muted,
-                );
-                painter.text(
-                    pos2(gutter_rect.right() + GUTTER_PADDING, row_rect.center().y),
-                    Align2::LEFT_CENTER,
-                    line.text.replace('\t', TAB_SPACES),
-                    font.clone(),
-                    palette.text,
-                );
-
-                if row_response.hovered() || gutter_response.hovered() {
-                    hovered = Some(line.sha.clone());
-                }
-                if gutter_response.clicked() && commit.committed {
-                    clicked = Some(line.sha.clone());
-                }
+    let first_line = line_at(editor, gutter_rect.top()).unwrap_or_default();
+    let last_line = line_at(editor, gutter_rect.bottom()).unwrap_or_default();
+    for index in first_line..=last_line.min(blame.lines.len().saturating_sub(1)) {
+        let Some(commit) = blame.commits.get(&blame.lines[index].sha) else {
+            continue;
+        };
+        let top = geometry.row_top(index);
+        let row_rect = Rect::from_min_size(
+            pos2(gutter_rect.left(), top),
+            vec2(gutter_width, geometry.row_height),
+        );
+        painter.rect_filled(row_rect, 0.0, gutter_color(commit, range, palette));
+        if starts_blame_block(blame, index) {
+            if index > 0 {
+                painter.hline(row_rect.x_range(), top, (1.0, palette.separator));
             }
-        },
-    );
+            painter.text(
+                pos2(row_rect.left() + GUTTER_PADDING, row_rect.center().y),
+                Align2::LEFT_CENTER,
+                blame_label(commit, &iso_date(commit.date_seconds)),
+                font.clone(),
+                palette.text_muted,
+            );
+        }
+    }
 
-    *hovered_sha = hovered;
-    clicked
+    let pointer_line = |pointer_response: &egui::Response| {
+        pointer_response
+            .hover_pos()
+            .and_then(|position| line_at(editor, position.y))
+            .and_then(|line| blame.lines.get(line))
+    };
+    let hovered_line = match response.hovered {
+        Some(MouseTarget::Text { position } | MouseTarget::Empty { position }) => {
+            blame.lines.get(position.line)
+        }
+        Some(MouseTarget::LineNumber { line }) => blame.lines.get(line),
+        _ => pointer_line(&gutter_response),
+    };
+    *hovered_sha = hovered_line.map(|line| line.sha.clone());
+
+    let clicked_line = gutter_response
+        .clicked()
+        .then(|| pointer_line(&gutter_response))
+        .flatten()?;
+    blame
+        .commits
+        .get(&clicked_line.sha)
+        .is_some_and(|commit| commit.committed)
+        .then(|| clicked_line.sha.clone())
 }
 
 #[cfg(test)]

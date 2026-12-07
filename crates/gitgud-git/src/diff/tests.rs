@@ -1,70 +1,11 @@
 use super::*;
 use crate::test_repo::TestRepo;
 
-fn lines(text: &str) -> Vec<String> {
-    split_lines(text.as_bytes())
-}
-
-fn change(original: (usize, usize), modified: (usize, usize)) -> LineChange {
-    LineChange {
-        original_start: original.0,
-        original_end: original.1,
-        modified_start: modified.0,
-        modified_end: modified.1,
-    }
-}
-
 fn head_to_working_tree() -> DiffSides {
     DiffSides {
         before: DiffSide::Revision("HEAD".into()),
         after: DiffSide::WorkingTree,
     }
-}
-
-#[test]
-fn identical_texts_have_no_changes() {
-    assert!(line_changes(&lines("a\nb\n"), &lines("a\nb\n")).is_empty());
-    assert!(line_changes(&[], &[]).is_empty());
-}
-
-#[test]
-fn an_insertion_has_no_original_lines() {
-    let changes = line_changes(&lines("a\nc\n"), &lines("a\nb\nc\n"));
-    assert_eq!(changes, [change((1, 0), (2, 2))]);
-}
-
-#[test]
-fn a_deletion_has_no_modified_lines() {
-    let changes = line_changes(&lines("a\nb\nc\n"), &lines("a\nc\n"));
-    assert_eq!(changes, [change((2, 2), (1, 0))]);
-}
-
-#[test]
-fn a_replacement_covers_both_sides() {
-    let changes = line_changes(&lines("a\nb\nc\nd\n"), &lines("a\nX\nY\nd\n"));
-    assert_eq!(changes, [change((2, 3), (2, 3))]);
-}
-
-#[test]
-fn separate_blocks_stay_separate() {
-    let changes = line_changes(&lines("a\nb\nc\nd\ne\n"), &lines("a\nB\nc\nd\ne\nf\n"));
-    assert_eq!(changes, [change((2, 2), (2, 2)), change((5, 0), (6, 6))]);
-}
-
-#[test]
-fn everything_is_added_to_an_empty_file() {
-    let changes = line_changes(&[], &lines("a\nb\n"));
-    assert_eq!(changes, [change((0, 0), (1, 2))]);
-}
-
-#[test]
-fn lines_keep_their_carriage_return() {
-    assert_eq!(lines("a\r\nb\r\n"), ["a\r", "b\r"]);
-    assert_eq!(lines("a\nb"), ["a", "b"]);
-    assert!(lines("").is_empty());
-    assert_eq!(lines("\n"), [""]);
-    let changes = line_changes(&lines("a\r\n"), &lines("a\n"));
-    assert_eq!(changes, [change((1, 1), (1, 1))]);
 }
 
 #[test]
@@ -90,7 +31,7 @@ fn sides_read_from_revisions_the_index_and_the_working_tree() {
 }
 
 #[test]
-fn a_text_file_diffs_into_lines_and_changes() {
+fn a_text_file_reads_both_texts() {
     let repo = TestRepo::new();
     repo.commit("f.txt", "a\r\nb\r\n", "add f");
     repo.write("f.txt", "a\r\nB\r\nc\r\n");
@@ -98,11 +39,10 @@ fn a_text_file_diffs_into_lines_and_changes() {
     let diff = file_diff(&repo.git(), "f.txt", &head_to_working_tree()).unwrap();
     assert_eq!(
         diff,
-        FileDiff::Text(TextDiff {
-            original: vec!["a\r".into(), "b\r".into()],
-            modified: vec!["a\r".into(), "B\r".into(), "c\r".into()],
-            changes: vec![change((2, 2), (2, 3))],
-        })
+        FileDiff::Text {
+            before: "a\r\nb\r\n".into(),
+            after: "a\r\nB\r\nc\r\n".into(),
+        }
     );
 }
 
@@ -111,11 +51,13 @@ fn a_new_file_diffs_against_nothing() {
     let repo = TestRepo::new();
     repo.write("new.txt", "x\n");
     let diff = file_diff(&repo.git(), "new.txt", &head_to_working_tree()).unwrap();
-    let FileDiff::Text(diff) = diff else {
-        panic!("expected a text diff");
-    };
-    assert!(diff.original.is_empty());
-    assert_eq!(diff.changes, [change((0, 0), (1, 1))]);
+    assert_eq!(
+        diff,
+        FileDiff::Text {
+            before: String::new(),
+            after: "x\n".into(),
+        }
+    );
 }
 
 #[test]

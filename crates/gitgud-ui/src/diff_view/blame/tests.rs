@@ -34,7 +34,7 @@ fn blames_working_tree_files_on_disk() {
 }
 
 #[test]
-fn labels_are_padded_and_cut() {
+fn labels_are_cut() {
     let commit = BlameCommit {
         sha: "0123456789abcdef".into(),
         author: "A very long author name".into(),
@@ -42,12 +42,12 @@ fn labels_are_padded_and_cut() {
         ..BlameCommit::default()
     };
     let label = blame_label(&commit, "2026-01-31");
-    assert_eq!(label, "012345 2026-01-31 A very long au ");
-    assert_eq!(label.len(), LABEL_WIDTH);
+    assert_eq!(label, "012345 2026-01-31 A very long au");
+    assert!(label.len() <= LABEL_WIDTH);
 
     let uncommitted = blame_label(&BlameCommit::default(), "");
     assert!(uncommitted.starts_with("Not committed yet"));
-    assert_eq!(uncommitted.len(), LABEL_WIDTH);
+    assert!(uncommitted.len() <= LABEL_WIDTH);
 }
 
 #[test]
