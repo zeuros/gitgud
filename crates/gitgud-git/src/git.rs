@@ -1,3 +1,5 @@
+//! `Git`: runs git in one worktree through the shell pool, waiting for its index lock before writing.
+
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};

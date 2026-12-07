@@ -1,3 +1,5 @@
+//! The binary: git's credential helper or sequence editor when git runs it as one, else the app's window.
+
 struct App(gitgud_ui::app::App);
 
 impl eframe::App for App {

@@ -1,3 +1,5 @@
+//! The errors of running git: its non-zero exits, I/O, and output of an unexpected shape.
+
 use std::fmt;
 
 #[derive(Debug)]
