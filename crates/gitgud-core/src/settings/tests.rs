@@ -15,7 +15,7 @@ fn saved_settings_load_back() {
     let settings = Settings {
         theme: Theme::Ember,
         zoom_factor: 1.25,
-        agent_uses_gitmoji: true,
+        editor_command: "code -g {file}:{line}".into(),
         ..Settings::default()
     };
     settings.save_to(&path).unwrap();

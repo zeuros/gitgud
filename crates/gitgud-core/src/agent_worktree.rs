@@ -29,13 +29,6 @@ pub struct TemporaryWorktree {
     pub branch_name: String,
 }
 
-/// The commit message styles an agent is asked to follow.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct CommitStyles {
-    pub gitmoji: bool,
-    pub conventional_commits: bool,
-}
-
 /// A new agent worktree, on its branch.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AgentWorktree {
@@ -50,26 +43,6 @@ fn slug(text: &str) -> String {
         .filter(|word| !word.is_empty())
         .collect::<Vec<_>>()
         .join("-")
-}
-
-/// The task, followed by the commit message styles the agent should follow.
-pub fn with_commit_styles(prompt: &str, styles: CommitStyles) -> String {
-    let rules: Vec<&str> = [
-        styles
-            .conventional_commits
-            .then_some("follow Conventional Commits (type(scope): subject)"),
-        styles
-            .gitmoji
-            .then_some("start the subject with a gitmoji (https://gitmoji.dev)"),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    if rules.is_empty() {
-        prompt.to_string()
-    } else {
-        format!("{prompt}\n\nCommit messages: {}.", rules.join(", and "))
-    }
 }
 
 /// A worktree and branch name for the task: Claude's answer as a slug, else the prompt's first words.

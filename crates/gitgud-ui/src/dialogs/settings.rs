@@ -86,13 +86,6 @@ impl SettingsDialog {
                 .desired_width(f32::INFINITY),
         );
 
-        section(ui, "Worktree agents' commits");
-        ui.checkbox(&mut draft.agent_uses_gitmoji, "Gitmoji");
-        ui.checkbox(
-            &mut draft.agent_uses_conventional_commits,
-            "Conventional Commits",
-        );
-
         section(ui, "Identity");
         identity_fields(ui, "global", &mut self.global_identity, None);
         if repo_git.is_some() {

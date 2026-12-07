@@ -32,9 +32,6 @@ pub struct Settings {
     pub theme: Theme,
     pub git_binary_path: String,
     pub editor_command: String,
-    /// Commit message styles the worktree agents are told to follow.
-    pub agent_uses_gitmoji: bool,
-    pub agent_uses_conventional_commits: bool,
     /// The CLI the last new agent started with.
     pub last_agent_cli: Option<String>,
 }
@@ -47,8 +44,6 @@ impl Default for Settings {
             theme: Theme::default(),
             git_binary_path: "git".into(),
             editor_command: DEFAULT_EDITOR_COMMAND.into(),
-            agent_uses_gitmoji: false,
-            agent_uses_conventional_commits: false,
             last_agent_cli: None,
         }
     }

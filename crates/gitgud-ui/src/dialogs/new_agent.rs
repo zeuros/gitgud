@@ -4,9 +4,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
-use gitgud_core::agent_worktree::{
-    CommitStyles, add_agent_worktree, agent_task_name, ask_task_name, with_commit_styles,
-};
+use gitgud_core::agent_worktree::{add_agent_worktree, agent_task_name, ask_task_name};
 use gitgud_core::agents::{LLM_CLIS, find_programs, selected_cli};
 use gitgud_core::pty::{PtyId, PtySessions, SpawnOptions};
 use gitgud_core::repos::Refresh;
@@ -51,7 +49,6 @@ struct StartRequest {
     branch_names: HashSet<String>,
     cli: String,
     task: String,
-    prompt: String,
     in_new_worktree: bool,
     can_ask_claude: bool,
 }
@@ -170,15 +167,6 @@ fn start_request(
     can_ask_claude: bool,
 ) -> Option<StartRequest> {
     let repo = view.repos.current()?;
-    let styles = CommitStyles {
-        gitmoji: view.settings.agent_uses_gitmoji,
-        conventional_commits: view.settings.agent_uses_conventional_commits,
-    };
-    let prompt = if task.is_empty() {
-        String::new()
-    } else {
-        with_commit_styles(&task, styles)
-    };
     Some(StartRequest {
         git: repo.git(),
         main_worktree_path: repo.id.to_string_lossy().into_owned(),
@@ -192,7 +180,6 @@ fn start_request(
         can_ask_claude,
         cli,
         task,
-        prompt,
         in_new_worktree,
     })
 }
@@ -233,7 +220,7 @@ fn start_agent(request: StartRequest, ptys: &PtySessions) -> Result<StartedAgent
     let pty_id = ptys
         .spawn(SpawnOptions {
             program: request.cli.clone(),
-            args: task_args(&request.cli, &request.prompt),
+            args: task_args(&request.cli, &request.task),
             cwd: worktree_path.clone().into(),
             env: Vec::new(),
             cols: TERMINAL_COLUMNS,

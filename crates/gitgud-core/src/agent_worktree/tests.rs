@@ -53,21 +53,6 @@ fn agent_worktrees_are_excluded_once() {
 }
 
 #[test]
-fn commit_styles_follow_the_task() {
-    assert_eq!(with_commit_styles("Fix", CommitStyles::default()), "Fix");
-    assert_eq!(
-        with_commit_styles(
-            "Fix",
-            CommitStyles {
-                gitmoji: true,
-                conventional_commits: true
-            }
-        ),
-        "Fix\n\nCommit messages: follow Conventional Commits (type(scope): subject), and start the subject with a gitmoji (https://gitmoji.dev)."
-    );
-}
-
-#[test]
 fn an_ended_agent_is_one_of_the_repo_no_longer_running() {
     let temporary_worktree = |repo_id: &str, pid| TemporaryWorktree {
         repo_id: repo_id.into(),
