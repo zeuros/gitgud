@@ -18,6 +18,7 @@ pub mod undo;
 // Settings, background fetch and update check.
 pub mod ahead_behind;
 pub mod auto_fetch;
+pub mod report_issue;
 pub mod settings;
 pub mod update_check;
 

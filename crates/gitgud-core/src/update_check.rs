@@ -48,8 +48,68 @@ pub enum Target {
     LinuxDeb {
         arm: bool,
     },
-    /// A dev build, a tarball, a Flatpak: only the release page applies.
+    /// Flathub updates it: only the release page applies.
+    Flatpak,
+    /// A dev build, a tarball: only the release page applies.
     Other,
+}
+
+impl Target {
+    /// The running build's target. On Linux it asks rpm and dpkg which owns the executable: run it off the UI thread.
+    pub fn running() -> Self {
+        let arm = cfg!(target_arch = "aarch64");
+        if cfg!(target_os = "windows") {
+            return Self::Windows { arm };
+        }
+        if cfg!(target_os = "macos") {
+            return Self::MacOs { arm };
+        }
+        if std::path::Path::new("/.flatpak-info").exists() {
+            return Self::Flatpak;
+        }
+        if std::env::var_os("APPIMAGE").is_some() {
+            return Self::LinuxAppImage { arm };
+        }
+        let Ok(executable) = std::env::current_exe() else {
+            return Self::Other;
+        };
+        let owns_executable = |program: &str, flag: &str| {
+            std::process::Command::new(program)
+                .arg(flag)
+                .arg(&executable)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .is_ok_and(|status| status.success())
+        };
+        if owns_executable("rpm", "-qf") {
+            Self::LinuxRpm { arm }
+        } else if owns_executable("dpkg", "-S") {
+            Self::LinuxDeb { arm }
+        } else {
+            Self::Other
+        }
+    }
+
+    /// The package format's name, for issue reports; `None` when unknown.
+    pub fn package_format(&self) -> Option<&'static str> {
+        match self {
+            Self::Windows { .. } | Self::MacOs { .. } | Self::Other => None,
+            Self::Flatpak => Some("Flatpak"),
+            Self::LinuxAppImage { .. } => Some("AppImage"),
+            Self::LinuxRpm { .. } => Some("rpm"),
+            Self::LinuxDeb { .. } => Some("deb"),
+        }
+    }
+}
+
+/// What is kept between runs: when the last check ran, and the newer release it found.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UpdateCheckState {
+    pub last_checked_at: Option<SystemTime>,
+    pub release: Option<Release>,
 }
 
 /// True when a check is due: never done, or done at least a day ago.
@@ -94,7 +154,7 @@ pub fn download_url<'a>(release: &'a Release, target: &Target) -> &'a str {
         Target::LinuxAppImage { arm } => format!("_{}.AppImage", pick(*arm, "aarch64", "amd64")),
         Target::LinuxRpm { arm } => format!(".{}.rpm", pick(*arm, "aarch64", "x86_64")),
         Target::LinuxDeb { arm } => format!("_{}.deb", pick(*arm, "arm64", "amd64")),
-        Target::Other => return &release.url,
+        Target::Flatpak | Target::Other => return &release.url,
     };
     release
         .assets

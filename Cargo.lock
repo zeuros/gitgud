@@ -1635,6 +1635,7 @@ dependencies = [
  "jiff",
  "memchr",
  "notify",
+ "percent-encoding",
  "portable-pty",
  "serde",
  "serde_json",

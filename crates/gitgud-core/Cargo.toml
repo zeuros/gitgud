@@ -12,6 +12,7 @@ directories = "6"
 ignore = "0.4.35"
 jiff = "1"
 memchr = "2"
+percent-encoding = "2"
 notify = "9"
 portable-pty = "0.9"
 serde = { version = "1", features = ["derive"] }
