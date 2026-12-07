@@ -1,0 +1,71 @@
+use gitgud_core::agents::{Subagent, SubagentStatus};
+
+use super::*;
+
+fn pty(id: u64, program: &str, cwd: &str, is_running: bool) -> PtyInfo {
+    PtyInfo {
+        id: PtyId(id),
+        program: program.into(),
+        cwd: cwd.into(),
+        is_running,
+        exit_code: None,
+    }
+}
+
+fn session(tool: &str, cwd: &str) -> LlmSession {
+    LlmSession {
+        tool: tool.into(),
+        cwd: cwd.into(),
+        ..LlmSession::default()
+    }
+}
+
+#[test]
+fn a_session_shows_gitguds_running_pty_of_its_cli_in_its_folder() {
+    let ptys = [
+        pty(1, "claude", "/repo", false),
+        pty(2, "codex", "/repo", true),
+        pty(3, "/usr/bin/claude", "/repo", true),
+    ];
+    assert_eq!(pty_of(&session("claude", "/repo"), &ptys), Some(PtyId(3)));
+    assert_eq!(pty_of(&session("claude", "/other"), &ptys), None);
+
+    let subagent = LlmSession {
+        subagent: Some(Subagent {
+            parent_session_id: "parent".into(),
+            status: SubagentStatus::Working,
+            worktree_path: None,
+        }),
+        ..session("claude", "/repo")
+    };
+    assert_eq!(pty_of(&subagent, &ptys), None);
+}
+
+#[test]
+fn status_comes_from_the_pty_else_the_session() {
+    let agent = |session: Option<LlmSession>| Agent {
+        name: "fix".into(),
+        worktree_path: "/repo".into(),
+        session,
+        pty_id: None,
+    };
+    assert_eq!(status_word(&agent(None), Some(true)), "running");
+    assert_eq!(status_word(&agent(None), Some(false)), "exited");
+    let busy = LlmSession {
+        is_busy: true,
+        ..session("claude", "/repo")
+    };
+    assert_eq!(status_word(&agent(Some(busy.clone())), None), "working");
+    let ended = LlmSession {
+        ended_at_ms: Some(1),
+        ..busy
+    };
+    assert_eq!(status_word(&agent(Some(ended)), None), "ended");
+}
+
+#[test]
+fn long_results_show_their_first_lines_until_expanded() {
+    assert_eq!(shown_result("a\nb\n", false), "a\nb");
+    assert_eq!(shown_result("1\n2\n3\n4\n5", false), "1\n2\n3\n… +2 lines");
+    assert_eq!(shown_result("1\n2\n3\n4\n5", true), "1\n2\n3\n4\n5");
+}
