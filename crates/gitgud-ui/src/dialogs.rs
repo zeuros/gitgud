@@ -122,6 +122,9 @@ pub fn show(ui: &mut egui::Ui, state: &mut Dialogs, view: &mut ViewContext) {
         is_done |= dialog.show(ui, view);
     });
     if is_done || modal.should_close() {
+        if let Some(Dialog::Settings(settings)) = &mut state.open {
+            settings.close(view);
+        }
         state.open = None;
     }
 }
