@@ -28,6 +28,7 @@ fn main() -> eframe::Result {
                 .with_min_inner_size([480.0, 320.0])
                 .with_decorations(false),
         ),
+        wgpu_options: wgpu_options(),
         ..Default::default()
     };
     eframe::run_native(
@@ -38,4 +39,15 @@ fn main() -> eframe::Result {
             Ok(Box::new(App(gitgud_ui::app::App::new(&cc.egui_ctx))))
         }),
     )
+}
+
+/// No vsync on NVIDIA under Wayland: there FIFO blocks frame acquire forever while the window is hidden.
+fn wgpu_options() -> eframe::egui_wgpu::WgpuConfiguration {
+    let mut options = eframe::egui_wgpu::WgpuConfiguration::default();
+    let on_wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
+    let on_nvidia = std::path::Path::new("/proc/driver/nvidia").exists();
+    if on_wayland && on_nvidia {
+        options.surface.present_mode = eframe::egui_wgpu::wgpu::PresentMode::AutoNoVsync;
+    }
+    options
 }
