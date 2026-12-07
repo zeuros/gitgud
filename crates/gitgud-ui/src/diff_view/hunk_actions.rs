@@ -73,7 +73,6 @@ pub fn context_menu(
     document: &DiffDocument,
 ) {
     let Some((path, list)) = working_tree_file(file) else {
-        ui.close();
         return;
     };
     let lines = changed_lines(document);

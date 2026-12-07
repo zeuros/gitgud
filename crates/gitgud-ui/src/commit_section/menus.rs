@@ -346,7 +346,7 @@ fn show_in_folder(path: &Path) -> io::Result<()> {
 }
 
 /// Starts the command and reaps it on a thread.
-fn spawn_detached(command: &mut Command) -> io::Result<()> {
+pub fn spawn_detached(command: &mut Command) -> io::Result<()> {
     let mut child = command.spawn()?;
     std::thread::spawn(move || child.wait());
     Ok(())

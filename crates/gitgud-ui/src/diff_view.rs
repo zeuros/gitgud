@@ -4,6 +4,7 @@ pub mod blame;
 pub mod file_history;
 pub mod hunk_actions;
 mod image_view;
+mod open_in_editor;
 mod text_view;
 
 use std::sync::Arc;

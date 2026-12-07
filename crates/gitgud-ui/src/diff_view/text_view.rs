@@ -7,6 +7,7 @@ use rustext_egui::{DiffDocument, DiffEditor, DiffViewConfig, DiffViewMode};
 use rustext_syntax::SyntaxHighlighter;
 
 use super::hunk_actions;
+use super::open_in_editor::{self, Side};
 use crate::app::ViewContext;
 use crate::commit_section::SelectedFile;
 use crate::editor::EditorStyle;
@@ -23,6 +24,8 @@ pub struct ShownText<'a> {
 pub struct TextView {
     style: EditorStyle,
     shown: Option<Shown>,
+    /// The 0-based line the context menu opened on.
+    right_clicked_line: Option<usize>,
 }
 
 struct Shown {
@@ -116,9 +119,19 @@ pub fn show(
     if let Some(action) = response.hunk_action {
         hunk_actions::on_hunk_action(ui, view, file, &shown.document, action);
     }
-    let sides = response.old.iter().chain([&response.new]);
-    for side in sides {
-        side.response
-            .context_menu(|ui| hunk_actions::context_menu(ui, view, file, &shown.document));
+    let sides = response
+        .old
+        .iter()
+        .map(|old| (old, Side::Old))
+        .chain([(&response.new, Side::New)]);
+    for (side_response, side) in sides {
+        if side_response.response.secondary_clicked() {
+            state.right_clicked_line = open_in_editor::hovered_line(side_response.hovered.as_ref());
+        }
+        let line = state.right_clicked_line;
+        side_response.response.context_menu(|ui| {
+            open_in_editor::menu_item(ui, view, file, &shown.document, side, line);
+            hunk_actions::context_menu(ui, view, file, &shown.document);
+        });
     }
 }
