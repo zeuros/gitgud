@@ -10,15 +10,15 @@ percent-encoding = "2"
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-similar = "2"
+similar = "3"
 tempfile = { version = "3", optional = true }
 url = "2"
 
 [target.'cfg(unix)'.dependencies]
-process-wrap = { version = "9", default-features = false, features = ["std", "process-session"] }
+process-wrap = { version = "11", default-features = false, features = ["std", "process-session"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-oo7 = { version = "0.7.1", default-features = false, features = ["tokio", "native_crypto"] }
+oo7 = { version = "0.7.3", default-features = false, features = ["tokio", "native_crypto"] }
 tokio = { version = "1", features = ["rt"] }
 
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
