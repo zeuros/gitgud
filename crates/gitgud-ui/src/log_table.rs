@@ -68,6 +68,21 @@ pub struct LogTable {
     search_bar: Option<SearchBar>,
 }
 
+impl LogTable {
+    pub fn column_shares(&self) -> &[f32] {
+        &self.column_shares
+    }
+
+    /// Shares saved for another set of columns are dropped.
+    pub fn restore_column_shares(&mut self, shares: Option<&[f32]>) {
+        if let Some(shares) = shares
+            && shares.len() == self.column_shares.len()
+        {
+            self.column_shares = shares.to_vec();
+        }
+    }
+}
+
 impl Default for LogTable {
     fn default() -> Self {
         Self {

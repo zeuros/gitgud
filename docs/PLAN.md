@@ -92,7 +92,7 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 **P6b. First run fixes**
 - [x] Icons and emoji: Font Awesome glyphs and gitmoji show as `[]` (the log, the commit details). Add an emoji font fallback. Font Awesome rendered; emoji in color from the system's emoji font.
 - [x] Drag and drop: only the valid targets for the dragged item are drop zones. A log row is one when one of its chips is, as in 2.x.
-- [ ] Panel sizes: remember the left panel, commit section and log column widths across restarts. The commit section is cut off on the right.
+- [x] Panel sizes: remember the left panel, commit section and log column widths across restarts (`layout.json`). The commit section is cut off on the right.
 - [ ] Left panel: its own scrollbar, and Local, Remote, Tags, Stashes, Worktrees and Agents share the height as in 2.x.
 - [ ] Window chrome: tabs form the top row of the app, with no system title bar and only a close button on the right. Center the toolbar.
 - [ ] Little fire (bonfire) at the top left, with the version in its tooltip; animated on hover and while refreshing.
@@ -109,6 +109,7 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 - [ ] Themes: 2.x's Forest, Submarine, Darcula and Ember palettes.
 - [ ] A folder that isn't a repository: offer `git init`.
 - [ ] Double-click a remote branch: check it out, creating the local branch.
+- [ ] Log: no working tree row ("No changes in the working tree") when there are no changes, as in 2.x.
 
 **P7. E2E, videos, screenshots**
 - [ ] Convert the e2e suites (`e2e/*.spec.ts`, `e2e/videos`) to Rust scenarios.

@@ -311,9 +311,7 @@ fn show_changed_files(
                     "files"
                 };
                 ui.strong(format!("{} {file_word} changed", change_set.files.len()));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    file_list::view_toggle(ui, &mut state.file_list_view);
-                });
+                // Before the right-to-left toggle, which takes the rest of the row.
                 if change_set.lines_added + change_set.lines_deleted > 0 {
                     ui.label(
                         RichText::new(format!("+{}", change_set.lines_added))
@@ -324,6 +322,9 @@ fn show_changed_files(
                             .color(palette.danger),
                     );
                 }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    file_list::view_toggle(ui, &mut state.file_list_view);
+                });
             });
             file_list::committed_files(
                 ui,

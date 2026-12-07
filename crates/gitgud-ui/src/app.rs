@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use gitgud_core::history::{CommandHistory, git_action_with_env};
+use gitgud_core::layout::Layout;
 use gitgud_core::persistence::JsonFile;
 use gitgud_core::pty::PtySessions;
 use gitgud_core::refresh::{Notice, Refresher};
@@ -125,6 +126,8 @@ pub struct App {
     settings: Settings,
     history: Arc<CommandHistory>,
     saved_repos_file: Option<JsonFile>,
+    layout: Layout,
+    layout_file: Option<JsonFile>,
     views: Views,
     toasts: Toasts,
     ptys: Arc<PtySessions>,
@@ -142,6 +145,12 @@ impl App {
             .as_mut()
             .map(JsonFile::load)
             .unwrap_or_default();
+        let mut layout_file = JsonFile::in_config_dir("layout.json");
+        let layout: Layout = layout_file.as_mut().map(JsonFile::load).unwrap_or_default();
+        let mut views = Views::default();
+        views
+            .log_table
+            .restore_column_shares(layout.log_column_shares.as_deref());
         let repaint_ctx = ctx.clone();
         let pty_repaint_ctx = ctx.clone();
         let (git_action_sender, git_action_receiver) = channel();
@@ -151,7 +160,9 @@ impl App {
             settings: Settings::load(),
             history: Arc::default(),
             saved_repos_file,
-            views: Views::default(),
+            layout,
+            layout_file,
+            views,
             toasts: Toasts::default(),
             ptys: Arc::new(PtySessions::new(move || pty_repaint_ctx.request_repaint())),
             git_actions_running: 0,
@@ -195,22 +206,24 @@ impl App {
         let showing_repo = view.repos.current().is_some() && !view.repos.is_new_tab_selected();
         if showing_repo {
             toolbar::show(ui, &mut views.toolbar, &mut view);
-            egui::Panel::left("left_panel")
+            let left_panel = egui::Panel::left("left_panel")
                 .resizable(true)
-                .default_size(260.0)
+                .default_size(self.layout.left_panel_width.unwrap_or(260.0))
                 .size_range(160.0..=600.0)
                 .frame(egui::Frame::new().fill(palette.background))
                 .show(ui, |ui| {
                     left_panel::show(ui, &mut views.left_panel, &mut view)
                 });
-            egui::Panel::right("commit_section")
+            let commit_section = egui::Panel::right("commit_section")
                 .resizable(true)
-                .default_size(380.0)
+                .default_size(self.layout.commit_section_width.unwrap_or(380.0))
                 .size_range(240.0..=900.0)
                 .frame(egui::Frame::new().fill(palette.background))
                 .show(ui, |ui| {
                     commit_section::show(ui, &mut views.commit_section, &mut view)
                 });
+            self.layout.left_panel_width = Some(left_panel.response.rect.width());
+            self.layout.commit_section_width = Some(commit_section.response.rect.width());
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(palette.background))
                 .show(ui, |ui| {
@@ -248,6 +261,7 @@ impl App {
         for action in actions {
             self.run(ui.ctx(), action);
         }
+        self.save_layout(ui.ctx());
     }
 
     /// Applies what the worker threads finished and what changed on disk; refreshes on window focus.
@@ -349,6 +363,17 @@ impl App {
             let _ = sender.send(ended);
             repaint_ctx.request_repaint();
         });
+    }
+
+    /// Once a resize ended: saved while dragging, it would be written each frame.
+    fn save_layout(&mut self, ctx: &egui::Context) {
+        if ctx.input(|input| input.pointer.any_down()) {
+            return;
+        }
+        self.layout.log_column_shares = Some(self.views.log_table.column_shares().to_vec());
+        if let Some(file) = &mut self.layout_file {
+            let _ = file.save(&self.layout);
+        }
     }
 
     fn save_repos(&mut self) {
