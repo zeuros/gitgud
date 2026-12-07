@@ -19,7 +19,7 @@ GitGud 2.x is a Tauri 2 + Angular app (`src/`, `src-tauri/`, `e2e/`). This branc
 ## Finding code
 
 - The module map below names each module's 2.x sources. Every module starts with a `//!` line: `grep -rm1 '^//!' crates/<crate>/src` lists what is where without opening files.
-- A module's tests are in `<module>/tests.rs` (`#[cfg(test)] mod tests;`): read them only when changing tests.
+- A module's tests are in `<module>/tests.rs` (`#[cfg(test)] mod tests;`): read them only when changing tests. Tests that run real git use `gitgud_git::test_repo::TestRepo` (other crates: the `test-support` feature in dev-dependencies).
 - Read the files the task touches, not whole crates. Keep files under ~400 lines: split a bigger one into submodules (`<module>/<area>.rs`, each with its `//!` line), re-exported from the module root so callers' paths don't change.
 
 ## Module map
@@ -32,12 +32,12 @@ GitGud 2.x is a Tauri 2 + Angular app (`src/`, `src-tauri/`, `e2e/`). This branc
 | `log`, `commit`, `commit_files`, `file_history` | `services/git/{log-reader,file-history-reader}.service.ts`, `lib/github-desktop/{log,commit-files-changes*}.ts`, `model/{commit,commit-identity}.ts`, `utils/{log-utils,file-history.utils}.ts` |
 | `branch`, `tag`, `remote`, `stash`, `worktree`, `permalink` | `services/git/{branch,tag,remote,stash,worktree}-reader.service.ts`, `model/{branch,display-ref}.ts`, `utils/{branch-utils,tag-utils,worktree-utils,permalink.utils}.ts` |
 | `status`, `operation`, `diff`, `patch`, `conflict` | `services/git/working-directory.service.ts`, `services/conflict.service.ts`, `model/{status,workdir,change-set}.ts`, `lib/github-desktop/diff/`, `components/monaco-editor-view/monaco-patch-builder.ts`, `utils/operation-in-progress.utils.ts` |
-| `rebase`, `interactive_rebase`, `undo` (`reflog`, `plan`, `journal`, `run`) | `utils/{rebase,interactive-rebase,undo}.utils.ts` |
+| `rebase`, `interactive_rebase`, `undo` (`reflog`, `plan`, `journal`, `run`), `test_repo` (tests' temp repos) | `utils/{rebase,interactive-rebase,undo}.utils.ts` |
 
 | `gitgud-core` | 2.x sources |
 |---|---|
-| `repos`, `persistence`, `settings` | `stores/{git-repos,current-repo}.store.ts`, `services/{git-repository,settings}.service.ts`, `utils/{repository-utils,local-storage,store.utils}.ts` |
-| `refresh`, `watcher` | `services/{git-refresh,file-watcher}.service.ts`, `utils/file-watcher.utils.ts`, `src-tauri/src/commands/watcher.rs` |
+| `repos` (`repo`, `tabs`, `find`), `persistence`, `settings` | `stores/{git-repos,current-repo}.store.ts`, `services/{git-repository,settings}.service.ts`, `utils/{repository-utils,local-storage,store.utils}.ts` |
+| `refresh` (`load`, `watch`), `watcher` | `services/{git-refresh,file-watcher}.service.ts`, `utils/file-watcher.utils.ts`, `src-tauri/src/commands/watcher.rs` |
 | `graph` | `services/{graph-layout,log-builder.service}.ts` |
 | `history`, `undo`, `rebase_plan` | `services/{git-command-history,undo,rebase,interactive-rebase,fixup,squash}.service.ts` |
 | `auto_fetch`, `ahead_behind`, `conflict_prediction`, `update_check` | `services/{auto-fetch,branch-ahead-behind,conflict-prediction,update-check}.service.ts`, `utils/conflict-prediction.utils.ts` |
@@ -47,8 +47,8 @@ GitGud 2.x is a Tauri 2 + Angular app (`src/`, `src-tauri/`, `e2e/`). This branc
 |---|---|
 | `app`, `tabs`, `titlebar`, `welcome` | `repositories-view`, `repository-view`, `new-tab`, `window-controls`, `app-title`, `welcome-screen` |
 | `toolbar` (`buttons`, `facts`) | `toolbar`, `worktree-badge`, `services/{push,git-workflow,update-check}.service.ts`, `utils/report-issue.utils.ts` |
-| `left_panel` (`tree`, `background`, `menus`: `branch`, `other_refs`, `actions`) | `left-panel`, `tree-list`, `services/{branch,tag,stash,worktree}-context-menu.service.ts`, `services/create-{branch,tag}.service.ts`, `utils/tree-utils.ts` |
-| `log_table` (`columns`, `graph`, `chips`, `search`, `selection`, `menu`) | `logs/` (canvas drawer, columns, row selection, search), `logs/chips`, `search-logs`, `services/commit-context-menu.service.ts` |
+| `left_panel` (`tree`, `rows`, `interaction`, `background`, `menus`: `branch`, `other_refs`, `actions`) | `left-panel`, `tree-list`, `services/{branch,tag,stash,worktree}-context-menu.service.ts`, `services/create-{branch,tag}.service.ts`, `utils/tree-utils.ts` |
+| `log_table` (`header`, `rows`, `columns`, `graph`, `chips`, `search`, `search_bar`, `selection`, `menu`) | `logs/` (canvas drawer, columns, row selection, search), `logs/chips`, `search-logs`, `services/commit-context-menu.service.ts` |
 | `drag_drop` (`targets`, `items`, `steps`, `menu`) | `services/{branch,tag,log}-drag-drop.service.ts` |
 | `commit_section` (`commit_details`, `commit_form`, `file_list`, `file_tree`, `working_tree`, `menus`) | `commit-section/` (`commit-infos`, `avatar`, `identity-card`, `make-a-commit`, `commit-file-list`, `commits-timeline`), `services/{commit,working-dir-file-selection,committed-file-context-menu,unstaged-file-context-menu,identicon-pipe}.service.ts` |
 | `diff_view` (`text_view`, `lines`, `hunk_actions`, `blame`, `file_history`, `image_view`), `merge_editor` | `monaco-editor-view/`, `merge-editor`, `services/file-diff{,-panel}.service.ts`, `utils/{diff-editor,editor-command,language-detection}.ts` |
