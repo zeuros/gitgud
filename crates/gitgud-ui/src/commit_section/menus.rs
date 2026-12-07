@@ -12,6 +12,7 @@ use gitgud_git::status::{FileStatusKind, WorkingDirectoryFileChange};
 
 use super::working_tree::FileList;
 use crate::app::{UiAction, ViewContext};
+use crate::menu;
 use crate::theme;
 use crate::toasts::Toast;
 
@@ -99,10 +100,10 @@ pub fn working_tree_file_menu(
                 ("Unstage", args)
             }
         };
-        if ui.button(label).clicked() {
+        if menu::button(ui, label).clicked() {
             view.git(&args, Refresh::Status);
         }
-        if list == FileList::Unstaged && ui.button("Discard changes…").clicked() {
+        if list == FileList::Unstaged && menu::button(ui, "Discard changes…").clicked() {
             ask_confirmation(
                 ui.ctx(),
                 Confirmation {
@@ -117,7 +118,7 @@ pub fn working_tree_file_menu(
         if file.kind == FileStatusKind::Untracked {
             ui.menu_button("Ignore", |ui| {
                 for (label, pattern) in ignore_patterns(&file.path) {
-                    if ui.button(label).clicked() {
+                    if menu::button(ui, label).clicked() {
                         add_to_gitignore(repo.cwd(), &pattern, view);
                     }
                 }
@@ -126,16 +127,16 @@ pub fn working_tree_file_menu(
         ui.separator();
 
         let full_path = repo.cwd().join(&file.path);
-        if file.kind != FileStatusKind::Deleted && ui.button("Open file").clicked() {
+        if file.kind != FileStatusKind::Deleted && menu::button(ui, "Open file").clicked() {
             report(view, "Couldn't open the file", open_with_system(&full_path));
         }
-        if ui.button("Show in folder").clicked() {
+        if menu::button(ui, "Show in folder").clicked() {
             report(view, "Couldn't show the folder", show_in_folder(&full_path));
         }
-        if ui.button("Copy file path").clicked() {
+        if menu::button(ui, "Copy file path").clicked() {
             copy(ui, view, full_path.display().to_string(), "Path");
         }
-        if ui.button("Copy relative path").clicked() {
+        if menu::button(ui, "Copy relative path").clicked() {
             copy(ui, view, file.path.clone(), "Path");
         }
     });
@@ -152,14 +153,14 @@ pub fn committed_file_menu(
         let file_name = file_name(&file.path);
         let short_sha: String = file.commitish.chars().take(7).collect();
         if file.status != FileStatus::Deleted {
-            if ui.button("Open file at this commit").clicked() {
+            if menu::button(ui, "Open file at this commit").clicked() {
                 report(
                     view,
                     "Couldn't open the file",
                     extract_at_commit(repo, file).and_then(|path| open_with_system(&path)),
                 );
             }
-            if ui.button("Restore file from this commit…").clicked() {
+            if menu::button(ui, "Restore file from this commit…").clicked() {
                 ask_confirmation(
                     ui.ctx(),
                     Confirmation {
@@ -180,20 +181,20 @@ pub fn committed_file_menu(
         }
 
         let full_path = repo.cwd().join(&file.path);
-        if ui.button("Copy file path").clicked() {
+        if menu::button(ui, "Copy file path").clicked() {
             copy(ui, view, full_path.display().to_string(), "Path");
         }
-        if ui.button("Copy relative path").clicked() {
+        if menu::button(ui, "Copy relative path").clicked() {
             copy(ui, view, file.path.clone(), "Path");
         }
         if let Some(web_url) = repo_web_url(repo)
-            && ui.button("Copy link to file").clicked()
+            && menu::button(ui, "Copy link to file").clicked()
         {
             let link = permalink(&web_url, &file.commitish, &file.path, 1, 1);
             let without_line = link.split('#').next().unwrap_or_default().to_string();
             copy(ui, view, without_line, "Link");
         }
-        if ui.button("Show in folder").clicked() {
+        if menu::button(ui, "Show in folder").clicked() {
             if full_path.exists() {
                 report(view, "Couldn't show the folder", show_in_folder(&full_path));
             } else {

@@ -154,9 +154,7 @@ fn describe_lines(line_count: usize) -> String {
 
 /// A menu item, disabled without a patch; the patch once clicked.
 fn menu_item(ui: &mut egui::Ui, label: &str, patch: Option<String>) -> Option<String> {
-    let clicked = ui
-        .add_enabled(patch.is_some(), Button::new(label))
-        .clicked();
+    let clicked = crate::menu::button_enabled(ui, patch.is_some(), label).clicked();
     if !clicked {
         return None;
     }

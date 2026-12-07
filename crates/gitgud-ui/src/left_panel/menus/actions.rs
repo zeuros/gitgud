@@ -37,7 +37,7 @@ pub(super) fn draw_entries(ui: &mut egui::Ui, entries: &[Entry], chosen: &mut Op
                 is_enabled,
                 tooltip,
             } => {
-                let mut response = ui.add_enabled(*is_enabled, Button::new(label));
+                let mut response = crate::menu::button_enabled(ui, *is_enabled, label);
                 if let Some(tooltip) = tooltip {
                     response = response.on_disabled_hover_text(tooltip);
                 }

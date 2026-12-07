@@ -16,6 +16,7 @@ use crate::dialogs::create_worktree::CreateWorktree;
 use crate::dialogs::interactive_rebase::InteractiveRebase;
 use crate::dialogs::prompt::Prompt;
 use crate::dialogs::squash::Squash;
+use crate::menu;
 
 /// Opens the row's menu on a right click; `sha` is the row's commit, or the working tree's row.
 pub fn commit_menu(response: &egui::Response, repo: &Repo, sha: &str, view: &mut ViewContext) {
@@ -124,26 +125,26 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
         .head_branch()
         .map_or("HEAD".to_string(), |branch| branch.name.clone());
 
-    if ui.button("Checkout this commit").clicked() {
+    if menu::button(ui, "Checkout this commit").clicked() {
         run(view, &["checkout", sha], Refresh::All);
     }
-    if ui.button("Create worktree here…").clicked() {
+    if menu::button(ui, "Create worktree here…").clicked() {
         view.open_dialog(Dialog::CreateWorktree(CreateWorktree::new(Some(
             sha.to_string(),
         ))));
     }
     ui.separator();
 
-    if ui.button("Create branch here…").clicked() {
+    if menu::button(ui, "Create branch here…").clicked() {
         prompt(view, "Create branch", &["checkout", "-b", "{}", sha]);
     }
-    if ui.button("Create tag here…").clicked() {
+    if menu::button(ui, "Create tag here…").clicked() {
         prompt(view, "Create tag", &["tag", "{}", sha]);
     }
-    if !on_head_history && ui.button("Cherry-pick commit").clicked() {
+    if !on_head_history && menu::button(ui, "Cherry-pick commit").clicked() {
         run(view, &["cherry-pick", sha], Refresh::All);
     }
-    if ui.button("Revert commit").clicked() {
+    if menu::button(ui, "Revert commit").clicked() {
         run(view, &["revert", "--no-edit", sha], Refresh::All);
     }
     if !is_head && head_sha.is_some() {
@@ -160,7 +161,7 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
             {
                 run(view, &["reset", "--mixed", sha], Refresh::All);
             }
-            if ui.button("Hard: discard the commits' changes…").clicked() {
+            if menu::button(ui, "Hard: discard the commits' changes…").clicked() {
                 ask_confirmation(
                     ui.ctx(),
                     Confirmation {
@@ -181,7 +182,8 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
         let label = format!("Rebase {head_name} onto this commit");
         let conflicts = predicted_conflicts(ui, repo, sha);
         let warning = conflict_warning(&label, conflicts.as_deref());
-        let button = ui.button(
+        let button = menu::button(
+            ui,
             warning
                 .as_ref()
                 .map_or(label.as_str(), |warning| &warning.label),
@@ -196,18 +198,19 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
     }
     if on_head_history
         && let Some(parent_sha) = parent_sha
-        && ui.button("Interactive rebase from this commit…").clicked()
+        && menu::button(ui, "Interactive rebase from this commit…").clicked()
     {
         view.open_dialog(Dialog::InteractiveRebase(InteractiveRebase::new(
             parent_sha,
         )));
     }
     if let Some(chain) = squash_chain(repo, sha)
-        && ui.button("Squash into previous commit…").clicked()
+        && menu::button(ui, "Squash into previous commit…").clicked()
     {
         open_squash(repo, &chain, view);
     }
-    if on_head_history && commit.parent_shas.len() == 1 && ui.button("Drop commit").clicked() {
+    if on_head_history && commit.parent_shas.len() == 1 && menu::button(ui, "Drop commit").clicked()
+    {
         if is_head {
             ask_confirmation(
                 ui.ctx(),
@@ -232,10 +235,10 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
     }
     ui.separator();
 
-    if ui.button("Copy commit sha").clicked() {
+    if menu::button(ui, "Copy commit sha").clicked() {
         copy(ui, view, sha.to_string(), "SHA");
     }
-    if ui.button("Copy commit message").clicked() {
+    if menu::button(ui, "Copy commit message").clicked() {
         let message = if commit.body.is_empty() {
             commit.summary.clone()
         } else {
@@ -244,7 +247,7 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
         copy(ui, view, message, "Message");
     }
     if let Some(web_url) = repo_web_url(repo)
-        && ui.button("Copy link to commit").clicked()
+        && menu::button(ui, "Copy link to commit").clicked()
     {
         copy(ui, view, commit_web_url(&web_url, sha), "Link");
     }
@@ -266,13 +269,13 @@ fn selection_items(ui: &mut egui::Ui, repo: &Repo, view: &mut ViewContext) {
     let none_on_head_history = commits
         .iter()
         .all(|commit| !is_on_head_history(repo, &commit.sha));
-    if none_on_head_history && ui.button(format!("Cherry-pick {count} commits")).clicked() {
+    if none_on_head_history && menu::button(ui, format!("Cherry-pick {count} commits")).clicked() {
         // Oldest first, as they were committed.
         let mut args = vec!["cherry-pick"];
         args.extend(commits.iter().rev().map(|commit| commit.sha.as_str()));
         run(view, &args, Refresh::All);
     }
-    if ui.button(format!("Copy {count} commit shas")).clicked() {
+    if menu::button(ui, format!("Copy {count} commit shas")).clicked() {
         let shas: Vec<&str> = commits.iter().map(|commit| commit.sha.as_str()).collect();
         copy(ui, view, shas.join("\n"), "SHAs");
     }

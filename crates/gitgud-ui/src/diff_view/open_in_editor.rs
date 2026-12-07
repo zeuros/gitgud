@@ -37,7 +37,7 @@ pub fn menu_item(
     side: Side,
     right_clicked_line: Option<usize>,
 ) {
-    if !ui.button("Open in Editor at This Line").clicked() {
+    if !crate::menu::button(ui, "Open in Editor at This Line").clicked() {
         return;
     }
     let state = match side {

@@ -2,9 +2,9 @@
 
 use egui::{Align2, FontId, Response, Sense, TextStyle, Ui, pos2, vec2};
 
-use crate::theme;
+use crate::{fonts, theme};
 
-const ROW_HEIGHT: f32 = 30.0;
+const ROW_HEIGHT: f32 = 26.0;
 const PADDING_X: f32 = 12.0;
 const ICON_WIDTH: f32 = 16.0;
 const ICON_GAP: f32 = 8.0;
@@ -45,7 +45,9 @@ pub fn item(ui: &mut Ui, icon: &str, label: &str, enabled: bool, tone: Tone) -> 
     let palette = theme::palette(ui);
     let painter = ui.painter();
     if enabled && response.hovered() {
-        painter.rect_filled(rect, 4.0, palette.row_hover);
+        // Over the item spacing too, so neighbor rows' highlights touch.
+        let gap = ui.spacing().item_spacing.y / 2.0;
+        painter.rect_filled(rect.expand2(vec2(0.0, gap)), 4.0, palette.row_hover);
     }
     let color = match tone {
         _ if !enabled => palette.text_muted,
@@ -92,3 +94,98 @@ pub fn header(ui: &mut Ui, icon: &str, title: &str) {
 pub fn separator(ui: &mut Ui) {
     ui.add(egui::Separator::default().spacing(12.0));
 }
+
+/// An item whose icon and color follow from its label, as 2.x's menus.
+pub fn button(ui: &mut Ui, label: impl AsRef<str>) -> Response {
+    button_enabled(ui, true, label)
+}
+
+pub fn button_enabled(ui: &mut Ui, enabled: bool, label: impl AsRef<str>) -> Response {
+    let label = label.as_ref();
+    item(ui, icon_for(label), label, enabled, tone_for(label))
+}
+
+/// 2.x's icon for an item, from the verb its label starts with.
+pub fn icon_for(label: &str) -> &'static str {
+    let label = label.to_lowercase();
+    let starts = |prefixes: &[&str]| prefixes.iter().any(|prefix| label.starts_with(prefix));
+    if starts(&["interactive"]) {
+        fonts::LIST_OL
+    } else if starts(&["fast-forward", "fast forward"]) {
+        fonts::FORWARD
+    } else if starts(&["cherry"]) {
+        fonts::HAND_GRAB
+    } else if starts(&["switch to worktree", "create worktree"]) {
+        fonts::TREE
+    } else if starts(&["checkout", "switch"]) {
+        fonts::SIGN_IN
+    } else if starts(&["copy"]) {
+        fonts::COPY
+    } else if starts(&["create tag"]) {
+        fonts::TAG
+    } else if starts(&["create", "new", "stage", "add"]) {
+        fonts::PLUS
+    } else if starts(&["unstage"]) {
+        fonts::MINUS
+    } else if starts(&["delete", "remove", "drop", "discard", "prune"]) {
+        fonts::TRASH
+    } else if starts(&["edit", "rename", "annotate", "reword", "amend"]) {
+        fonts::PENCIL
+    } else if starts(&["fetch", "pull"]) {
+        fonts::CLOUD_DOWNLOAD
+    } else if starts(&["push"]) {
+        fonts::CLOUD_UPLOAD
+    } else if starts(&["merge"]) {
+        fonts::COMPRESS
+    } else if starts(&["rebase"]) {
+        fonts::CODE_FORK
+    } else if starts(&["squash"]) {
+        fonts::CUT
+    } else if starts(&["set upstream", "unset upstream"]) {
+        fonts::LINK
+    } else if starts(&["apply"]) {
+        fonts::DOWNLOAD
+    } else if starts(&["pop"]) {
+        fonts::LEVEL_DOWN
+    } else if starts(&["move"]) && label.contains("up") {
+        fonts::ARROW_UP
+    } else if starts(&["move"]) {
+        fonts::ARROW_DOWN
+    } else if starts(&["revert", "restore", "reset", "undo"]) {
+        fonts::UNDO
+    } else if starts(&["blame"]) {
+        fonts::USER
+    } else if starts(&["file history", "history"]) {
+        fonts::HISTORY
+    } else if starts(&["show in folder", "reveal"]) {
+        fonts::FOLDER_OPEN
+    } else if starts(&["open"]) {
+        fonts::EXTERNAL_LINK
+    } else if starts(&["ignore"]) {
+        fonts::EYE_SLASH
+    } else if starts(&["paste"]) {
+        fonts::PASTE
+    } else if starts(&["clear"]) {
+        fonts::ERASER
+    } else if starts(&["kill"]) {
+        fonts::CLOSE
+    } else {
+        ""
+    }
+}
+
+/// Red for an item destroying work, the warning color for one predicted to conflict.
+pub fn tone_for(label: &str) -> Tone {
+    let label = label.to_lowercase();
+    let destroys = ["delete", "remove", "drop", "discard", "kill", "hard:"];
+    if destroys.iter().any(|prefix| label.starts_with(prefix)) {
+        Tone::Danger
+    } else if label.contains("conflicting file") {
+        Tone::Warning
+    } else {
+        Tone::Normal
+    }
+}
+
+#[cfg(test)]
+mod tests;

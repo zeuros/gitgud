@@ -554,19 +554,17 @@ fn open_link(ui: &egui::Ui, response: &egui::Response, grid: CellGrid, rows_text
 
 fn context_menu(response: &egui::Response, screen: &mut Screen, sessions: &PtySessions, id: PtyId) {
     response.context_menu(|ui| {
-        if ui
-            .add_enabled(screen.term.selection.is_some(), egui::Button::new("Copy"))
-            .clicked()
-        {
+        let has_selection = screen.term.selection.is_some();
+        if crate::menu::button_enabled(ui, has_selection, "Copy").clicked() {
             copy_selection(ui.ctx(), screen);
             ui.close();
         }
-        if ui.button("Paste").clicked() {
+        if crate::menu::button(ui, "Paste").clicked() {
             ui.ctx()
                 .send_viewport_cmd(egui::ViewportCommand::RequestPaste);
             ui.close();
         }
-        if ui.button("Select all").clicked() {
+        if crate::menu::button(ui, "Select all").clicked() {
             let grid = screen.term.grid();
             let first = Point::new(Line(-(grid.history_size() as i32)), Column(0));
             let last = Point::new(Line(grid.screen_lines() as i32 - 1), grid.last_column());
@@ -575,11 +573,11 @@ fn context_menu(response: &egui::Response, screen: &mut Screen, sessions: &PtySe
             screen.term.selection = Some(selection);
             ui.close();
         }
-        if ui.button("Clear scrollback").clicked() {
+        if crate::menu::button(ui, "Clear scrollback").clicked() {
             screen.term.grid_mut().clear_history();
             ui.close();
         }
-        if ui.button("Kill").clicked() {
+        if crate::menu::button(ui, "Kill").clicked() {
             sessions.kill(id);
             ui.close();
         }
