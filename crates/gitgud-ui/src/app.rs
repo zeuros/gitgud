@@ -414,13 +414,14 @@ impl App {
 fn window_geometry(ctx: &egui::Context, saved: Option<WindowGeometry>) -> Option<WindowGeometry> {
     let viewport = ctx.input(|input| input.viewport().clone());
     let maximized = viewport.maximized.unwrap_or(false);
-    if maximized || viewport.fullscreen.unwrap_or(false) || viewport.minimized.unwrap_or(false) {
+    let restored = !maximized && !viewport.fullscreen.unwrap_or(false);
+    if viewport.minimized.unwrap_or(false) || (!restored && saved.is_some()) {
         return saved.map(|saved| WindowGeometry { maximized, ..saved });
     }
-    let inner_rect = viewport.inner_rect?;
+    // Not `inner_rect`: it needs the window's position, which Wayland doesn't give.
     Some(WindowGeometry {
-        inner_size: inner_rect.size().into(),
+        inner_size: ctx.viewport_rect().size().into(),
         outer_position: viewport.outer_rect.map(|rect| rect.min.into()),
-        maximized: false,
+        maximized,
     })
 }
