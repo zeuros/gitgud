@@ -12,6 +12,7 @@ use gitgud_core::graph::{Edge, GraphLayout, MainTip, layout_graph};
 use gitgud_core::repos::{INDEX_ROW_SHA, Repo};
 use gitgud_git::commit::{Commit, CommitIdentity};
 
+use crate::theme::Palette;
 use crate::{avatar, fonts};
 
 pub const NODE_DIAMETER: f32 = 26.0;
@@ -106,7 +107,7 @@ pub fn initials(name: &str) -> String {
         .collect()
 }
 
-/// The log's graph rows: the working tree's row (a commit whose parent is HEAD) first, then the commits.
+/// The log's graph rows: the working tree's row (a commit whose parent is HEAD) first when shown, then the commits.
 fn graph_log(repo: &Repo) -> Vec<Commit> {
     let index_parent_shas = repo
         .head_sha()
@@ -123,7 +124,18 @@ fn graph_log(repo: &Repo) -> Vec<Commit> {
         parent_shas: commit.parent_shas.clone(),
         ..Commit::default()
     });
-    std::iter::once(index_commit).chain(commits).collect()
+    let working_tree_row = (super::first_commit_row(repo) == 1).then_some(index_commit);
+    working_tree_row.into_iter().chain(commits).collect()
+}
+
+/// The work in progress when its row shows, else the checked out commit.
+fn main_tip(repo: &Repo) -> MainTip {
+    if super::first_commit_row(repo) == 1 {
+        return MainTip::WorkInProgress;
+    }
+    repo.head_sha()
+        .and_then(|sha| repo.log_index_of(sha))
+        .map_or(MainTip::None, MainTip::Head)
 }
 
 /// The graph of the repository last drawn, laid out again when it changes.
@@ -137,7 +149,7 @@ impl GraphCache {
     pub fn layout_for(&mut self, repo: &Repo) -> &GraphLayout {
         let key = (repo.id.clone(), repo.revision());
         if self.key.as_ref() != Some(&key) {
-            self.layout = layout_graph(&graph_log(repo), MainTip::WorkInProgress);
+            self.layout = layout_graph(&graph_log(repo), main_tip(repo));
             self.key = Some(key);
         }
         &self.layout
@@ -155,8 +167,9 @@ pub enum NodeKind<'a> {
     },
 }
 
-pub fn node_kind(row: usize, commits: &[Commit]) -> NodeKind<'_> {
-    match row.checked_sub(1).and_then(|index| commits.get(index)) {
+/// The node of `commit`, the working tree's without one.
+pub fn node_kind(commit: Option<&Commit>) -> NodeKind<'_> {
+    match commit {
         None => NodeKind::WorkingTree,
         Some(commit) if commit.parent_shas.len() > 1 => NodeKind::Merge,
         Some(commit) => NodeKind::Commit {
@@ -173,9 +186,10 @@ pub fn draw(
     layout: &GraphLayout,
     rows: Range<usize>,
     commits: &[Commit],
-    lane_base: Color32,
-    background: Color32,
+    first_commit_row: usize,
+    palette: &Palette,
 ) {
+    let (lane_base, background) = (palette.lane_base, palette.background);
     let offset = origin.to_vec2();
     let faded = |color: Color32, other_tree: bool| {
         if other_tree {
@@ -204,7 +218,13 @@ pub fn draw(
         };
         let center = pos2(lane_x(graph_row.lane), row_y(row)) + offset;
         let color = faded(lane_color(graph_row.lane, lane_base), graph_row.other_tree);
-        draw_node(painter, center, node_kind(row, commits), color, background);
+        draw_node(
+            painter,
+            center,
+            node_kind(super::commit_at_row(commits, first_commit_row, row)),
+            color,
+            background,
+        );
     }
 }
 

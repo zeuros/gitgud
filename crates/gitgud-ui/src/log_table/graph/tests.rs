@@ -85,17 +85,17 @@ fn rotates_the_lane_colors_every_seven_lanes() {
 
 #[test]
 fn tells_the_working_tree_merges_and_roots_apart() {
-    let commits = vec![
+    let commits = [
         Commit {
             parent_shas: vec!["a".into(), "b".into()],
             ..Commit::default()
         },
         Commit::default(),
     ];
-    assert_eq!(node_kind(0, &commits), NodeKind::WorkingTree);
-    assert_eq!(node_kind(1, &commits), NodeKind::Merge);
+    assert_eq!(node_kind(None), NodeKind::WorkingTree);
+    assert_eq!(node_kind(commits.first()), NodeKind::Merge);
     assert_eq!(
-        node_kind(2, &commits),
+        node_kind(commits.get(1)),
         NodeKind::Commit {
             author: &CommitIdentity::default(),
             is_root: true

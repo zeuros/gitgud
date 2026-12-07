@@ -114,9 +114,22 @@ fn offset_to_show_row(row: usize, scroll_offset: f32, viewport_height: f32) -> O
     }
 }
 
-/// Each row's sha: the working tree's row, then the commits.
+/// The first commit's row: under the working tree's row, shown only while the working tree has changes, as in 2.x.
+fn first_commit_row(repo: &Repo) -> usize {
+    usize::from(repo.data().work_dir_status.has_changes())
+}
+
+/// The commit drawn at `row`; `None` for the working tree's row.
+fn commit_at_row(commits: &[Commit], first_commit_row: usize, row: usize) -> Option<&Commit> {
+    row.checked_sub(first_commit_row)
+        .and_then(|index| commits.get(index))
+}
+
+/// Each row's sha: the working tree's row when shown, then the commits.
 fn row_keys(repo: &Repo) -> Vec<&str> {
-    std::iter::once(INDEX_ROW_SHA)
+    let working_tree_row = (first_commit_row(repo) == 1).then_some(INDEX_ROW_SHA);
+    working_tree_row
+        .into_iter()
         .chain(repo.data().logs.iter().map(|commit| commit.sha.as_str()))
         .collect()
 }
@@ -130,12 +143,10 @@ fn cell_text(painter: &Painter, cell: Rect, text: &str, font: FontId, color: Col
     painter.galley(pos2(cell.left() + CELL_PADDING, top), galley, color);
 }
 
-/// The sha of `row`: the working tree's row, then the commits.
-fn row_sha(commits: &[Commit], row: usize) -> &str {
-    match row.checked_sub(1) {
-        Some(index) => commits[index].sha.as_str(),
-        None => INDEX_ROW_SHA,
-    }
+/// The sha of `row`: its commit's, else the working tree's row's.
+fn row_sha(repo: &Repo, row: usize) -> &str {
+    commit_at_row(&repo.data().logs, first_commit_row(repo), row)
+        .map_or(INDEX_ROW_SHA, |commit| commit.sha.as_str())
 }
 
 fn selected_shas(repo: &Repo) -> HashSet<&str> {

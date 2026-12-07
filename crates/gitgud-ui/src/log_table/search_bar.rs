@@ -114,7 +114,8 @@ pub(super) fn update_search(ui: &egui::Ui, state: &mut LogTable, repo: &Repo) {
         return;
     }
     let query_changed = bar.search.query != bar.query;
-    bar.search.search(&bar.query, &repo.data().logs, 1);
+    bar.search
+        .search(&bar.query, &repo.data().logs, first_commit_row(repo));
     bar.searched_key = Some(key);
     if let Some(&row) = bar.search.matches.first().filter(|_| query_changed) {
         state.scroll_request = offset_to_show_row(row, state.scroll_offset, state.viewport_height)
@@ -139,15 +140,14 @@ pub(super) fn show_open_search_bar(
             None
         }
         SearchStep::Go(step) => {
-            let commits = &repo.data().logs;
             let selected_shas = selected_shas(repo);
             let row = bar
                 .search
-                .go_to_match(step, |row| selected_shas.contains(row_sha(commits, row)))?;
+                .go_to_match(step, |row| selected_shas.contains(row_sha(repo, row)))?;
             state.scroll_request =
                 offset_to_show_row(row, state.scroll_offset, state.viewport_height);
             Some(RowSelection {
-                keys: vec![row_sha(commits, row).to_string()],
+                keys: vec![row_sha(repo, row).to_string()],
                 anchor: Some(row),
                 range_end: Some(row),
             })

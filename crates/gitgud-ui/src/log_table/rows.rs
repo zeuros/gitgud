@@ -25,21 +25,13 @@ fn show_row_cells(
     fade: &dyn Fn(Color32) -> Color32,
 ) {
     let body = FontId::proportional(theme::BODY_SIZE);
-    let Some(commit) = row
-        .checked_sub(1)
-        .and_then(|index| repo.data().logs.get(index))
-    else {
-        let (summary, color) = if repo.data().work_dir_status.has_changes() {
-            ("WIP", palette.text)
-        } else {
-            ("No changes in the working tree", palette.text_muted)
-        };
+    let Some(commit) = commit_at_row(&repo.data().logs, first_commit_row(repo), row) else {
         cell_text(
             painter,
             cell(rect, Column::Message),
-            summary,
+            "WIP",
             body,
-            fade(color),
+            fade(palette.text),
         );
         return;
     };
@@ -87,7 +79,8 @@ pub(super) fn show_rows(
 ) -> ScrollAreaOutput<Option<RowClick>> {
     let palette = theme::palette(ui);
     let commits = &repo.data().logs;
-    let row_count = commits.len() + 1;
+    let first_commit_row = first_commit_row(repo);
+    let row_count = commits.len() + first_commit_row;
     let layout = state.graph.layout_for(repo);
     let selected_shas = selected_shas(repo);
     let search = state.search_bar.as_ref().map(|bar| &bar.search);
@@ -141,8 +134,8 @@ pub(super) fn show_rows(
                 layout,
                 rows,
                 commits,
-                palette.lane_base,
-                palette.background,
+                first_commit_row,
+                palette,
             );
             clicked
         })
@@ -178,7 +171,7 @@ fn show_row(
     view: &mut ViewContext,
 ) -> Option<RowClick> {
     let RowsLook { repo, palette, .. } = *look;
-    let sha = row_sha(&repo.data().logs, row);
+    let sha = row_sha(repo, row);
     let sense = if crate::drag_drop::is_log_drag_source(repo, sha) {
         Sense::click_and_drag()
     } else {
@@ -220,7 +213,7 @@ fn show_row(
     let chips_hovered = response
         .hover_pos()
         .is_some_and(|pos| chips_cell.contains(pos));
-    let row_chips = if row == 0 {
+    let row_chips = if sha == INDEX_ROW_SHA {
         Vec::new()
     } else {
         chips::chips_at(repo, sha)

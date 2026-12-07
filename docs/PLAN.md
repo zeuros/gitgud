@@ -110,7 +110,7 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 - [x] Themes: 2.x's Forest, Submarine, Darcula and Ember palettes.
 - [x] A folder that isn't a repository: offer `git init`.
 - [x] Double-click a remote branch: check it out, creating the local branch.
-- [ ] Log: no working tree row ("No changes in the working tree") when there are no changes, as in 2.x.
+- [x] Log: no working tree row ("No changes in the working tree") when there are no changes, as in 2.x.
 
 **P7. E2E, videos, screenshots**
 - [ ] Convert the e2e suites (`e2e/*.spec.ts`, `e2e/videos`) to Rust scenarios.
