@@ -8,6 +8,7 @@ use jiff::tz::TimeZone;
 use crate::theme;
 
 const AVATAR_SIZE: f32 = 32.0;
+const CARD_AVATAR_SIZE: f32 = 48.0;
 const MAX_AVATARS: usize = 5;
 const MAX_NAMES: usize = 2;
 const MINUTE_SECONDS: i64 = 60;
@@ -125,18 +126,18 @@ fn avatar_color(email: &str) -> Color32 {
 
 /// A disc with the identity's initials.
 pub fn avatar(ui: &mut egui::Ui, identity: &CommitIdentity) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(AVATAR_SIZE, AVATAR_SIZE), Sense::hover());
+    sized_avatar(ui, identity, AVATAR_SIZE)
+}
+
+fn sized_avatar(ui: &mut egui::Ui, identity: &CommitIdentity, size: f32) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
     let painter = ui.painter();
-    painter.circle_filled(
-        rect.center(),
-        AVATAR_SIZE / 2.0,
-        avatar_color(&identity.email),
-    );
+    painter.circle_filled(rect.center(), size / 2.0, avatar_color(&identity.email));
     painter.text(
         rect.center(),
         Align2::CENTER_CENTER,
         identity.initials(),
-        FontId::proportional(13.0),
+        FontId::proportional(size * 0.4),
         Color32::WHITE,
     );
     response
@@ -152,37 +153,44 @@ pub fn copyable_sha(ui: &mut egui::Ui, sha: &str) {
     }
 }
 
-/// Avatar, author and date; the committer too when someone else committed.
+/// The author as 2.x shows them, in a card: avatar, name and authored date, the email on hover; the
+/// committer in the tooltip too when someone else committed.
 pub fn identity_card(
     ui: &mut egui::Ui,
     author: &CommitIdentity,
     committer: Option<&CommitIdentity>,
 ) {
     let palette = theme::palette(ui);
-    ui.horizontal(|ui| {
-        avatar(ui, author).on_hover_text(&author.email);
-        ui.vertical(|ui| {
-            ui.label(RichText::new(&author.name).color(palette.text_strong))
-                .on_hover_text(&author.email);
-            ui.label(
-                RichText::new(format!("authored {}", local_date(author.date_seconds)))
-                    .small()
-                    .color(palette.text_muted),
-            );
-            if let Some(committer) = committer {
-                ui.label(
-                    RichText::new(format!(
-                        "committed by {} {}",
-                        committer.name,
-                        local_date(committer.date_seconds)
-                    ))
-                    .small()
-                    .color(palette.text_muted),
-                )
-                .on_hover_text(&committer.email);
-            }
+    let mut tooltip = author.email.clone();
+    if let Some(committer) = committer {
+        tooltip.push_str(&format!(
+            "\ncommitted by {} <{}> {}",
+            committer.name,
+            committer.email,
+            local_date(committer.date_seconds)
+        ));
+    }
+    let card = egui::Frame::new()
+        .fill(palette.identity_card)
+        .corner_radius(4.0)
+        .inner_margin(egui::Margin::symmetric(12, 8))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                sized_avatar(ui, author, CARD_AVATAR_SIZE);
+                ui.add_space(4.0);
+                ui.vertical(|ui| {
+                    ui.label(RichText::new(&author.name).color(palette.identity_text));
+                    ui.label(
+                        RichText::new(format!("authored {}", local_date(author.date_seconds)))
+                            .color(palette.identity_text),
+                    );
+                });
+            });
         });
-    });
+    let card_id = egui::Id::NULL.with(("identity_card", &author.email, author.date_seconds));
+    ui.interact(card.response.rect, card_id, Sense::hover())
+        .on_hover_text(tooltip);
 }
 
 /// What a click in the details asks for.
