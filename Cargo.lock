@@ -1667,6 +1667,7 @@ name = "gitgud-ui"
 version = "3.0.0-dev"
 dependencies = [
  "egui",
+ "fontique",
  "gitgud-core",
  "gitgud-git",
  "image",

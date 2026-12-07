@@ -1,8 +1,11 @@
-//! The app's fonts: Nunito for text and Font Awesome 4.7 for icons, as in the 2.x app.
+//! The app's fonts: Nunito for text, Font Awesome 4.7 for icons, as in the 2.x app, and the system's color emoji.
 //! Both are under the SIL Open Font License 1.1, see `assets/fonts/LICENSE-*`.
 
 use egui::epaint::text::VariationCoords;
 use egui::{FontData, FontDefinitions, FontFamily, FontTweak};
+use fontique::{
+    Collection, CollectionOptions, GenericFamily, QueryFamily, QueryStatus, SourceCache,
+};
 use std::sync::Arc;
 
 /// Family names for `FontFamily::Name`: Nunito at weights 600 and 700.
@@ -24,9 +27,24 @@ pub const RESTORE: &str = "\u{f2d2}";
 
 const NUNITO: &[u8] = include_bytes!("../assets/fonts/Nunito[wght].ttf");
 const FONT_AWESOME: &[u8] = include_bytes!("../assets/fonts/FontAwesome.ttf");
+/// egui's monochrome emoji font, which the system's color one goes before.
+const MONOCHROME_EMOJI: &str = "NotoEmoji-Regular";
+const SYSTEM_EMOJI: &str = "SystemEmoji";
 
-/// Nunito as the proportional family (and the named weights), Font Awesome as their first fallback.
+/// Nunito as the proportional family (and the named weights), Font Awesome as their first fallback. The system's
+/// emoji font is looked up on a thread (enumerating the system fonts takes a while), then added.
 pub fn install(ctx: &egui::Context) {
+    ctx.set_fonts(definitions(None));
+    let ctx = ctx.clone();
+    std::thread::spawn(move || {
+        if let Some(emoji_font) = system_emoji_font() {
+            ctx.set_fonts(definitions(Some(emoji_font)));
+            ctx.request_repaint();
+        }
+    });
+}
+
+fn definitions(emoji_font: Option<FontData>) -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
     let default_fallbacks = fonts
         .families
@@ -62,5 +80,35 @@ pub fn install(ctx: &egui::Context) {
         .or_default()
         .push("FontAwesome".to_owned());
 
-    ctx.set_fonts(fonts);
+    if let Some(emoji_font) = emoji_font {
+        fonts
+            .font_data
+            .insert(SYSTEM_EMOJI.to_owned(), Arc::new(emoji_font));
+        for font_names in fonts.families.values_mut() {
+            let position = font_names
+                .iter()
+                .position(|name| name == MONOCHROME_EMOJI)
+                .unwrap_or(font_names.len());
+            font_names.insert(position, SYSTEM_EMOJI.to_owned());
+        }
+    }
+    fonts
+}
+
+/// The system's emoji font (fontconfig's `emoji` family on Linux), color when there is one.
+fn system_emoji_font() -> Option<FontData> {
+    let mut collection = Collection::new(CollectionOptions {
+        shared: false,
+        system_fonts: true,
+    });
+    let mut source_cache = SourceCache::default();
+    let mut query = collection.query(&mut source_cache);
+    query.set_families([QueryFamily::Generic(GenericFamily::Emoji)]);
+    let mut emoji_font = None;
+    query.matches_with(|font| {
+        let (blob, _blob_id) = font.blob.clone().into_raw_parts();
+        emoji_font = Some(FontData::from_blob(blob, font.index));
+        QueryStatus::Stop
+    });
+    emoji_font
 }
