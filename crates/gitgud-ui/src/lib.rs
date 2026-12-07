@@ -8,6 +8,7 @@ pub mod drag_drop;
 pub mod editor;
 pub mod fonts;
 pub mod loader;
+pub mod menu;
 pub mod shortcuts;
 pub mod splitter;
 pub mod terminal;

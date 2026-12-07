@@ -21,6 +21,13 @@ pub const COMMIT: &str = "\u{f192}";
 pub const REFRESH: &str = "\u{f021}";
 pub const SETTINGS: &str = "\u{f013}";
 pub const CLOSE: &str = "\u{f00d}";
+pub const FORWARD: &str = "\u{f04e}";
+pub const COMPRESS: &str = "\u{f066}";
+pub const CODE_FORK: &str = "\u{f126}";
+pub const LIST_OL: &str = "\u{f0cb}";
+pub const CLOUD_UPLOAD: &str = "\u{f0ee}";
+pub const UNDO: &str = "\u{f0e2}";
+pub const TREE: &str = "\u{f1bb}";
 
 const NUNITO: &[u8] = include_bytes!("../assets/fonts/Nunito[wght].ttf");
 const FONT_AWESOME: &[u8] = include_bytes!("../assets/fonts/FontAwesome.ttf");

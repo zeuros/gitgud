@@ -1,6 +1,7 @@
 //! The drop overlays and menu, and running the picked action.
 
 use super::*;
+use crate::menu::{self as rows, Tone};
 
 /// The menu opened by a drop, until an item is picked or it's dismissed.
 #[derive(Clone)]
@@ -59,10 +60,10 @@ pub(super) fn draw_overlays(ui: &Ui, view: &mut ViewContext) {
         painter.rect_filled(rect, 4.0, palette.primary);
         painter.galley(rect.min + vec2(6.0, 3.0), galley, palette.primary_text);
     }
-    show_menu(&ctx, palette, view);
+    show_menu(&ctx, view);
 }
 
-pub(super) fn show_menu(ctx: &Context, palette: &theme::Palette, view: &mut ViewContext) {
+pub(super) fn show_menu(ctx: &Context, view: &mut ViewContext) {
     let Some(menu) = ctx.data(|data| data.get_temp::<DropMenu>(menu_id())) else {
         return;
     };
@@ -73,23 +74,24 @@ pub(super) fn show_menu(ctx: &Context, palette: &theme::Palette, view: &mut View
         .show(ctx, |ui| {
             Frame::menu(ui.style()).show(ui, |ui| {
                 ui.set_min_width(220.0);
-                for (index, group) in menu.groups.iter().enumerate() {
-                    if index > 0 {
-                        ui.separator();
-                    }
-                    ui.label(
-                        egui::RichText::new(group.header())
-                            .small()
-                            .color(palette.text_muted),
-                    );
-                    let enabled = group.other_worktree_path.is_none();
-                    for item in &group.items {
-                        let button = egui::Button::new(&item.label).frame(false);
-                        if ui.add_enabled(enabled, button).clicked() {
-                            picked = Some(item.action.clone());
+                ui.spacing_mut().item_spacing.y = 0.0;
+                ui.with_layout(egui::Layout::top_down_justified(egui::Align::LEFT), |ui| {
+                    for (index, group) in menu.groups.iter().enumerate() {
+                        if index > 0 {
+                            rows::separator(ui);
+                        }
+                        let enabled = group.other_worktree_path.is_none();
+                        let header_icon = if enabled { "" } else { fonts::TREE };
+                        rows::header(ui, header_icon, &group.header());
+                        for item in &group.items {
+                            let icon = item.action.icon();
+                            let row = rows::item(ui, icon, &item.label, enabled, Tone::Normal);
+                            if row.clicked() {
+                                picked = Some(item.action.clone());
+                            }
                         }
                     }
-                }
+                });
             });
         });
     let pressed_elsewhere = ctx.input(|input| {

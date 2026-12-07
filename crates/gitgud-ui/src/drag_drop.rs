@@ -15,7 +15,7 @@ use crate::dialogs::Dialog;
 use crate::dialogs::behind_remote::BehindRemote;
 use crate::dialogs::interactive_rebase::InteractiveRebase;
 use crate::left_panel::tree::{Item, Node};
-use crate::theme;
+use crate::{fonts, theme};
 
 mod items;
 mod menu;
@@ -78,6 +78,21 @@ pub enum DropAction {
         tag: String,
         to: String,
     },
+}
+
+impl DropAction {
+    /// 2.x's icon for the item.
+    fn icon(&self) -> &'static str {
+        match self {
+            DropAction::FastForward { .. } => fonts::FORWARD,
+            DropAction::Merge { .. } => fonts::COMPRESS,
+            DropAction::Rebase { .. } => fonts::CODE_FORK,
+            DropAction::InteractiveRebase { .. } => fonts::LIST_OL,
+            DropAction::Push { .. } => fonts::CLOUD_UPLOAD,
+            DropAction::Reset { .. } => fonts::UNDO,
+            DropAction::MoveTag { .. } => fonts::TAG,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
