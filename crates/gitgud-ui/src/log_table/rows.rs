@@ -179,10 +179,18 @@ fn show_row(
     };
     let (rect, response) = ui.allocate_exact_size(vec2(look.row_width, ROW_HEIGHT), sense);
     let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    let lane = look
+        .layout
+        .rows
+        .get(row)
+        .map_or(0, |graph_row| graph_row.lane);
+    // From the commit's node rightwards, as in 2.x.
+    let highlight_left = look.cell(rect, Column::Graph).left() + graph::lane_x(lane);
+    let highlight = Rect::from_x_y_ranges(highlight_left..=rect.right(), rect.y_range());
     if look.selected_shas.contains(sha) {
-        painter.rect_filled(rect, 0.0, palette.row_selected);
+        painter.rect_filled(highlight, 0.0, palette.row_selected);
     } else if response.hovered() {
-        painter.rect_filled(rect, 0.0, palette.row_hover);
+        painter.rect_filled(highlight, 0.0, palette.row_hover);
     }
     let dimmed = look.search.is_some_and(|search| search.is_dimmed(row));
     let fade = |color: Color32| {
@@ -204,11 +212,6 @@ fn show_row(
         &fade,
     );
 
-    let lane = look
-        .layout
-        .rows
-        .get(row)
-        .map_or(0, |graph_row| graph_row.lane);
     let chips_cell = look.cell(rect, Column::Chips);
     let chips_hovered = response
         .hover_pos()
