@@ -63,6 +63,9 @@ pub struct LogTable {
     scroll_request: Option<f32>,
     scroll_offset: f32,
     viewport_height: f32,
+    /// The selection last seen: one changed elsewhere, as by the left panel, scrolls to its commit.
+    shown_selection: Vec<String>,
+    reveal_row: Option<usize>,
     selection_anchor: Option<usize>,
     selection_range_end: Option<usize>,
     search_bar: Option<SearchBar>,
@@ -94,6 +97,8 @@ impl Default for LogTable {
             scroll_request: None,
             scroll_offset: 0.0,
             viewport_height: 0.0,
+            shown_selection: Vec::new(),
+            reveal_row: None,
             selection_anchor: None,
             selection_range_end: None,
             search_bar: None,
@@ -112,6 +117,19 @@ fn offset_to_show_row(row: usize, scroll_offset: f32, viewport_height: f32) -> O
     } else {
         None
     }
+}
+
+/// The first selected row, when it's out of the viewport.
+fn row_to_reveal(
+    row_keys: &[&str],
+    selected_shas: &[String],
+    scroll_offset: f32,
+    viewport_height: f32,
+) -> Option<usize> {
+    let row = row_keys
+        .iter()
+        .position(|key| selected_shas.iter().any(|sha| sha == key))?;
+    offset_to_show_row(row, scroll_offset, viewport_height).map(|_| row)
 }
 
 /// The first commit's row: under the working tree's row, shown only while the working tree has changes, as in 2.x.
@@ -162,6 +180,15 @@ pub fn show(ui: &mut egui::Ui, state: &mut LogTable, view: &mut ViewContext) {
     };
     let table_id = ui.make_persistent_id("log_table");
     follow_repo(state, repo);
+    if repo.selected_commit_shas != state.shown_selection {
+        state.shown_selection = repo.selected_commit_shas.clone();
+        state.reveal_row = row_to_reveal(
+            &row_keys(repo),
+            &repo.selected_commit_shas,
+            state.scroll_offset,
+            state.viewport_height,
+        );
+    }
     update_search(ui, state, repo);
 
     let widths = column_widths(ui, state);
@@ -211,6 +238,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut LogTable, view: &mut ViewContext) {
         state.selection_anchor = selection.anchor;
         state.selection_range_end = selection.range_end;
         if selection.keys != repo.selected_commit_shas {
+            state.shown_selection = selection.keys.clone();
             view.act(Action::SelectCommits(selection.keys));
         }
     }
@@ -223,6 +251,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut LogTable, view: &mut ViewContext) {
 fn follow_repo(state: &mut LogTable, repo: &Repo) {
     if state.shown_repo_id.as_ref() != Some(&repo.id) {
         state.shown_repo_id = Some(repo.id.clone());
+        state.shown_selection = repo.selected_commit_shas.clone();
         state.scroll_restored = false;
         state.selection_anchor = None;
         state.selection_range_end = None;

@@ -91,6 +91,7 @@ pub(super) fn show_rows(
     if let Some(offset) = state.scroll_request.take() {
         scroll_area = scroll_area.vertical_scroll_offset(offset);
     }
+    let reveal_row = state.reveal_row.take();
 
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing = Vec2::ZERO;
@@ -117,6 +118,11 @@ pub(super) fn show_rows(
                 column_x: &column_x,
                 row_width,
             };
+            if let Some(row) = reveal_row {
+                let top = log_top + row as f32 * ROW_HEIGHT;
+                let row_rect = Rect::from_x_y_ranges(left..=left + 1.0, top..=top + ROW_HEIGHT);
+                ui.scroll_to_rect(row_rect, Some(egui::Align::Center));
+            }
             let mut clicked = None;
             for row in rows.clone() {
                 clicked = show_row(ui, &rows_look, row, view).or(clicked);

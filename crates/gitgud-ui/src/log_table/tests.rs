@@ -55,3 +55,21 @@ fn a_clean_working_tree_has_no_row() {
     assert_eq!(row_keys(&repo), ["abc"]);
     assert_eq!(row_sha(&repo, 0), "abc");
 }
+
+#[test]
+fn reveals_the_first_selected_row_out_of_the_viewport() {
+    let keys = ["a", "b", "c", "d"];
+    let selected = vec!["d".to_string(), "c".to_string()];
+    assert_eq!(row_to_reveal(&keys, &selected, 0.0, ROW_HEIGHT), Some(2));
+}
+
+#[test]
+fn leaves_a_visible_selected_row_where_it_is() {
+    let keys = ["a", "b", "c"];
+    let selected = vec!["b".to_string()];
+    assert_eq!(
+        row_to_reveal(&keys, &selected, 0.0, 10.0 * ROW_HEIGHT),
+        None
+    );
+    assert_eq!(row_to_reveal(&keys, &[], 0.0, ROW_HEIGHT), None);
+}
