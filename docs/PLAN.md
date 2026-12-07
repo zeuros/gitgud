@@ -105,7 +105,7 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 - [x] Toolbar: an update-available button, a "Report an issue" button (prefilled GitHub issue), and the worktree badge naming the linked worktree the repository works in.
 - [x] New-tab page: 2.x's background art.
 - [x] Commit details: reword the selected commit (2.x's "Amend commit message" form).
-- [ ] Avatars: GitHub/Gravatar pictures with an identicon fallback, instead of initials.
+- [x] Avatars: GitHub/Gravatar pictures with an identicon fallback, instead of initials.
 - [ ] Diff view: "Open in Editor at This Line", with the editor command setting.
 - [ ] Themes: 2.x's Forest, Submarine, Darcula and Ember palettes.
 - [ ] A folder that isn't a repository: offer `git init`.

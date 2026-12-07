@@ -1,6 +1,6 @@
 //! A selected commit's (or stash's) details, and the selected commits' authors and timeline.
 
-use egui::{Align2, Color32, FontId, RichText, Sense, vec2};
+use egui::{RichText, Sense, vec2};
 use gitgud_git::commit::{Commit, CommitIdentity, short};
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
@@ -114,33 +114,8 @@ pub fn timeline_positions(commits: &[&Commit]) -> Vec<f32> {
         .collect()
 }
 
-/// A stable color for an email.
-fn avatar_color(email: &str) -> Color32 {
-    // FNV-1a.
-    let hash = email.bytes().fold(0x811c_9dc5_u32, |hash, byte| {
-        (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)
-    });
-    let hue = (hash % 360) as f32 / 360.0;
-    egui::ecolor::Hsva::new(hue, 0.45, 0.65, 1.0).into()
-}
-
-/// A disc with the identity's initials.
 pub fn avatar(ui: &mut egui::Ui, identity: &CommitIdentity) -> egui::Response {
-    sized_avatar(ui, identity, AVATAR_SIZE)
-}
-
-fn sized_avatar(ui: &mut egui::Ui, identity: &CommitIdentity, size: f32) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
-    let painter = ui.painter();
-    painter.circle_filled(rect.center(), size / 2.0, avatar_color(&identity.email));
-    painter.text(
-        rect.center(),
-        Align2::CENTER_CENTER,
-        identity.initials(),
-        FontId::proportional(size * 0.4),
-        Color32::WHITE,
-    );
-    response
+    crate::avatar::avatar(ui, identity, AVATAR_SIZE)
 }
 
 /// A short SHA as a link copying the whole SHA.
@@ -177,7 +152,7 @@ pub fn identity_card(
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                sized_avatar(ui, author, CARD_AVATAR_SIZE);
+                crate::avatar::avatar(ui, author, CARD_AVATAR_SIZE);
                 ui.add_space(4.0);
                 ui.vertical(|ui| {
                     ui.label(RichText::new(&author.name).color(palette.identity_text));

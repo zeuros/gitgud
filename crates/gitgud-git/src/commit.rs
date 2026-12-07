@@ -109,16 +109,6 @@ impl CommitIdentity {
         })
     }
 
-    /// Up to two uppercase initials of the name: `Ada Lovelace` gives `AL`.
-    pub fn initials(&self) -> String {
-        self.name
-            .split(' ')
-            .take(2)
-            .filter_map(|word| word.chars().next())
-            .flat_map(char::to_uppercase)
-            .collect()
-    }
-
     pub fn has_name(&self) -> bool {
         !self.name.is_empty()
     }

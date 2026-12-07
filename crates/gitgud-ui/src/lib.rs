@@ -2,6 +2,7 @@
 
 pub mod app;
 pub mod auto_fetcher;
+pub mod avatar;
 pub mod dialogs;
 pub mod drag_drop;
 pub mod editor;

@@ -1,3 +1,5 @@
+use gitgud_git::commit::CommitIdentity;
+
 use super::*;
 
 fn edge(child: (usize, usize), parent: (usize, usize), lane: usize) -> Edge {
@@ -94,7 +96,7 @@ fn tells_the_working_tree_merges_and_roots_apart() {
     assert_eq!(
         node_kind(2, &commits),
         NodeKind::Commit {
-            author_name: "",
+            author: &CommitIdentity::default(),
             is_root: true
         }
     );

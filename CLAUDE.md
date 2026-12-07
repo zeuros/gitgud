@@ -54,7 +54,7 @@ GitGud 2.x is a Tauri 2 + Angular app (`src/`, `src-tauri/`, `e2e/`). This branc
 | `diff_view` (`text_view`, `hunk_actions`, `blame`, `file_history`, `image_view`), `merge_editor` | `monaco-editor-view/`, `merge-editor`, `services/file-diff{,-panel}.service.ts`, `utils/{diff-editor,editor-command,language-detection}.ts` |
 | `dialogs/<name>` (`form`, `git_job` shared) | `dialogs/<name>-dialog`, `services/{gitgud-dialog,prompt}.service.ts` |
 | `agent_view`, `terminal` | `agent-view`, `services/agent-terminals.service.ts` |
-| `toasts`, `shortcuts`, `theme`, `fonts`, `reflog` | `services/{toast,theme}.service.ts`, `utils/menu-shortcuts.ts`, `theme/gitgud-preset.ts`, `lord-reflog` |
+| `toasts`, `shortcuts`, `theme`, `fonts`, `reflog`, `avatar` | `services/{toast,theme}.service.ts`, `utils/menu-shortcuts.ts`, `theme/gitgud-preset.ts`, `lord-reflog`, `commit-section/commit-infos/avatar` |
 
 ## Code rules
 

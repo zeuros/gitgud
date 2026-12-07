@@ -41,16 +41,6 @@ fn rejects_an_invalid_identity() {
 }
 
 #[test]
-fn makes_initials() {
-    let identity = |name: &str| CommitIdentity {
-        name: name.into(),
-        ..CommitIdentity::default()
-    };
-    assert_eq!(identity("ada byron lovelace").initials(), "AB");
-    assert_eq!(identity("Zeuros").initials(), "Z");
-}
-
-#[test]
 fn parses_trailers() {
     let trailers = parse_unfolded_trailers(
         "Signed-off-by: Ada <ada@x>\nno separator\n:empty token\nFixes: #12",

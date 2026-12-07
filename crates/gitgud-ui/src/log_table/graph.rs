@@ -4,13 +4,15 @@
 use std::ops::Range;
 use std::path::PathBuf;
 
-use egui::epaint::QuadraticBezierShape;
-use egui::{Align2, Color32, FontFamily, FontId, Painter, Pos2, Shape, Stroke, Vec2, pos2, vec2};
+use egui::epaint::{QuadraticBezierShape, RectShape};
+use egui::{
+    Align2, Color32, FontFamily, FontId, Painter, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2,
+};
 use gitgud_core::graph::{Edge, GraphLayout, MainTip, layout_graph};
 use gitgud_core::repos::{INDEX_ROW_SHA, Repo};
-use gitgud_git::commit::Commit;
+use gitgud_git::commit::{Commit, CommitIdentity};
 
-use crate::fonts;
+use crate::{avatar, fonts};
 
 pub const NODE_DIAMETER: f32 = 26.0;
 pub const NODE_RADIUS: f32 = NODE_DIAMETER / 2.0;
@@ -19,6 +21,8 @@ const PAD_LEFT: f32 = 8.0;
 /// Commits and edges of the trees other than HEAD's (unrelated histories).
 const OTHER_TREE_ALPHA: f32 = 0.45;
 const EDGE_WIDTH: f32 = 2.0;
+/// The picture inside a commit's node, its lane color ringing it.
+const AVATAR_SHARE: f32 = 0.85;
 const LANE_COLOR_COUNT: usize = 7;
 
 /// The base lane colors: lane `n` is the base hue-rotated by `n / 7` of a turn.
@@ -154,7 +158,10 @@ impl GraphCache {
 pub enum NodeKind<'a> {
     WorkingTree,
     Merge,
-    Commit { author_name: &'a str, is_root: bool },
+    Commit {
+        author: &'a CommitIdentity,
+        is_root: bool,
+    },
 }
 
 pub fn node_kind(row: usize, commits: &[Commit]) -> NodeKind<'_> {
@@ -162,7 +169,7 @@ pub fn node_kind(row: usize, commits: &[Commit]) -> NodeKind<'_> {
         None => NodeKind::WorkingTree,
         Some(commit) if commit.parent_shas.len() > 1 => NodeKind::Merge,
         Some(commit) => NodeKind::Commit {
-            author_name: &commit.author.name,
+            author: &commit.author,
             is_root: commit.parent_shas.is_empty(),
         },
     }
@@ -254,18 +261,28 @@ fn draw_node(painter: &Painter, center: Pos2, kind: NodeKind, color: Color32, ba
             painter.circle_filled(center, NODE_RADIUS / 2.3, color);
             painter.circle_stroke(center, NODE_RADIUS / 1.4, Stroke::new(EDGE_WIDTH, color));
         }
-        NodeKind::Commit {
-            author_name,
-            is_root,
-        } => {
+        NodeKind::Commit { author, is_root } => {
             painter.circle_filled(center, NODE_RADIUS, color);
-            painter.text(
-                center + vec2(0.0, 1.0),
-                Align2::CENTER_CENTER,
-                initials(author_name),
-                FontId::new(13.0, FontFamily::Name(fonts::BOLD.into())),
-                Color32::WHITE,
-            );
+            match avatar::picture(painter.ctx(), &author.email) {
+                Some(texture) => {
+                    let radius = NODE_RADIUS * AVATAR_SHARE;
+                    let rect = Rect::from_center_size(center, Vec2::splat(radius * 2.0));
+                    let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+                    painter.add(
+                        RectShape::filled(rect, radius, Color32::WHITE)
+                            .with_texture(texture.id(), uv),
+                    );
+                }
+                None => {
+                    painter.text(
+                        center + vec2(0.0, 1.0),
+                        Align2::CENTER_CENTER,
+                        initials(&author.name),
+                        FontId::new(13.0, FontFamily::Name(fonts::BOLD.into())),
+                        Color32::WHITE,
+                    );
+                }
+            }
             if is_root {
                 draw_root_cap(painter, center, color);
             }
