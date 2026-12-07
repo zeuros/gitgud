@@ -25,11 +25,9 @@ pub(super) fn tidy_separators(entries: Vec<Entry>) -> Vec<Entry> {
 pub(super) fn draw_entries(ui: &mut egui::Ui, entries: &[Entry], chosen: &mut Option<Command>) {
     for entry in entries {
         match entry {
-            Entry::Separator => {
-                ui.separator();
-            }
+            Entry::Separator => crate::menu::separator(ui),
             Entry::Submenu(label, entries) => {
-                ui.menu_button(label, |ui| draw_entries(ui, entries, chosen));
+                crate::menu::submenu(ui, label, |ui| draw_entries(ui, entries, chosen));
             }
             Entry::Item {
                 label,

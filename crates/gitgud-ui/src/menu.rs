@@ -1,6 +1,7 @@
 //! Context menu rows as 2.x's: an icon column, padded labels, uppercase group headers.
 
-use egui::{Align2, FontId, Response, Sense, TextStyle, Ui, pos2, vec2};
+use egui::containers::menu::{MenuState, SubMenu, SubMenuButton};
+use egui::{Align2, FontId, Rect, Response, Sense, TextStyle, Ui, pos2, vec2};
 
 use crate::{fonts, theme};
 
@@ -9,6 +10,7 @@ const PADDING_X: f32 = 12.0;
 const ICON_WIDTH: f32 = 16.0;
 const ICON_GAP: f32 = 8.0;
 const ICON_SIZE: f32 = 13.0;
+const ARROW_WIDTH: f32 = 14.0;
 
 /// An item's text color, as 2.x's menu item classes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -23,6 +25,17 @@ pub enum Tone {
 
 /// A clickable row: `icon`, a Font Awesome glyph or "", then `label`. Fills the menu's width.
 pub fn item(ui: &mut Ui, icon: &str, label: &str, enabled: bool, tone: Tone) -> Response {
+    row(ui, icon, label, enabled, tone, false)
+}
+
+/// A row opening a submenu of `content` on hover, with the label's icon and an arrow.
+pub fn submenu<R>(ui: &mut Ui, label: impl AsRef<str>, content: impl FnOnce(&mut Ui) -> R) {
+    let label = label.as_ref();
+    let response = row(ui, icon_for(label), label, true, tone_for(label), true);
+    SubMenu::new().show(ui, &response, content);
+}
+
+fn row(ui: &mut Ui, icon: &str, label: &str, enabled: bool, tone: Tone, opens: bool) -> Response {
     let font = TextStyle::Button.resolve(ui.style());
     let label_left = PADDING_X + ICON_WIDTH + ICON_GAP;
     let label_width = ui.fonts_mut(|fonts| {
@@ -36,7 +49,11 @@ pub fn item(ui: &mut Ui, icon: &str, label: &str, enabled: bool, tone: Tone) -> 
     } else {
         Sense::hover()
     };
-    let desired = vec2(label_left + label_width + PADDING_X, ROW_HEIGHT);
+    let arrow_width = if opens { ARROW_WIDTH } else { 0.0 };
+    let desired = vec2(
+        label_left + label_width + arrow_width + PADDING_X,
+        ROW_HEIGHT,
+    );
     let response = ui.allocate_response(desired, sense);
     let rect = response.rect;
     if !ui.is_rect_visible(rect) {
@@ -44,7 +61,11 @@ pub fn item(ui: &mut Ui, icon: &str, label: &str, enabled: bool, tone: Tone) -> 
     }
     let palette = theme::palette(ui);
     let painter = ui.painter();
-    if enabled && response.hovered() {
+    let is_open = opens
+        && MenuState::from_ui(ui, |state, _| {
+            state.open_item == Some(SubMenu::id_from_widget_id(response.id))
+        });
+    if enabled && (response.hovered() || is_open) {
         // Over the item spacing too, so neighbor rows' highlights touch.
         let gap = ui.spacing().item_spacing.y / 2.0;
         painter.rect_filled(rect.expand2(vec2(0.0, gap)), 4.0, palette.row_hover);
@@ -65,6 +86,16 @@ pub fn item(ui: &mut Ui, icon: &str, label: &str, enabled: bool, tone: Tone) -> 
     );
     let label_pos = pos2(rect.left() + label_left, rect.center().y);
     painter.text(label_pos, Align2::LEFT_CENTER, label, font, color);
+    if opens {
+        let arrow = Rect::from_center_size(
+            pos2(
+                rect.right() - PADDING_X - ARROW_WIDTH / 2.0,
+                rect.center().y,
+            ),
+            vec2(ARROW_WIDTH, ARROW_WIDTH),
+        );
+        painter.add(SubMenuButton::arrow_shape(arrow, color));
+    }
     response
 }
 

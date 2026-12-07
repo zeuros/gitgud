@@ -148,16 +148,15 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
         run(view, &["revert", "--no-edit", sha], Refresh::All);
     }
     if !is_head && head_sha.is_some() {
-        ui.menu_button(format!("Reset {head_name} to this commit"), |ui| {
-            if ui
-                .button("Soft: undo the commits, keep their changes staged")
-                .clicked()
-            {
+        menu::submenu(ui, format!("Reset {head_name} to this commit"), |ui| {
+            if menu::button(ui, "Soft: undo the commits, keep their changes staged").clicked() {
                 run(view, &["reset", "--soft", sha], Refresh::All);
             }
-            if ui
-                .button("Mixed: undo the commits, keep their changes in the files")
-                .clicked()
+            if menu::button(
+                ui,
+                "Mixed: undo the commits, keep their changes in the files",
+            )
+            .clicked()
             {
                 run(view, &["reset", "--mixed", sha], Refresh::All);
             }

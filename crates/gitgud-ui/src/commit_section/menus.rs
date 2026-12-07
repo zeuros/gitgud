@@ -116,7 +116,7 @@ pub fn working_tree_file_menu(
             );
         }
         if file.kind == FileStatusKind::Untracked {
-            ui.menu_button("Ignore", |ui| {
+            menu::submenu(ui, "Ignore", |ui| {
                 for (label, pattern) in ignore_patterns(&file.path) {
                     if menu::button(ui, label).clicked() {
                         add_to_gitignore(repo.cwd(), &pattern, view);
