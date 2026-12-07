@@ -19,6 +19,7 @@ pub mod undo;
 pub mod ahead_behind;
 pub mod auto_fetch;
 pub mod avatar;
+pub mod editor_command;
 pub mod report_issue;
 pub mod settings;
 pub mod update_check;

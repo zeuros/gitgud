@@ -36,7 +36,7 @@ GitGud 2.x is a Tauri 2 + Angular app (`src/`, `src-tauri/`, `e2e/`). This branc
 
 | `gitgud-core` | 2.x sources |
 |---|---|
-| `repos` (`repo`, `tabs`, `find`), `persistence`, `layout`, `settings` | `stores/{git-repos,current-repo}.store.ts`, `services/{git-repository,settings}.service.ts`, `utils/{repository-utils,local-storage,store.utils}.ts` |
+| `repos` (`repo`, `tabs`, `find`), `persistence`, `layout`, `settings`, `editor_command` | `stores/{git-repos,current-repo}.store.ts`, `services/{git-repository,settings}.service.ts`, `utils/{repository-utils,local-storage,store.utils,editor-command.utils}.ts` |
 | `refresh` (`load`, `watch`), `watcher` | `services/{git-refresh,file-watcher}.service.ts`, `utils/file-watcher.utils.ts`, `src-tauri/src/commands/watcher.rs` |
 | `graph` | `services/{graph-layout,log-builder.service}.ts` |
 | `history`, `undo`, `rebase_plan` | `services/{git-command-history,undo,rebase,interactive-rebase,fixup,squash}.service.ts` |
