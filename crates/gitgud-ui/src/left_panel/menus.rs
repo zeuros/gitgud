@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use egui::{Button, Id, Modal, RichText};
+use egui::{Button, Id, RichText};
 use gitgud_core::agents::LlmSession;
 use gitgud_core::repos::{Action, Refresh, Repo};
 use gitgud_git::branch::{Branch, local_branch_of, parse_remote};

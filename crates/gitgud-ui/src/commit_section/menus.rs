@@ -4,7 +4,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use egui::{Button, Id, Modal, RichText};
+use egui::{Button, Id, RichText};
 use gitgud_core::repos::{Refresh, Repo};
 use gitgud_git::commit::{CommittedFileChange, FileStatus};
 use gitgud_git::permalink::{permalink, remote_web_url};
@@ -40,17 +40,19 @@ pub fn show_confirmation(ui: &egui::Ui, view: &mut ViewContext) {
     let palette = theme::palette(ui);
     let mut is_confirmed = false;
     let mut is_cancelled = false;
-    let modal = Modal::new(Id::unique("menus-confirmation-modal")).show(ui.ctx(), |ui| {
-        ui.set_max_width(400.0);
-        ui.heading(&pending.title);
-        ui.label(&pending.message);
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            let confirm = Button::new(RichText::new(&pending.button_label).color(palette.danger));
-            is_confirmed = ui.add(confirm).clicked();
-            is_cancelled = ui.button("Cancel").clicked();
+    let modal =
+        theme::modal(ui.ctx(), Id::unique("menus-confirmation-modal")).show(ui.ctx(), |ui| {
+            ui.set_max_width(400.0);
+            ui.heading(&pending.title);
+            ui.label(&pending.message);
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                let confirm =
+                    Button::new(RichText::new(&pending.button_label).color(palette.danger));
+                is_confirmed = ui.add(confirm).clicked();
+                is_cancelled = ui.button("Cancel").clicked();
+            });
         });
-    });
     if !is_confirmed && !is_cancelled && !modal.should_close() {
         return;
     }

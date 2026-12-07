@@ -108,7 +108,7 @@ pub(super) fn show_confirmation(ctx: &egui::Context, view: &mut ViewContext) {
 
     let mut chosen: Option<Command> = None;
     let mut is_cancelled = false;
-    let modal = Modal::new(Id::unique("left-panel-confirmation-modal")).show(ctx, |ui| {
+    let modal = theme::modal(ctx, Id::unique("left-panel-confirmation-modal")).show(ctx, |ui| {
         let palette = theme::palette(ui);
         ui.set_max_width(400.0);
         ui.heading(&confirmation.title);

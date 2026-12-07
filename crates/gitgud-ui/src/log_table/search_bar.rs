@@ -32,7 +32,7 @@ fn show_search_bar(
         .order(Order::Foreground)
         .fixed_pos(position)
         .show(ui.ctx(), |ui| {
-            egui::Frame::popup(ui.style()).show(ui, |ui| {
+            theme::popover_frame(ui.style()).show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new(SEARCH_ICON).color(palette.text_muted));
                     let field = ui.add(

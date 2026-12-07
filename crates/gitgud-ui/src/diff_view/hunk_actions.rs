@@ -1,6 +1,6 @@
 //! Staging, unstaging and discarding changed lines from the diff.
 
-use egui::{Button, Id, Modal, RichText};
+use egui::{Button, Id, RichText};
 use gitgud_core::repos::Refresh;
 use gitgud_git::patch::{self, PatchAction};
 use rustext_diff::{LineSelection, PatchDirection, build_patch};
@@ -209,17 +209,18 @@ pub fn show_discard_confirmation(ui: &egui::Ui, view: &mut ViewContext) {
     let palette = theme::palette(ui);
     let mut is_confirmed = false;
     let mut is_cancelled = false;
-    let modal = Modal::new(Id::unique("hunk-actions-discard-modal")).show(ui.ctx(), |ui| {
-        ui.set_max_width(360.0);
-        ui.heading("Discard changes?");
-        ui.label(format!("Discard {}? This can't be undone.", pending.what));
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            let discard = Button::new(RichText::new("Discard").color(palette.danger));
-            is_confirmed = ui.add(discard).clicked();
-            is_cancelled = ui.button("Cancel").clicked();
+    let modal =
+        theme::modal(ui.ctx(), Id::unique("hunk-actions-discard-modal")).show(ui.ctx(), |ui| {
+            ui.set_max_width(360.0);
+            ui.heading("Discard changes?");
+            ui.label(format!("Discard {}? This can't be undone.", pending.what));
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                let discard = Button::new(RichText::new("Discard").color(palette.danger));
+                is_confirmed = ui.add(discard).clicked();
+                is_cancelled = ui.button("Cancel").clicked();
+            });
         });
-    });
     if !is_confirmed && !is_cancelled && !modal.should_close() {
         return;
     }

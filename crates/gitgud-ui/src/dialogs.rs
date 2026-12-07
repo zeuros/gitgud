@@ -104,7 +104,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut Dialogs, view: &mut ViewContext) {
         return;
     };
     let mut is_done = false;
-    let modal = egui::Modal::new(egui::Id::unique("dialog")).show(ui.ctx(), |ui| {
+    let modal = crate::theme::modal(ui.ctx(), egui::Id::unique("dialog")).show(ui.ctx(), |ui| {
         ui.set_width(dialog.width());
         ui.horizontal(|ui| {
             ui.heading(dialog.title());

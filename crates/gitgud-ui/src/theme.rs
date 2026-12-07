@@ -259,6 +259,16 @@ pub fn preference(theme: SettingsTheme) -> egui::ThemePreference {
 }
 
 /// The whole style for one palette.
+/// A dialog: the window frame, padded as 2.x's dialogs, instead of the modal's default menu frame.
+pub fn modal(ctx: &egui::Context, id: egui::Id) -> egui::Modal {
+    egui::Modal::new(id).frame(egui::Frame::window(&ctx.global_style()))
+}
+
+/// A popover: the popup frame, padded as 2.x's popovers.
+pub fn popover_frame(style: &egui::Style) -> egui::Frame {
+    egui::Frame::popup(style).inner_margin(Margin::same(12))
+}
+
 pub fn style(palette: &Palette, dark: bool) -> egui::Style {
     let text_styles = [
         (
@@ -288,7 +298,7 @@ pub fn style(palette: &Palette, dark: bool) -> egui::Style {
         button_padding: Vec2::new(10.0, 5.0),
         interact_size: Vec2::new(40.0, 26.0),
         menu_margin: Margin::same(4),
-        window_margin: Margin::same(16),
+        window_margin: Margin::same(20),
         ..Default::default()
     };
     spacing.scroll.bar_width = 6.0;
