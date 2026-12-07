@@ -51,3 +51,14 @@ fn splits_the_remote_ref_at_the_remote() {
     assert_eq!(dialog.remote, "origin");
     assert_eq!(dialog.remote_branch, "team/feature");
 }
+
+#[test]
+fn each_choice_hints_at_what_it_does_to_both_branches() {
+    let hint = Choice::ForcePush.hint("rust", "origin/rust");
+    assert!(hint.starts_with("Replaces origin/rust with rust"));
+    assert!(
+        Choice::Rebase
+            .hint("rust", "origin/rust")
+            .contains("new hashes")
+    );
+}

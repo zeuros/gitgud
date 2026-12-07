@@ -35,6 +35,26 @@ enum Choice {
     ForcePush,
 }
 
+impl Choice {
+    /// What the choice does to `local` and `remote`, shown under the buttons.
+    fn hint(self, local: &str, remote: &str) -> String {
+        match self {
+            Choice::Pull => format!(
+                "Fast-forwards {local} to {remote}: it gains {remote}'s commits, no merge commit."
+            ),
+            Choice::Merge => {
+                format!("Merges {remote} into {local}: keeps every commit, adds a merge commit.")
+            }
+            Choice::Rebase => format!(
+                "Replays {local}'s commits on {remote}: a linear history, the commits get new hashes."
+            ),
+            Choice::ForcePush => {
+                format!("Replaces {remote} with {local}: the commits only {remote} has are lost.")
+            }
+        }
+    }
+}
+
 impl BehindRemote {
     pub fn new(
         local_ref: &str,
@@ -94,38 +114,43 @@ impl BehindRemote {
         ui.add_space(8.0);
         let can_update = self.other_worktree_path.is_none();
         let mut choice = None;
+        let mut hovered = None;
         let mut cancelled = false;
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        let mut button =
+            |ui: &mut egui::Ui, button: egui::Button, enabled: bool, option: Choice| {
+                let response = ui.add_enabled(enabled, button);
+                if response.hovered() {
+                    hovered = Some(option);
+                }
+                if response.clicked() {
+                    choice = Some(option);
+                }
+            };
+        // Fixed height: a right-to-left row takes all the height left, growing the window.
+        let row_size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+        let row_layout = egui::Layout::right_to_left(egui::Align::Center);
+        ui.allocate_ui_with_layout(row_size, row_layout, |ui| {
             if self.is_diverged {
-                if ui
-                    .add_enabled(can_update, filled_button(ui, "Merge", palette.success))
-                    .clicked()
-                {
-                    choice = Some(Choice::Merge);
-                }
-                if ui
-                    .add_enabled(can_update, egui::Button::new("Rebase"))
-                    .clicked()
-                {
-                    choice = Some(Choice::Rebase);
-                }
-            } else if ui
-                .add_enabled(
-                    can_update,
-                    filled_button(ui, "Pull (fast-forward if possible)", palette.success),
-                )
-                .clicked()
-            {
-                choice = Some(Choice::Pull);
+                let merge = filled_button(ui, "Merge", palette.success);
+                button(ui, merge, can_update, Choice::Merge);
+                button(ui, egui::Button::new("Rebase"), can_update, Choice::Rebase);
+            } else {
+                let pull = filled_button(ui, "Pull (fast-forward if possible)", palette.success);
+                button(ui, pull, can_update, Choice::Pull);
             }
-            if ui
-                .add(filled_button(ui, "Force push", palette.danger))
-                .clicked()
-            {
-                choice = Some(Choice::ForcePush);
-            }
+            let force_push = filled_button(ui, "Force push", palette.danger);
+            button(ui, force_push, true, Choice::ForcePush);
             cancelled = ui.button("Cancel").clicked();
         });
+        // What the hovered button does, else the recommended one.
+        let recommended = if self.is_diverged {
+            Choice::Merge
+        } else {
+            Choice::Pull
+        };
+        let hint = hovered.unwrap_or(recommended).hint(local, remote);
+        ui.add_space(6.0);
+        ui.label(egui::RichText::new(hint).small().weak());
         if cancelled {
             return true;
         }
