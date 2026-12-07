@@ -34,7 +34,7 @@ const fn rgba(red: u8, green: u8, blue: u8, alpha: f32) -> Color32 {
     Color32::from_rgba_unmultiplied_const(red, green, blue, (alpha * 255.0) as u8)
 }
 
-/// 2.x's preview colors; `None` for System, drawn half light, half dark.
+/// The palettes' background, side panel, accent and text colors; `None` for System, drawn half light, half dark.
 pub fn preview_colors(theme: Theme) -> Option<PreviewColors> {
     let (background, panel, accent, line) = match theme {
         Theme::System => return None,
@@ -46,33 +46,33 @@ pub fn preview_colors(theme: Theme) -> Option<PreviewColors> {
         ),
         Theme::Dark => (
             Color32::from_rgb(0x1c, 0x1e, 0x23),
-            rgba(30, 28, 40, 0.95),
+            Color32::from_rgb(0x18, 0x19, 0x1e),
             Color32::from_rgb(0xce, 0x93, 0xd8),
             rgba(160, 150, 180, 0.35),
         ),
         Theme::Forest => (
-            Color32::from_rgb(0x1b, 0x25, 0x20),
-            rgba(15, 22, 18, 0.96),
-            Color32::from_rgb(0x78, 0xc9, 0x7e),
-            rgba(130, 195, 130, 0.28),
+            Color32::from_rgb(0x2d, 0x35, 0x3b),
+            Color32::from_rgb(0x27, 0x2e, 0x33),
+            Color32::from_rgb(0xa7, 0xc0, 0x80),
+            rgba(167, 192, 128, 0.28),
         ),
         Theme::Submarine => (
-            Color32::from_rgb(0x0e, 0x1c, 0x2a),
-            rgba(9, 16, 26, 0.98),
+            Color32::from_rgb(0x1c, 0x1e, 0x23),
+            Color32::from_rgb(0x19, 0x1b, 0x1f),
             Color32::from_rgb(0x29, 0xb6, 0xd8),
             rgba(80, 165, 195, 0.28),
         ),
         Theme::Darcula => (
-            Color32::from_rgb(0x2b, 0x2b, 0x2b),
-            rgba(34, 34, 34, 0.98),
+            Color32::from_rgb(0x1e, 0x1f, 0x22),
+            Color32::from_rgb(0x2b, 0x2d, 0x30),
             Color32::from_rgb(0xff, 0xc6, 0x6d),
-            rgba(165, 155, 120, 0.32),
+            rgba(188, 190, 196, 0.32),
         ),
         Theme::Ember => (
-            Color32::from_rgb(0x1e, 0x18, 0x15),
-            rgba(25, 20, 17, 0.97),
-            Color32::from_rgb(0xd0, 0x8a, 0x5c),
-            rgba(206, 128, 84, 0.30),
+            Color32::from_rgb(0x28, 0x28, 0x28),
+            Color32::from_rgb(0x1d, 0x20, 0x21),
+            Color32::from_rgb(0xfa, 0xbd, 0x2f),
+            rgba(235, 219, 178, 0.30),
         ),
     };
     Some(PreviewColors {
