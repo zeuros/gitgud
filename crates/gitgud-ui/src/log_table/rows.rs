@@ -226,7 +226,7 @@ fn show_row(
         chips_cell,
         &row_chips,
         repo,
-        graph::lane_color(lane, palette.lane_base),
+        lane,
         palette,
         chips_hovered,
     );

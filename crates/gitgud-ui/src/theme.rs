@@ -46,11 +46,24 @@ pub struct Palette {
     pub avatar_ring: Color32,
     /// The glow around the graph's nodes.
     pub node_shadow: Shadow,
+    /// A branch or tag chip in the log, hue-rotated like its lane.
+    pub chip_fill: Color32,
+    pub chip_border: Color32,
+    pub chip_shadow: Shadow,
 }
 
 const fn node_shadow(blur: u8, color: Color32) -> Shadow {
     Shadow {
         offset: [0, 0],
+        blur,
+        spread: 0,
+        color,
+    }
+}
+
+const fn drop_shadow(offset_y: i8, blur: u8, color: Color32) -> Shadow {
+    Shadow {
+        offset: [0, offset_y],
         blur,
         spread: 0,
         color,
@@ -98,6 +111,9 @@ pub const LIGHT: Palette = Palette {
     lane_base: rgb(0xb790b7),
     avatar_ring: rgb(0xede9f4),
     node_shadow: node_shadow(2, rgba(0x0000_001a)),
+    chip_fill: rgba(0xe1d2_ebeb),
+    chip_border: rgba(0x8e4e_8c73),
+    chip_shadow: drop_shadow(1, 4, rgba(0x0000_001f)),
 };
 
 pub const DARK: Palette = Palette {
@@ -127,6 +143,9 @@ pub const DARK: Palette = Palette {
     lane_base: rgb(0xbc87c6),
     avatar_ring: rgb(0x29262c),
     node_shadow: node_shadow(10, rgba(0x0000_00cc)),
+    chip_fill: rgba(0x4230_45e6),
+    chip_border: rgba(0x7757_7ee6),
+    chip_shadow: drop_shadow(0, 10, rgba(0x0000_00cc)),
 };
 
 pub const FOREST: Palette = Palette {
@@ -144,6 +163,8 @@ pub const FOREST: Palette = Palette {
     identity_card: rgba(0x2a40_3073),
     lane_base: rgb(0x64be64),
     avatar_ring: rgb(0x243028),
+    chip_fill: rgba(0x1632_20eb),
+    chip_border: rgba(0x64be_649e),
     ..DARK
 };
 
@@ -162,6 +183,8 @@ pub const SUBMARINE: Palette = Palette {
     identity_card: rgba(0x1830_4a73),
     lane_base: rgb(0x29b6d8),
     avatar_ring: rgb(0x132438),
+    chip_fill: rgba(0x0c20_37eb),
+    chip_border: rgba(0x28b6_d2a6),
     ..DARK
 };
 
@@ -180,6 +203,8 @@ pub const DARCULA: Palette = Palette {
     identity_card: rgba(0x4a3d_2c73),
     lane_base: rgb(0xcc7832),
     avatar_ring: rgb(0x3a3535),
+    chip_fill: rgba(0x3e30_1ceb),
+    chip_border: rgba(0xc878_32a6),
     ..DARK
 };
 
@@ -201,6 +226,8 @@ pub const EMBER: Palette = Palette {
     lane_base: rgb(0xbe764e),
     avatar_ring: rgb(0x2b221d),
     node_shadow: node_shadow(10, rgba(0x0000_00bf)),
+    chip_fill: rgba(0x3a28_1fe6),
+    chip_border: rgba(0xce80_546b),
     ..DARK
 };
 

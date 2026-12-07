@@ -2,13 +2,13 @@
 //! while the cell is hovered.
 
 use egui::{
-    Align2, Color32, CornerRadius, FontId, LayerId, Order, Painter, Rect, Stroke, StrokeKind, pos2,
-    vec2,
+    Align2, CornerRadius, FontId, LayerId, Order, Painter, Rect, Stroke, StrokeKind, pos2, vec2,
 };
 use gitgud_core::repos::Repo;
 use gitgud_git::branch::{LocalAndRemoteBranch, normalized_branch_name};
 use gitgud_git::tag::LocalAndRemoteTag;
 
+use super::graph;
 use crate::theme::Palette;
 
 const CHECK: &str = "\u{f00c}";
@@ -90,13 +90,13 @@ pub fn chip_text(chip: &Chip, other_worktree_of: impl Fn(&str) -> bool) -> Strin
     }
 }
 
-/// Draws the chips of a row in `cell`, colored like the commit's lane; all of them while `hovered`.
+/// Draws the chips of a row in `cell`, hue-rotated like the commit's `lane`; all of them while `hovered`.
 pub fn draw(
     ui: &egui::Ui,
     cell: Rect,
     chips: &[Chip],
     repo: &Repo,
-    lane_color: Color32,
+    lane: usize,
     palette: &Palette,
     hovered: bool,
 ) {
@@ -118,7 +118,7 @@ pub fn draw(
         &painter,
         chip_rect(0),
         &chip_text(first, other_worktree_of),
-        lane_color,
+        lane,
         palette,
     );
     if chips.len() > 1 {
@@ -137,25 +137,25 @@ pub fn draw(
         let stack_painter = ui.ctx().layer_painter(layer);
         for (index, chip) in chips.iter().enumerate().skip(1) {
             let rect = chip_rect(index);
-            stack_painter.rect_filled(rect.expand(2.0), CornerRadius::same(4), palette.surface);
             draw_chip(
                 &stack_painter,
                 rect,
                 &chip_text(chip, other_worktree_of),
-                lane_color,
+                lane,
                 palette,
             );
         }
     }
 }
 
-fn draw_chip(painter: &Painter, rect: Rect, text: &str, lane_color: Color32, palette: &Palette) {
+fn draw_chip(painter: &Painter, rect: Rect, text: &str, lane: usize, palette: &Palette) {
     let radius = CornerRadius::same(3);
+    painter.add(palette.chip_shadow.as_shape(rect, radius));
     painter.rect(
         rect,
         radius,
-        lane_color.gamma_multiply(0.35),
-        Stroke::new(1.0, lane_color),
+        graph::lane_color(lane, palette.chip_fill),
+        Stroke::new(1.0, graph::lane_color(lane, palette.chip_border)),
         StrokeKind::Inside,
     );
     let text_painter = painter.with_clip_rect(rect.shrink(1.0).intersect(painter.clip_rect()));
