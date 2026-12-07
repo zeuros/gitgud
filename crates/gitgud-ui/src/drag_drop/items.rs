@@ -187,15 +187,16 @@ pub(super) fn tag_on_branch_items(
     items
 }
 
-/// The menu for a drop on the log row of `sha`, holding the branches `branches_at_sha`.
+/// The menu for a drop on the log row of `sha`, showing `chips`.
 pub(super) fn commit_items(
     dragged: &DragItem,
     sha: &str,
-    branches_at_sha: &[&Branch],
+    chips: &Chips,
     context: &DropContext,
 ) -> Items {
     let mut items = Items::default();
-    if !is_commit_target(dragged, sha, branches_at_sha) {
+    let branches_at_sha = &chips.branches;
+    if !is_commit_target(dragged, sha, chips, context.logs) {
         return items;
     }
     let short_sha = &sha[..sha.len().min(7)];

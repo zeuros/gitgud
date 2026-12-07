@@ -18,17 +18,27 @@ pub fn is_branch_target_of_tag(tag: &LocalAndRemoteTag, target: &Branch) -> bool
     target.is_local() && target.tip_sha != tag.sha
 }
 
-/// Whether dropping `dragged` on the log row of `sha` can do something, without walking the log.
-pub fn is_commit_target(dragged: &DragItem, sha: &str, branches_at_sha: &[&Branch]) -> bool {
+/// Whether dropping `dragged` on the log row of `sha` can do something: one of its chips is a target, as in the
+/// left panel.
+pub fn is_commit_target(dragged: &DragItem, sha: &str, chips: &Chips, logs: &[Commit]) -> bool {
     if sha == INDEX_ROW_SHA {
         return false;
     }
     match dragged {
         DragItem::Branch(source) => {
-            sha != source.tip_sha
-                && (source.is_local() || branches_at_sha.iter().any(|branch| branch.is_local()))
+            chips
+                .branches
+                .iter()
+                .any(|target| is_branch_target(source, target, logs))
+                || chips
+                    .tags
+                    .iter()
+                    .any(|tag| is_tag_target_of_branch(source, tag))
         }
-        DragItem::Tag(tag) => sha != tag.sha,
+        DragItem::Tag(tag) => chips
+            .branches
+            .iter()
+            .any(|target| is_branch_target_of_tag(tag, target)),
     }
 }
 
@@ -70,10 +80,23 @@ pub fn is_log_drag_source(repo: &Repo, sha: &str) -> bool {
     log_drag_item(repo, sha).is_some()
 }
 
-pub(super) fn branches_at<'a>(repo: &'a Repo, sha: &str) -> Vec<&'a Branch> {
-    repo.data()
-        .branches
-        .iter()
-        .filter(|branch| branch.tip_sha == sha)
-        .collect()
+/// The branches and tags a log row shows.
+pub struct Chips<'a> {
+    pub branches: Vec<&'a Branch>,
+    pub tags: &'a [LocalAndRemoteTag],
+}
+
+pub(super) fn chips_at<'a>(repo: &'a Repo, sha: &str) -> Chips<'a> {
+    Chips {
+        branches: repo
+            .data()
+            .branches
+            .iter()
+            .filter(|branch| branch.tip_sha == sha)
+            .collect(),
+        tags: repo
+            .tags_by_sha_and_name()
+            .get(sha)
+            .map_or(&[], Vec::as_slice),
+    }
 }

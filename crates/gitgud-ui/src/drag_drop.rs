@@ -206,8 +206,8 @@ pub fn log_row(ui: &mut Ui, response: &Response, repo: &Repo, sha: &str, view: &
     let Some(dragged) = DragAndDrop::payload::<DragItem>(ui.ctx()) else {
         return;
     };
-    let branches_at_sha = branches_at(repo, sha);
-    if !is_commit_target(&dragged, sha, &branches_at_sha) {
+    let chips = chips_at(repo, sha);
+    if !is_commit_target(&dragged, sha, &chips, &repo.data().logs) {
         return;
     }
     highlight_target(ui, response, response.contains_pointer());
@@ -215,7 +215,7 @@ pub fn log_row(ui: &mut Ui, response: &Response, repo: &Repo, sha: &str, view: &
     let Some(dragged) = response.dnd_release_payload::<DragItem>() else {
         return;
     };
-    let items = commit_items(&dragged, sha, &branches_at_sha, &DropContext::of(repo));
+    let items = commit_items(&dragged, sha, &chips, &DropContext::of(repo));
     open_menu(
         ui.ctx(),
         items.into_groups(|name| repo.other_worktree_of(name)),

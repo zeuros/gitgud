@@ -90,8 +90,8 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 - [x] PTY sessions that outlive a view; terminal widget from GitCraft; agent view, subagents under their worktrees.
 
 **P6b. First run fixes**
-- [x] Icons and emoji: Font Awesome glyphs and gitmoji show as `[]` (the log, the commit details). Add an emoji font fallback. Font Awesome rendered; emoji come from the system fonts (eframe `system_fonts`).
-- [ ] Drag and drop: only the valid targets for the dragged item are drop zones. Today every row of the log and the left panel is outlined.
+- [x] Icons and emoji: Font Awesome glyphs and gitmoji show as `[]` (the log, the commit details). Add an emoji font fallback. Font Awesome rendered; emoji in color from the system's emoji font.
+- [x] Drag and drop: only the valid targets for the dragged item are drop zones. A log row is one when one of its chips is, as in 2.x.
 - [ ] Panel sizes: remember the left panel, commit section and log column widths across restarts. The commit section is cut off on the right.
 - [ ] Left panel: its own scrollbar, and Local, Remote, Tags, Stashes, Worktrees and Agents share the height as in 2.x.
 - [ ] Window chrome: tabs form the top row of the app, with no system title bar and only a close button on the right. Center the toolbar.

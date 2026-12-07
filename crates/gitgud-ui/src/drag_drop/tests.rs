@@ -196,10 +196,14 @@ fn a_branch_dropped_on_a_tag_resets_on_it() {
 fn a_commit_offers_its_branches_items_then_a_reset() {
     let logs = logs();
     let main = local("main", "c");
+    let chips = Chips {
+        branches: vec![&main],
+        tags: &[],
+    };
     let items = commit_items(
         &DragItem::Branch(local("feature", "d")),
         "c",
-        &[&main],
+        &chips,
         &context(&logs, &[]),
     );
     let labels = labels(items);
@@ -208,20 +212,51 @@ fn a_commit_offers_its_branches_items_then_a_reset() {
 }
 
 #[test]
-fn a_tag_moves_to_any_commit_but_not_the_working_tree() {
+fn a_tag_moves_to_a_commit_with_a_local_branch() {
     let logs = logs();
+    let main = local("main", "c");
+    let chips = Chips {
+        branches: vec![&main],
+        tags: &[],
+    };
     let dragged = DragItem::Tag(tag("v1", "b"));
-    let items = commit_items(&dragged, "a", &[], &context(&logs, &[]));
-    assert_eq!(labels(items), ["Move tag v1 to a"]);
-    assert!(!is_commit_target(&dragged, INDEX_ROW_SHA, &[]));
-    assert!(!is_commit_target(&dragged, "b", &[]));
+    let items = commit_items(&dragged, "c", &chips, &context(&logs, &[]));
+    assert_eq!(labels(items), ["Move tag v1 to c"]);
+    assert!(!is_commit_target(&dragged, INDEX_ROW_SHA, &chips, &logs));
+    assert!(!is_commit_target(&dragged, "a", &no_chips(), &logs));
+}
+
+#[test]
+fn only_rows_with_a_target_chip_are_targets() {
+    let logs = logs();
+    let dragged = DragItem::Branch(local("feature", "d"));
+    assert!(!is_commit_target(&dragged, "a", &no_chips(), &logs));
+    let tags = [tag("v1", "a")];
+    let chips = Chips {
+        branches: Vec::new(),
+        tags: &tags,
+    };
+    assert!(is_commit_target(&dragged, "a", &chips, &logs));
 }
 
 #[test]
 fn a_remote_branch_only_targets_commits_with_a_local_branch() {
+    let logs = logs();
     let dragged = DragItem::Branch(remote("origin/feature", "d"));
-    assert!(!is_commit_target(&dragged, "a", &[]));
-    assert!(is_commit_target(&dragged, "c", &[&local("main", "c")]));
+    let main = local("main", "c");
+    let chips = Chips {
+        branches: vec![&main],
+        tags: &[],
+    };
+    assert!(!is_commit_target(&dragged, "a", &no_chips(), &logs));
+    assert!(is_commit_target(&dragged, "c", &chips, &logs));
+}
+
+fn no_chips() -> Chips<'static> {
+    Chips {
+        branches: Vec::new(),
+        tags: &[],
+    }
 }
 
 #[test]
