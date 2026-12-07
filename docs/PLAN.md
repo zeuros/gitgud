@@ -89,7 +89,29 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 **P6. Agents and terminals**
 - [x] PTY sessions that outlive a view; terminal widget from GitCraft; agent view, subagents under their worktrees.
 
+**P6b. First run fixes**
+- [ ] Icons and emoji: Font Awesome glyphs and gitmoji show as `[]` (the log, the commit details). Add an emoji font fallback.
+- [ ] Drag and drop: only the valid targets for the dragged item are drop zones. Today every row of the log and the left panel is outlined.
+- [ ] Panel sizes: remember the left panel, commit section and log column widths across restarts. The commit section is cut off on the right.
+- [ ] Left panel: its own scrollbar, and Local, Remote, Tags, Stashes, Worktrees and Agents share the height as in 2.x.
+- [ ] Window chrome: tabs form the top row of the app, with no system title bar and only a close button on the right. Center the toolbar.
+- [ ] Little fire (bonfire) at the top left, with the version in its tooltip; animated on hover and while refreshing.
+- [ ] Commit details: the author as in 2.x (avatar, name, email on hover, authored date).
+- [ ] Editors: use rustext (`rustext-egui`, `rustext-diff`, `rustext-syntax`) for the diff view, merge editor and blame; it's a dependency, but no code uses it yet.
+- [ ] Auto-fetch: broken (the toolbar shows "Fetch 23h ago"). Fix it and check it runs on its interval.
+- [ ] Zoom: only in the toolbar's top-right control; remove it from the settings dialog.
+- [ ] Settings: remove "Worktree agents' commits" (Gitmoji, Conventional Commits). The commit style is the user's to set in their agent.
+- [ ] Toolbar: an update-available button, a "Report an issue" button (prefilled GitHub issue), and the worktree badge naming the linked worktree the repository works in.
+- [ ] New-tab page: 2.x's background art.
+- [ ] Commit details: reword the selected commit (2.x's "Amend commit message" form).
+- [ ] Avatars: GitHub/Gravatar pictures with an identicon fallback, instead of initials.
+- [ ] Diff view: "Open in Editor at This Line", with the editor command setting.
+- [ ] Themes: 2.x's Forest, Submarine, Darcula and Ember palettes.
+- [ ] A folder that isn't a repository: offer `git init`.
+- [ ] Double-click a remote branch: check it out, creating the local branch.
+
 **P7. E2E, videos, screenshots**
+- [ ] Convert the e2e suites (`e2e/*.spec.ts`, `e2e/videos`) to Rust scenarios.
 - A `Driver` (click by label, type, key, wait for, read state) with a kittest/AccessKit implementation and a live one under Xvfb recorded with ffmpeg.
 - Port `git-ops`, `diff-staging`, `log-table`, `push`, `rebase-conflict`, then the rest.
 - `cargo xtask video`, quests with the same fake claude, `cargo xtask screenshots`.
@@ -129,6 +151,7 @@ From P0:
 - **Fork check:** downloads GitCraft's `Cargo.toml` from `ThyMystifiedSky/GitCraft` on `main`; it fails if that repo is renamed or made private. Pin it another way?
 - **Theme:** follows the system's; `Settings::theme` isn't applied yet. Wire it with the settings dialog (P5)?
 - **Fonts:** Nunito at 400, 600 and 700 only; no CJK or system-font fallback (GitCraft loads them with `fontdb`). Needed for 3.0? Font Awesome's minimize glyph sits low.
+- **Window drag:** with the tabs as the top row, which areas drag the window?
 - **Titlebar:** macOS gets the app's own buttons instead of the native traffic lights (2.x keeps them); no rounded window corners (needs a transparent window); no logo.
 
 From P1:
@@ -144,12 +167,8 @@ From P1:
 From P3:
 
 - **Ahead/behind and agent sessions in the core:** the left panel and the toolbar each read ahead/behind on their own threads, and the left panel polls agent sessions every 3 s. Move both into `RepoData` and the refresher, before P6?
-- **Window drag on the tab strip:** dropped by the tabs; the titlebar is the only grab area left. Bring it back? And the new-tab page's background art?
-- **Log column widths:** kept for the session only. Save them across restarts (settings or eframe storage)?
 - **Toasts:** errors with a detail stay 10 s, the others 5 s. Keep, or keep errors until closed?
 - **Ctrl+Tab:** may also move egui's keyboard focus; check on screen.
-- **A folder that isn't a repository:** a warning toast; 2.x offered `git init`. Add it with the P5 dialogs?
-- **Double-click on a remote branch:** does nothing; 2.x checks it out (creating the local branch). Add it?
 - **Undo/redo:** run from the toolbar on its own thread. Make them a `UiAction`, like other git actions?
 - **Branch chips in the log:** a checkout menu and drag and drop, in P5?
 - **Commit section:** single file selection, no keyboard navigation in the file lists, initials instead of avatar images. Enough for 3.0?
@@ -165,7 +184,6 @@ From P4:
 
 From P5:
 
-- **Themes:** only System, Light and Dark; 2.x's Forest, Submarine, Darcula and Ember have no palette.
 - **Git binary path:** saved in the settings, but `Git::new` still runs plain `git`.
 - **Sign-in:** one dialog per failed action (2.x shared one per server); cancelling gives no error.
 - **Settings:** saved on the Save button only, not on close or blur as in 2.x; no Browse button for git.
