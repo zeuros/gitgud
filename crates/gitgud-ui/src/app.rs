@@ -151,6 +151,9 @@ impl App {
         views
             .log_table
             .restore_column_shares(layout.log_column_shares.as_deref());
+        views
+            .left_panel
+            .restore_section_shares(layout.left_panel_section_shares.as_deref());
         let repaint_ctx = ctx.clone();
         let pty_repaint_ctx = ctx.clone();
         let (git_action_sender, git_action_receiver) = channel();
@@ -371,6 +374,8 @@ impl App {
             return;
         }
         self.layout.log_column_shares = Some(self.views.log_table.column_shares().to_vec());
+        self.layout.left_panel_section_shares =
+            Some(self.views.left_panel.section_shares().to_vec());
         if let Some(file) = &mut self.layout_file {
             let _ = file.save(&self.layout);
         }

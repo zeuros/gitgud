@@ -26,10 +26,12 @@ use crate::dialogs::new_agent::NewAgent;
 use crate::fonts;
 use crate::theme::Palette;
 use background::Background;
+use sections::Sections;
 use tree::{Item, KeyAction, Node, Row, Section, TreeKey};
 
 mod interaction;
 mod rows;
+mod sections;
 
 use interaction::*;
 use rows::*;
@@ -73,9 +75,25 @@ pub struct LeftPanel {
     background: Background,
     tree: Vec<Node>,
     tree_inputs: Option<TreeInputs>,
-    scroll_offset: f32,
+    sections: Sections,
     viewport_height: f32,
     scroll_to_focused_row: bool,
+}
+
+impl LeftPanel {
+    /// Each section's share of the panel's height, in [`Section::ALL`]'s order.
+    pub fn section_shares(&self) -> &[f32] {
+        &self.sections.shares
+    }
+
+    /// Shares saved for another set of sections are dropped.
+    pub fn restore_section_shares(&mut self, shares: Option<&[f32]>) {
+        if let Some(shares) = shares
+            && let Ok(shares) = shares.try_into()
+        {
+            self.sections.shares = shares;
+        }
+    }
 }
 
 /// What the user did to a row.
@@ -97,9 +115,13 @@ pub fn show(ui: &mut Ui, state: &mut LeftPanel, view: &mut ViewContext) {
     show_filter(ui, state, tree_id);
     let (has_focus, key_interaction) = keyboard_interaction(ui, state, tree_id);
 
-    let scroll_requested = std::mem::take(&mut state.scroll_to_focused_row);
-    let rows = tree::visible_rows(&state.tree, &state.collapsed_keys);
-    let scroll_area = scroll_to_focused_row(state, &rows, scroll_requested);
+    if std::mem::take(&mut state.scroll_to_focused_row)
+        && let Some(focused_key) = &state.focused_key
+    {
+        state
+            .sections
+            .scroll_to(&state.tree, &state.collapsed_keys, focused_key);
+    }
     let context = RowContext {
         palette: crate::theme::palette(ui),
         repo,
@@ -109,17 +131,19 @@ pub fn show(ui: &mut Ui, state: &mut LeftPanel, view: &mut ViewContext) {
         has_focus,
         selected_sha: repo.selected_commit_sha(),
     };
-    let output = show_rows(ui, scroll_area, &rows, &context, view);
-    state.scroll_offset = output.state.clamped_offset().y;
-    state.viewport_height = output.inner_rect.height();
+    let clicked = sections::show(ui, &state.tree, &mut state.sections, &context, view);
+    state.viewport_height = state
+        .sections
+        .viewport_height_of(&state.tree, state.focused_key.as_deref());
 
-    if let Some((_, key)) = &output.inner {
+    if let Some((_, key)) = &clicked {
         state.focused_key = Some(key.clone());
         ui.memory_mut(|memory| memory.request_focus(tree_id));
     }
-    let Some((interaction, key)) = output.inner.or(key_interaction) else {
+    let Some((interaction, key)) = clicked.or(key_interaction) else {
         return;
     };
+    let rows = tree::visible_rows(&state.tree, &state.collapsed_keys);
     let Some(node) = rows
         .iter()
         .find(|row| row.node.key == key)
@@ -175,34 +199,6 @@ fn keyboard_interaction(
         true,
         pressed_tree_key(ui).and_then(|key| on_key(state, key)),
     )
-}
-
-/// The rows' scroll area, scrolled to show the row the keyboard moved to.
-fn scroll_to_focused_row(
-    state: &LeftPanel,
-    rows: &[Row],
-    scroll_requested: bool,
-) -> egui::ScrollArea {
-    let scroll_area = egui::ScrollArea::vertical()
-        .id_salt("left_panel_rows")
-        .auto_shrink(false);
-    if !scroll_requested {
-        return scroll_area;
-    }
-    let Some(index) = rows
-        .iter()
-        .position(|row| Some(&row.node.key) == state.focused_key.as_ref())
-    else {
-        return scroll_area;
-    };
-    let (top, bottom) = (index as f32 * ROW_HEIGHT, (index + 1) as f32 * ROW_HEIGHT);
-    if top < state.scroll_offset {
-        scroll_area.vertical_scroll_offset(top)
-    } else if bottom > state.scroll_offset + state.viewport_height {
-        scroll_area.vertical_scroll_offset(bottom - state.viewport_height)
-    } else {
-        scroll_area
-    }
 }
 
 fn rebuild_tree(state: &mut LeftPanel, repo: &Repo) {

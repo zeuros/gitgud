@@ -93,7 +93,7 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 - [x] Icons and emoji: Font Awesome glyphs and gitmoji show as `[]` (the log, the commit details). Add an emoji font fallback. Font Awesome rendered; emoji in color from the system's emoji font.
 - [x] Drag and drop: only the valid targets for the dragged item are drop zones. A log row is one when one of its chips is, as in 2.x.
 - [x] Panel sizes: remember the left panel, commit section and log column widths across restarts (`layout.json`). The commit section is cut off on the right.
-- [ ] Left panel: its own scrollbar, and Local, Remote, Tags, Stashes, Worktrees and Agents share the height as in 2.x.
+- [x] Left panel: its own scrollbar, and Local, Remote, Tags, Stashes, Worktrees and Agents share the height as in 2.x. Shares are saved globally, not per repository.
 - [ ] Window chrome: tabs form the top row of the app, with no system title bar and only a close button on the right. Center the toolbar.
 - [ ] Little fire (bonfire) at the top left, with the version in its tooltip; animated on hover and while refreshing.
 - [ ] Commit details: the author as in 2.x (avatar, name, email on hover, authored date).

@@ -47,7 +47,7 @@ GitGud 2.x is a Tauri 2 + Angular app (`src/`, `src-tauri/`, `e2e/`). This branc
 |---|---|
 | `app`, `tabs`, `titlebar`, `welcome` | `repositories-view`, `repository-view`, `new-tab`, `window-controls`, `app-title`, `welcome-screen` |
 | `toolbar` (`buttons`, `facts`) | `toolbar`, `worktree-badge`, `services/{push,git-workflow,update-check}.service.ts`, `utils/report-issue.utils.ts` |
-| `left_panel` (`tree`, `rows`, `interaction`, `background`, `menus`: `branch`, `other_refs`, `actions`) | `left-panel`, `tree-list`, `services/{branch,tag,stash,worktree}-context-menu.service.ts`, `services/create-{branch,tag}.service.ts`, `utils/tree-utils.ts` |
+| `left_panel` (`tree`, `rows`, `sections`, `interaction`, `background`, `menus`: `branch`, `other_refs`, `actions`) | `left-panel`, `tree-list`, `services/{branch,tag,stash,worktree}-context-menu.service.ts`, `services/create-{branch,tag}.service.ts`, `utils/tree-utils.ts` |
 | `log_table` (`header`, `rows`, `columns`, `graph`, `chips`, `search`, `search_bar`, `selection`, `menu`) | `logs/` (canvas drawer, columns, row selection, search), `logs/chips`, `search-logs`, `services/commit-context-menu.service.ts` |
 | `drag_drop` (`targets`, `items`, `steps`, `menu`) | `services/{branch,tag,log}-drag-drop.service.ts` |
 | `commit_section` (`commit_details`, `commit_form`, `file_list`, `file_tree`, `working_tree`, `menus`) | `commit-section/` (`commit-infos`, `avatar`, `identity-card`, `make-a-commit`, `commit-file-list`, `commits-timeline`), `services/{commit,working-dir-file-selection,committed-file-context-menu,unstaged-file-context-menu,identicon-pipe}.service.ts` |
