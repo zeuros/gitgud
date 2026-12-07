@@ -1,6 +1,7 @@
 //! The toolbar above a repository: the checked out branch, push, pull, stash, pop, fetch, undo and redo,
 //! the operation stopped in progress, the command history, settings, zoom, the update and issue report buttons.
 
+mod badges;
 mod buttons;
 mod facts;
 mod links;
@@ -9,7 +10,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, SystemTime};
 
-use egui::{Align, Button, Layout, Margin, Rect, RichText, Spinner, Ui, UiBuilder};
+use egui::{Align, Button, Layout, Margin, Rect, Response, RichText, Spinner, Ui, UiBuilder};
 use gitgud_core::repos::{Refresh, Repo};
 
 use crate::app::{UiAction, ViewContext};
@@ -22,6 +23,7 @@ use crate::shortcuts::{
 };
 use crate::toasts::Toast;
 use crate::{fonts, theme};
+use badges::{count_bubble, head_badge};
 use buttons::{
     SHORTCUTS, ToolbarAction, ago, git_command, is_enabled, operation_actions, shortcut_of,
     still_running,
@@ -145,27 +147,6 @@ fn shortcut_pressed(ui: &Ui) -> Option<ToolbarAction> {
     })
 }
 
-/// The checked out branch, or the commit of a detached HEAD, and the linked worktree git runs in.
-fn head_badge(ui: &mut Ui, repo: &Repo) {
-    if let Some(worktree_path) = &repo.active_worktree_path {
-        let worktree_name = worktree_path.file_name().map_or_else(
-            || worktree_path.to_string_lossy(),
-            |name| name.to_string_lossy(),
-        );
-        ui.label(format!("{}  {worktree_name}", fonts::FOLDER_OPEN))
-            .on_hover_text(format!("Linked worktree {}", worktree_path.display()));
-    }
-    let head = match (repo.head_branch(), repo.head_sha()) {
-        (Some(branch), _) => branch.name.clone(),
-        (None, Some(sha)) => format!("{} (detached HEAD)", &sha[..sha.len().min(7)]),
-        (None, None) => "No commits yet".to_string(),
-    };
-    ui.label(
-        RichText::new(format!("{}  {head}", fonts::BRANCH))
-            .family(egui::FontFamily::Name(fonts::SEMIBOLD.into())),
-    );
-}
-
 /// What the window-wide buttons ask for.
 enum WindowChoice {
     Dialog(Box<Dialog>),
@@ -228,9 +209,11 @@ impl Buttons<'_> {
     fn show(&self, ui: &mut Ui) -> Option<ToolbarAction> {
         let mut clicked = None;
         let mut button = |ui: &mut Ui, action: ToolbarAction, text: String, tooltip: String| {
-            if self.button(ui, action, text, tooltip) {
+            let response = self.button(ui, action, text, tooltip);
+            if response.clicked() {
                 clicked = Some(action);
             }
+            response
         };
 
         if let Some(operation) = self.repo.data().operation_in_progress {
@@ -251,18 +234,20 @@ impl Buttons<'_> {
         }
 
         let counts = self.facts.head_counts.unwrap_or_default();
-        button(
+        let push = button(
             ui,
             ToolbarAction::Push,
-            with_count(ARROW_UP, "Push", counts.ahead),
+            format!("{ARROW_UP}  Push"),
             self.push_tooltip(),
         );
-        button(
+        count_bubble(ui, &push, counts.ahead);
+        let pull = button(
             ui,
             ToolbarAction::Pull,
-            with_count(ARROW_DOWN, "Pull", counts.behind),
+            format!("{ARROW_DOWN}  Pull"),
             self.pull_tooltip(),
         );
+        count_bubble(ui, &pull, counts.behind);
         ui.separator();
         button(
             ui,
@@ -309,7 +294,13 @@ impl Buttons<'_> {
     }
 
     /// A button with a spinner while its action runs; the tooltip names the shortcut.
-    fn button(&self, ui: &mut Ui, action: ToolbarAction, text: String, tooltip: String) -> bool {
+    fn button(
+        &self,
+        ui: &mut Ui,
+        action: ToolbarAction,
+        text: String,
+        tooltip: String,
+    ) -> Response {
         let enabled = is_enabled(action, self.repo, self.facts, self.running);
         if self.running == Some(action) {
             ui.add(Spinner::new().size(14.0));
@@ -321,7 +312,6 @@ impl Buttons<'_> {
         ui.add_enabled(enabled, Button::new(text))
             .on_hover_text(&tooltip)
             .on_disabled_hover_text(&tooltip)
-            .clicked()
     }
 
     fn push_tooltip(&self) -> String {
@@ -349,15 +339,6 @@ impl Buttons<'_> {
             Some(upstream) => format!("Pull {upstream}"),
             None => "Pull: the checked out branch has no upstream".into(),
         }
-    }
-}
-
-/// "Push 3": what the upstream lacks, or has that the branch lacks.
-fn with_count(icon: &str, label: &str, count: u32) -> String {
-    if count == 0 {
-        format!("{icon}  {label}")
-    } else {
-        format!("{icon}  {label} {count}")
     }
 }
 
