@@ -337,7 +337,9 @@ fn show_changed_files(
         }
     };
     if let Some(file) = clicked {
-        state.selected_file = Some(SelectedFile::Committed(file));
+        // Clicking the file already shown closes its diff.
+        let is_shown = state.selected_committed_path() == Some(file.path.as_str());
+        state.selected_file = (!is_shown).then_some(SelectedFile::Committed(file));
     }
 }
 
