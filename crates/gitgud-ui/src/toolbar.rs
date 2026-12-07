@@ -1,8 +1,9 @@
 //! The toolbar above a repository: the checked out branch, push, pull, stash, pop, fetch, undo and redo,
-//! the operation stopped in progress, the command history, settings and zoom.
+//! the operation stopped in progress, the command history, settings, zoom, the update and issue report buttons.
 
 mod buttons;
 mod facts;
+mod links;
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -50,6 +51,7 @@ pub struct Toolbar {
     undo_answer: Option<Receiver<Result<String, String>>>,
     /// The centered buttons' width last frame.
     buttons_width: f32,
+    links: links::Links,
 }
 
 pub fn show(ui: &mut Ui, state: &mut Toolbar, view: &mut ViewContext) {
@@ -87,6 +89,7 @@ pub fn show(ui: &mut Ui, state: &mut Toolbar, view: &mut ViewContext) {
             let window_buttons_left = ui
                 .scope_builder(row(bar, Layout::right_to_left(Align::Center)), |ui| {
                     window_choice = zoom_menu(ui, zoom_percent).or(window_buttons(ui));
+                    links::show(ui, &mut state.links, view.history);
                     if view.is_refreshing {
                         ui.add(Spinner::new().size(16.0))
                             .on_hover_text("Running git…");
