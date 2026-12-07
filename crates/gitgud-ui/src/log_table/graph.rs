@@ -22,8 +22,8 @@ const PAD_LEFT: f32 = 8.0;
 /// Commits and edges of the trees other than HEAD's (unrelated histories).
 const OTHER_TREE_ALPHA: f32 = 0.45;
 const EDGE_WIDTH: f32 = 2.0;
-/// The picture inside a commit's node, its lane color ringing it.
-const AVATAR_SHARE: f32 = 0.85;
+/// The picture inside a commit's node, clipped by the node's circle.
+const AVATAR_SHARE: f32 = 0.91;
 const LANE_COLOR_COUNT: usize = 7;
 
 /// The color of `lane`: `base` hue-rotated by `lane / 7` of a turn, so neighbor lanes differ.
@@ -189,7 +189,7 @@ pub fn draw(
     first_commit_row: usize,
     palette: &Palette,
 ) {
-    let (lane_base, background) = (palette.lane_base, palette.background);
+    let lane_base = palette.lane_base;
     let offset = origin.to_vec2();
     let faded = |color: Color32, other_tree: bool| {
         if other_tree {
@@ -223,7 +223,7 @@ pub fn draw(
             center,
             node_kind(super::commit_at_row(commits, first_commit_row, row)),
             color,
-            background,
+            palette,
         );
     }
 }
@@ -251,10 +251,12 @@ fn edge_points(segments: &[EdgeSegment], offset: Vec2) -> Vec<Pos2> {
     points
 }
 
-fn draw_node(painter: &Painter, center: Pos2, kind: NodeKind, color: Color32, background: Color32) {
+fn draw_node(painter: &Painter, center: Pos2, kind: NodeKind, color: Color32, palette: &Palette) {
+    let node_rect = Rect::from_center_size(center, Vec2::splat(NODE_DIAMETER));
+    painter.add(palette.node_shadow.as_shape(node_rect, NODE_RADIUS));
     match kind {
         NodeKind::WorkingTree => {
-            painter.circle_filled(center, NODE_RADIUS - 1.0, background);
+            painter.circle_filled(center, NODE_RADIUS - 1.0, palette.background);
             let circle: Vec<Pos2> = (0..=48)
                 .map(|step| {
                     let angle = step as f32 / 48.0 * std::f32::consts::TAU;
@@ -273,18 +275,20 @@ fn draw_node(painter: &Painter, center: Pos2, kind: NodeKind, color: Color32, ba
             painter.circle_stroke(center, NODE_RADIUS / 1.4, Stroke::new(EDGE_WIDTH, color));
         }
         NodeKind::Commit { author, is_root } => {
-            painter.circle_filled(center, NODE_RADIUS, color);
             match avatar::picture(painter.ctx(), &author.email) {
                 Some(texture) => {
-                    let radius = NODE_RADIUS * AVATAR_SHARE;
-                    let rect = Rect::from_center_size(center, Vec2::splat(radius * 2.0));
+                    painter.circle_filled(center, NODE_RADIUS, palette.avatar_ring);
+                    let half_side = NODE_RADIUS * AVATAR_SHARE;
+                    let rect = Rect::from_center_size(center, Vec2::splat(half_side * 2.0));
                     let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
                     painter.add(
-                        RectShape::filled(rect, radius, Color32::WHITE)
+                        RectShape::filled(rect, clipped_corner_radius(half_side), Color32::WHITE)
                             .with_texture(texture.id(), uv),
                     );
+                    painter.circle_stroke(center, NODE_RADIUS, Stroke::new(EDGE_WIDTH, color));
                 }
                 None => {
+                    painter.circle_filled(center, NODE_RADIUS, color);
                     painter.text(
                         center + vec2(0.0, 1.0),
                         Align2::CENTER_CENTER,
@@ -299,6 +303,12 @@ fn draw_node(painter: &Painter, center: Pos2, kind: NodeKind, color: Color32, ba
             }
         }
     }
+}
+
+/// The corner radius that makes a square of `half_side` look clipped by the node's circle: its corners touch it.
+fn clipped_corner_radius(half_side: f32) -> f32 {
+    let sqrt_2 = std::f32::consts::SQRT_2;
+    ((sqrt_2 * half_side - NODE_RADIUS) / (sqrt_2 - 1.0)).max(0.0)
 }
 
 /// A ground symbol (⏚) under a root commit: its history ends here, a commit drawn below in the same lane belongs to

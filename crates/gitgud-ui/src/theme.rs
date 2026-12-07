@@ -1,7 +1,9 @@
 //! Colors, text sizes, spacing and radii, light, dark and the dark variants, taken from the 2.x app's
 //! `variables.scss` and PrimeNG preset (`gitgud-preset.ts`, Aura).
 
-use egui::{Color32, CornerRadius, FontFamily, FontId, Margin, Stroke, TextStyle, Theme, Vec2};
+use egui::{
+    Color32, CornerRadius, FontFamily, FontId, Margin, Shadow, Stroke, TextStyle, Theme, Vec2,
+};
 use gitgud_core::settings::Theme as SettingsTheme;
 
 /// Every color the views draw with, for one theme.
@@ -40,6 +42,19 @@ pub struct Palette {
     pub diff_removed_word: Color32,
     /// The graph's first lane color, hue-rotated for the others.
     pub lane_base: Color32,
+    /// Under a commit's avatar.
+    pub avatar_ring: Color32,
+    /// The glow around the graph's nodes.
+    pub node_shadow: Shadow,
+}
+
+const fn node_shadow(blur: u8, color: Color32) -> Shadow {
+    Shadow {
+        offset: [0, 0],
+        blur,
+        spread: 0,
+        color,
+    }
 }
 
 const fn rgb(hex: u32) -> Color32 {
@@ -81,6 +96,8 @@ pub const LIGHT: Palette = Palette {
     diff_added_word: rgba(0xc8f0_d040),
     diff_removed_word: rgba(0xf8d0_d040),
     lane_base: rgb(0xb790b7),
+    avatar_ring: rgb(0xede9f4),
+    node_shadow: node_shadow(2, rgba(0x0000_001a)),
 };
 
 pub const DARK: Palette = Palette {
@@ -108,6 +125,8 @@ pub const DARK: Palette = Palette {
     diff_added_word: rgba(0x2a6a_3a60),
     diff_removed_word: rgba(0x6a2a_2a60),
     lane_base: rgb(0xbc87c6),
+    avatar_ring: rgb(0x29262c),
+    node_shadow: node_shadow(10, rgba(0x0000_00cc)),
 };
 
 pub const FOREST: Palette = Palette {
@@ -124,6 +143,7 @@ pub const FOREST: Palette = Palette {
     row_selected: rgba(0x64be_6433),
     identity_card: rgba(0x2a40_3073),
     lane_base: rgb(0x64be64),
+    avatar_ring: rgb(0x243028),
     ..DARK
 };
 
@@ -141,6 +161,7 @@ pub const SUBMARINE: Palette = Palette {
     row_selected: rgba(0x28b6_d233),
     identity_card: rgba(0x1830_4a73),
     lane_base: rgb(0x29b6d8),
+    avatar_ring: rgb(0x132438),
     ..DARK
 };
 
@@ -158,6 +179,7 @@ pub const DARCULA: Palette = Palette {
     row_selected: rgba(0xc878_3238),
     identity_card: rgba(0x4a3d_2c73),
     lane_base: rgb(0xcc7832),
+    avatar_ring: rgb(0x3a3535),
     ..DARK
 };
 
@@ -177,6 +199,8 @@ pub const EMBER: Palette = Palette {
     identity_card: rgba(0x3a28_1f73),
     warning: rgb(0xe8c27e),
     lane_base: rgb(0xbe764e),
+    avatar_ring: rgb(0x2b221d),
+    node_shadow: node_shadow(10, rgba(0x0000_00bf)),
     ..DARK
 };
 
