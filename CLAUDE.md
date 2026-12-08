@@ -15,6 +15,7 @@ GitGud 2.x is a Tauri 2 + Angular app (`src/`, `src-tauri/`, `e2e/`). This branc
 - `cargo test -p <crate>`, `cargo clippy -p <crate> --all-targets -- -D warnings`, `cargo fmt`. `--workspace` for the whole check.
 - `cargo run -p gitgud` runs the app.
 - `scripts/check_egui_fork.sh` checks the egui fork revisions match GitCraft's.
+- `cargo test -p gitgud-e2e` runs the e2e scenarios headless (HD, 1280x720). `cargo xtask video|screenshots [name…]` runs them on Xvfb (needs `xdotool`, `ffmpeg`, `import`, AT-SPI) into `e2e-output/`. Scenarios are in `crates/gitgud-e2e/src/scenarios/`, written against `Driver`; widgets are found by accessible label, so give new views one.
 
 ## Finding code
 
