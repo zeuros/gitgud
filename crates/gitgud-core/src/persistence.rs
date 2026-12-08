@@ -2,13 +2,24 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use directories::ProjectDirs;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+static CONFIG_DIR_OVERRIDE: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// Makes `dir` the config dir (`None`: the OS's again), so e2e scenarios never touch the user's files.
+pub fn override_config_dir(dir: Option<PathBuf>) {
+    *CONFIG_DIR_OVERRIDE.lock().unwrap() = dir;
+}
+
 /// GitGud's config dir: `~/.config/gitgud` on Linux (`$XDG_CONFIG_HOME` when set).
 pub fn config_dir() -> Option<PathBuf> {
+    if let Some(dir) = CONFIG_DIR_OVERRIDE.lock().unwrap().clone() {
+        return Some(dir);
+    }
     ProjectDirs::from("com", "gitgud", "GitGud").map(|dirs| dirs.config_dir().to_path_buf())
 }
 

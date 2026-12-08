@@ -55,6 +55,7 @@ fn row(ui: &mut Ui, icon: &str, label: &str, enabled: bool, tone: Tone, opens: b
         ROW_HEIGHT,
     );
     let response = ui.allocate_response(desired, sense);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::MenuItem, enabled, label));
     let rect = response.rect;
     if !ui.is_rect_visible(rect) {
         return response;

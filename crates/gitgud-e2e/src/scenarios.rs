@@ -1,0 +1,93 @@
+//! The scenarios, written once against `Driver`: the tests run them headless, `cargo xtask video` live.
+
+use std::path::Path;
+
+use crate::driver::Driver;
+
+mod diff_staging;
+mod git_ops;
+mod log_table;
+mod push;
+mod rebase_conflict;
+
+/// A repository to open and what to do with it.
+pub trait Scenario: Sized {
+    /// The name `cargo xtask video` runs it by.
+    const NAME: &'static str;
+    /// Builds the repositories, in temp dirs that live as long as the scenario.
+    fn create() -> Self;
+    /// The repository the app opens.
+    fn repo_path(&self) -> &Path;
+    fn run(&self, app: &mut impl Driver);
+}
+
+/// Runs `$callback::<Scenario>(args)` for the scenario called `$name`; false when there is none.
+#[macro_export]
+macro_rules! with_scenario {
+    ($name:expr, $callback:ident($($argument:expr),*)) => {{
+        use $crate::scenarios::{Scenario as _, *};
+        match $name {
+            GitOps::NAME => {
+                $callback::<GitOps>($($argument),*);
+                true
+            }
+            DiffStaging::NAME => {
+                $callback::<DiffStaging>($($argument),*);
+                true
+            }
+            Push::NAME => {
+                $callback::<Push>($($argument),*);
+                true
+            }
+            RebaseConflictResolve::NAME => {
+                $callback::<RebaseConflictResolve>($($argument),*);
+                true
+            }
+            RebaseConflictAbort::NAME => {
+                $callback::<RebaseConflictAbort>($($argument),*);
+                true
+            }
+            LogSelection::NAME => {
+                $callback::<LogSelection>($($argument),*);
+                true
+            }
+            LogKeyboard::NAME => {
+                $callback::<LogKeyboard>($($argument),*);
+                true
+            }
+            LogJump::NAME => {
+                $callback::<LogJump>($($argument),*);
+                true
+            }
+            LogSelectAll::NAME => {
+                $callback::<LogSelectAll>($($argument),*);
+                true
+            }
+            LogMenu::NAME => {
+                $callback::<LogMenu>($($argument),*);
+                true
+            }
+            _ => false,
+        }
+    }};
+}
+
+/// Every scenario's name.
+pub const NAMES: [&str; 10] = [
+    GitOps::NAME,
+    DiffStaging::NAME,
+    Push::NAME,
+    RebaseConflictResolve::NAME,
+    RebaseConflictAbort::NAME,
+    LogSelection::NAME,
+    LogKeyboard::NAME,
+    LogJump::NAME,
+    LogSelectAll::NAME,
+    LogMenu::NAME,
+];
+
+pub use diff_staging::DiffStaging;
+pub use git_ops::GitOps;
+pub use log_table::{LogJump, LogKeyboard, LogMenu, LogSelectAll, LogSelection};
+pub use push::Push;
+pub use rebase_conflict::{RebaseConflictAbort, RebaseConflictResolve};
