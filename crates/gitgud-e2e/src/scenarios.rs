@@ -21,50 +21,50 @@ pub trait Scenario: Sized {
     fn run(&self, app: &mut impl Driver);
 }
 
-/// Runs `$callback::<Scenario>()` for the scenario called `$name`; false when there is none.
+/// Runs `$callback::<Scenario>(args)` for the scenario called `$name`; false when there is none.
 #[macro_export]
 macro_rules! with_scenario {
-    ($name:expr, $callback:ident) => {{
+    ($name:expr, $callback:ident($($argument:expr),*)) => {{
         use $crate::scenarios::{Scenario as _, *};
         match $name {
             GitOps::NAME => {
-                $callback::<GitOps>();
+                $callback::<GitOps>($($argument),*);
                 true
             }
             DiffStaging::NAME => {
-                $callback::<DiffStaging>();
+                $callback::<DiffStaging>($($argument),*);
                 true
             }
             Push::NAME => {
-                $callback::<Push>();
+                $callback::<Push>($($argument),*);
                 true
             }
             RebaseConflictResolve::NAME => {
-                $callback::<RebaseConflictResolve>();
+                $callback::<RebaseConflictResolve>($($argument),*);
                 true
             }
             RebaseConflictAbort::NAME => {
-                $callback::<RebaseConflictAbort>();
+                $callback::<RebaseConflictAbort>($($argument),*);
                 true
             }
             LogSelection::NAME => {
-                $callback::<LogSelection>();
+                $callback::<LogSelection>($($argument),*);
                 true
             }
             LogKeyboard::NAME => {
-                $callback::<LogKeyboard>();
+                $callback::<LogKeyboard>($($argument),*);
                 true
             }
             LogJump::NAME => {
-                $callback::<LogJump>();
+                $callback::<LogJump>($($argument),*);
                 true
             }
             LogSelectAll::NAME => {
-                $callback::<LogSelectAll>();
+                $callback::<LogSelectAll>($($argument),*);
                 true
             }
             LogMenu::NAME => {
-                $callback::<LogMenu>();
+                $callback::<LogMenu>($($argument),*);
                 true
             }
             _ => false,
