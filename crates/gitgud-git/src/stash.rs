@@ -23,6 +23,11 @@ impl Stash {
     pub fn index_sha(&self) -> Option<&str> {
         self.parent_shas.get(1).map(String::as_str)
     }
+
+    /// The commit holding the stashed untracked files, when `stash -u` made one.
+    pub fn untracked_sha(&self) -> Option<&str> {
+        self.parent_shas.get(2).map(String::as_str)
+    }
 }
 
 const FIELD_COUNT: usize = 8;

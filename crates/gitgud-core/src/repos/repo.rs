@@ -113,7 +113,11 @@ impl Repo {
 
     /// The stash whose row is selected: the log shows a stash as its index commit.
     pub fn selected_stash(&self) -> Option<&Stash> {
-        let sha = self.selected_commit_sha()?;
+        self.stash_shown_at(self.selected_commit_sha()?)
+    }
+
+    /// The stash whose row is the commit `sha`: the log shows a stash as its index commit.
+    pub fn stash_shown_at(&self, sha: &str) -> Option<&Stash> {
         self.data
             .stashes
             .iter()
