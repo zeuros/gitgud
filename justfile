@@ -2,6 +2,14 @@
 default:
     @just --list
 
+# The app.
+run:
+    cargo run -p gitgud
+
+# Unit tests of the whole workspace.
+test:
+    cargo test --workspace
+
 # The e2e scenarios headless.
 e2e:
     cargo test -p gitgud-e2e

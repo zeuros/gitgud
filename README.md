@@ -47,33 +47,15 @@ Every spell a git user needs. No mana cost, no subscription, no telemetry.
 
 ## Development
 
-### Prerequisites
-
-Node.js, npm, and a [Rust toolchain](https://rustup.rs). On Linux you also need the WebKitGTK dev libraries:
+Needs a [Rust toolchain](https://rustup.rs) and [just](https://just.systems).
 
 ```bash
-# Fedora / RHEL
-sudo dnf install webkit2gtk4.1-devel libappindicator-gtk3-devel
-
-# Ubuntu / Debian
-sudo apt install libwebkit2gtk-4.1-dev libappindicator3-dev
-```
-
-Then:
-
-```bash
-npm i
-npm start        # tauri dev — Angular dev server + Tauri shell
-```
-
-### Build packages
-
-```bash
-npm run tauri:build               # native installer for current platform
-npm run tauri:build:linux-deb     # .deb
-npm run tauri:build:linux-rpm     # .rpm
-npm run tauri:build:win           # .exe (NSIS)
-npm run tauri:build:mac           # .dmg
+just run          # the app
+just test         # unit tests
+just e2e          # e2e scenarios, headless
+just live         # e2e on a hidden Xvfb (xdotool, ffmpeg, AT-SPI)
+just watch        # e2e in a window on your desktop (Xephyr)
+just video        # videos into e2e-output/
 ```
 
 ---
