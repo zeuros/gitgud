@@ -27,7 +27,12 @@ pub struct Confirmation {
     /// The git commands, run one after the other.
     pub steps: Vec<Vec<String>>,
     pub refresh: Refresh,
+    /// Saved in the settings when "Don't show again" is ticked; `None` hides the tick.
+    pub dont_ask_again_key: Option<&'static str>,
 }
+
+/// The key the discard changes confirmation is skipped under.
+const DISCARD_CHANGES_KEY: &str = "discard-changes";
 
 pub fn ask_confirmation(ctx: &egui::Context, confirmation: Confirmation) {
     ctx.data_mut(|data| data.insert_temp(Id::unique(PENDING_CONFIRMATION_ID), confirmation));
@@ -39,7 +44,20 @@ pub fn show_confirmation(ui: &egui::Ui, view: &mut ViewContext) {
     let Some(pending) = ui.data(|data| data.get_temp::<Confirmation>(pending_id)) else {
         return;
     };
+    let is_skipped = pending
+        .dont_ask_again_key
+        .is_some_and(|key| view.settings.skipped_confirmations.contains(key));
+    if is_skipped {
+        ui.data_mut(|data| data.remove::<Confirmation>(pending_id));
+        view.actions.push(UiAction::GitSteps {
+            steps: pending.steps,
+            refresh: pending.refresh,
+        });
+        return;
+    }
     let palette = theme::palette(ui);
+    let ticked_id = Id::unique("menus-confirmation-dont-ask-again");
+    let mut is_dont_ask_again_ticked = ui.data(|data| data.get_temp(ticked_id).unwrap_or(false));
     let mut is_confirmed = false;
     let mut is_cancelled = false;
     let modal =
@@ -47,6 +65,9 @@ pub fn show_confirmation(ui: &egui::Ui, view: &mut ViewContext) {
             ui.set_max_width(400.0);
             ui.heading(&pending.title);
             ui.label(&pending.message);
+            if pending.dont_ask_again_key.is_some() {
+                ui.checkbox(&mut is_dont_ask_again_ticked, "Don't show again");
+            }
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 let confirm =
@@ -56,11 +77,23 @@ pub fn show_confirmation(ui: &egui::Ui, view: &mut ViewContext) {
             });
         });
     if !is_confirmed && !is_cancelled && !modal.should_close() {
+        ui.data_mut(|data| data.insert_temp(ticked_id, is_dont_ask_again_ticked));
         return;
     }
 
-    ui.data_mut(|data| data.remove::<Confirmation>(pending_id));
+    ui.data_mut(|data| {
+        data.remove::<Confirmation>(pending_id);
+        data.remove::<bool>(ticked_id);
+    });
     if is_confirmed {
+        if let Some(key) = pending.dont_ask_again_key
+            && is_dont_ask_again_ticked
+        {
+            let mut settings = view.settings.clone();
+            settings.skipped_confirmations.insert(key.to_string());
+            view.actions
+                .push(UiAction::SaveSettings(Box::new(settings)));
+        }
         view.actions.push(UiAction::GitSteps {
             steps: pending.steps,
             refresh: pending.refresh,
@@ -136,6 +169,7 @@ pub fn working_tree_file_menu(
                     button_label: "Discard".into(),
                     steps: discard_steps(files),
                     refresh: Refresh::Status,
+                    dont_ask_again_key: Some(DISCARD_CHANGES_KEY),
                 },
             );
         }
@@ -203,6 +237,7 @@ pub fn committed_file_menu(
                                 .to_vec(),
                         ],
                         refresh: Refresh::Status,
+                        dont_ask_again_key: None,
                     },
                 );
             }

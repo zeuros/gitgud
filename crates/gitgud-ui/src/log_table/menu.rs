@@ -168,6 +168,7 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
                         button_label: "Reset hard".into(),
                         steps: vec![["reset", "--hard", sha].map(String::from).to_vec()],
                         refresh: Refresh::All,
+                        dont_ask_again_key: None,
                     },
                 );
             }
@@ -221,6 +222,7 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
                             .to_vec(),
                     ],
                     refresh: Refresh::All,
+                    dont_ask_again_key: None,
                 },
             );
         } else {

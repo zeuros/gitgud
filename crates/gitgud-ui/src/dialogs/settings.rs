@@ -78,6 +78,11 @@ impl SettingsDialog {
                 .hint_text(DEFAULT_EDITOR_COMMAND)
                 .desired_width(f32::INFINITY),
         );
+        if !draft.skipped_confirmations.is_empty()
+            && ui.button("Show skipped confirmations again").clicked()
+        {
+            draft.skipped_confirmations.clear();
+        }
 
         section(ui, "Identity");
         let mut identity_done = identity_fields(ui, "global", &mut self.global_identity, None);
