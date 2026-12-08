@@ -1,4 +1,5 @@
-//! Git LFS pointer files, and the objects they name in the local LFS store.
+//! Git LFS: whether a repository needs it set up, its pointer files, and the objects they name in the local LFS
+//! store.
 
 use std::path::PathBuf;
 
@@ -61,6 +62,38 @@ pub fn read_object(git: &Git, pointer: &LfsPointer) -> Result<Option<Vec<u8>>> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error.into()),
     }
+}
+
+/// What a repository using LFS lacks for git to download and check out its files.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LfsSetup {
+    /// `git lfs` isn't a git command.
+    NotInstalled,
+    /// git-lfs is installed but its filter isn't in git's config: `git lfs install` adds it.
+    FilterMissing,
+}
+
+/// What the repository needs before git can check out its LFS files; `None` when it doesn't use LFS or is set up.
+pub fn missing_setup(git: &Git) -> Result<Option<LfsSetup>> {
+    if !uses_lfs(git)? {
+        return Ok(None);
+    }
+    if git.run(&["lfs", "version"]).is_err() {
+        return Ok(Some(LfsSetup::NotInstalled));
+    }
+    Ok((!has_filter(git)).then_some(LfsSetup::FilterMissing))
+}
+
+/// Whether a tracked file has the `filter=lfs` attribute.
+pub fn uses_lfs(git: &Git) -> Result<bool> {
+    let files = git.run(&["ls-files", "--", ":(attr:filter=lfs)"])?;
+    Ok(!files.trim().is_empty())
+}
+
+/// Whether git's config has the LFS filter `git lfs install` adds.
+pub fn has_filter(git: &Git) -> bool {
+    git.run(&["config", "--get", "filter.lfs.process"])
+        .is_ok_and(|process| !process.trim().is_empty())
 }
 
 #[cfg(test)]

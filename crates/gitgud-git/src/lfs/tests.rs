@@ -49,3 +49,40 @@ fn objects_live_under_the_common_dir_by_oid_prefix() {
     std::fs::write(&path, b"abc").unwrap();
     assert_eq!(read_object(&git, &pointer).unwrap(), Some(b"abc".to_vec()));
 }
+
+fn track_with_lfs(repo: &TestRepo) {
+    repo.write(
+        ".gitattributes",
+        "*.png filter=lfs diff=lfs merge=lfs -text\n",
+    );
+    repo.write("image.png", &pointer_text(OID, 3));
+    repo.run(&["add", "."]);
+}
+
+#[test]
+fn a_repository_uses_lfs_once_a_tracked_file_has_its_filter() {
+    let repo = TestRepo::new();
+    repo.write(
+        ".gitattributes",
+        "*.png filter=lfs diff=lfs merge=lfs -text\n",
+    );
+    repo.run(&["add", "."]);
+    assert!(!uses_lfs(&repo.git()).unwrap());
+    track_with_lfs(&repo);
+    assert!(uses_lfs(&repo.git()).unwrap());
+}
+
+#[test]
+fn a_repository_without_lfs_needs_no_setup() {
+    let repo = TestRepo::new();
+    repo.commit("a.txt", "a", "first");
+    assert_eq!(missing_setup(&repo.git()).unwrap(), None);
+}
+
+#[test]
+fn the_filter_is_set_up_once_its_process_is_in_the_config() {
+    let repo = TestRepo::new();
+    track_with_lfs(&repo);
+    repo.run(&["config", "filter.lfs.process", "git-lfs filter-process"]);
+    assert!(has_filter(&repo.git()));
+}
