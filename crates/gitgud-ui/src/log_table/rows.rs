@@ -184,6 +184,12 @@ fn show_row(
         Sense::click()
     };
     let (rect, response) = ui.allocate_exact_size(vec2(look.row_width, ROW_HEIGHT), sense);
+    // The row's name for screen readers and the e2e scenarios.
+    response.widget_info(|| {
+        let name = commit_at_row(&repo.data().logs, first_commit_row(repo), row)
+            .map_or("WIP", |commit| commit.summary.as_str());
+        egui::WidgetInfo::labeled(egui::Role::Button, true, name)
+    });
     let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
     let lane = look
         .layout
