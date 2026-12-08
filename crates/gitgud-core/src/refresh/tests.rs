@@ -240,11 +240,27 @@ fn a_stash_older_than_the_commit_limit_still_shows_as_its_index_commit() {
     }
     let git = Git::new(&path);
     let stashes = gitgud_git::stash::stashes(&git).unwrap();
-    let stash_shas: Vec<String> = stashes.iter().map(|stash| stash.sha.clone()).collect();
 
-    let logs = load::load_log(&git, &stash_shas, &[], 1).unwrap();
+    let logs = load::load_log(&git, &stashes, &[], 1).unwrap();
 
     let index_sha = stashes[0].index_sha().unwrap();
     assert!(logs.iter().any(|commit| commit.sha == index_sha));
     assert!(!logs.iter().any(|commit| commit.sha == stashes[0].sha));
+}
+
+#[test]
+fn a_stash_with_untracked_files_shows_as_its_index_commit_alone() {
+    let TestRepo { root: _root, path } = TestRepo::new();
+    std::fs::write(path.join("a"), "changed").unwrap();
+    std::fs::write(path.join("new"), "untracked").unwrap();
+    git_in(&path, &["stash", "-q", "-u"]);
+    let git = Git::new(&path);
+    let stashes = gitgud_git::stash::stashes(&git).unwrap();
+
+    let logs = load::load_log(&git, &stashes, &[], 100).unwrap();
+
+    let untracked_sha = stashes[0].untracked_sha().unwrap();
+    assert!(!logs.iter().any(|commit| commit.sha == untracked_sha));
+    let index_sha = stashes[0].index_sha().unwrap();
+    assert!(logs.iter().any(|commit| commit.sha == index_sha));
 }

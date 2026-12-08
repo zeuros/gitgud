@@ -38,7 +38,7 @@ fn show_row_cells(
     cell_text(
         painter,
         cell(rect, Column::Message),
-        &commit.summary,
+        row_message(repo, commit),
         body.clone(),
         fade(palette.text),
     );
@@ -139,8 +139,7 @@ pub(super) fn show_rows(
                 pos2(graph_left, log_top),
                 layout,
                 rows,
-                commits,
-                first_commit_row,
+                repo,
                 palette,
             );
             clicked
@@ -187,7 +186,7 @@ fn show_row(
     // The row's name and selection for screen readers and the e2e scenarios.
     response.widget_info(|| {
         let name = commit_at_row(&repo.data().logs, first_commit_row(repo), row)
-            .map_or("WIP", |commit| commit.summary.as_str());
+            .map_or("WIP", |commit| row_message(repo, commit));
         let is_selected = look.selected_shas.contains(sha);
         egui::WidgetInfo::selected(egui::Role::Button, true, is_selected, name)
     });

@@ -20,7 +20,7 @@ use crate::menu;
 
 /// Opens the row's menu on a right click; `sha` is the row's commit, or the working tree's row.
 pub fn commit_menu(response: &egui::Response, repo: &Repo, sha: &str, view: &mut ViewContext) {
-    if sha == INDEX_ROW_SHA || is_stash(repo, sha) {
+    if sha == INDEX_ROW_SHA || repo.stash_shown_at(sha).is_some() {
         return;
     }
     response.context_menu(|ui| {
@@ -30,12 +30,6 @@ pub fn commit_menu(response: &egui::Response, repo: &Repo, sha: &str, view: &mut
             commit_items(ui, repo, sha, view);
         }
     });
-}
-
-/// The log shows a stash as its index commit: the left panel has the stash's menu.
-fn is_stash(repo: &Repo, sha: &str) -> bool {
-    let stashes = &repo.data().stashes;
-    stashes.iter().any(|stash| stash.index_sha() == Some(sha))
 }
 
 fn is_in_multi_selection(repo: &Repo, sha: &str) -> bool {

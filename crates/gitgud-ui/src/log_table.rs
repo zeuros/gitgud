@@ -143,6 +143,12 @@ fn commit_at_row(commits: &[Commit], first_commit_row: usize, row: usize) -> Opt
         .and_then(|index| commits.get(index))
 }
 
+/// The message shown for `commit`: its stash's when it is a stash's index commit.
+fn row_message<'a>(repo: &'a Repo, commit: &'a Commit) -> &'a str {
+    repo.stash_shown_at(&commit.sha)
+        .map_or(commit.summary.as_str(), |stash| stash.summary.as_str())
+}
+
 /// Each row's sha: the working tree's row when shown, then the commits.
 fn row_keys(repo: &Repo) -> Vec<&str> {
     let working_tree_row = (first_commit_row(repo) == 1).then_some(INDEX_ROW_SHA);

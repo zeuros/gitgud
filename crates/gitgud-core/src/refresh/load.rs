@@ -62,7 +62,7 @@ impl Refresher {
         &mut self,
         repo: &Repo,
         generation: u64,
-        stash_shas: Vec<String>,
+        stashes: Vec<Stash>,
         remote_tags_in_log: Vec<Tag>,
     ) {
         let Some(remote_name) = tag_remote_name(&repo.data().remotes) else {
@@ -81,7 +81,7 @@ impl Refresher {
             {
                 None
             } else {
-                Some(load_log(git, &stash_shas, &remote_tags, LOG_COMMIT_COUNT)?)
+                Some(load_log(git, &stashes, &remote_tags, LOG_COMMIT_COUNT)?)
             };
             Ok(Update::RemoteTags { remote_tags, logs })
         });
@@ -120,14 +120,10 @@ impl Refresher {
                 }
             }
             Update::LogsAndBranches(loaded) => {
-                let stash_shas = loaded
-                    .stashes
-                    .iter()
-                    .map(|stash| stash.sha.clone())
-                    .collect();
+                let stashes = loaded.stashes.clone();
                 let remote_tags_in_log = loaded.remote_tags_in_log.clone();
                 save_logs_and_branches(repo, *loaded);
-                self.load_remote_tags(repo, generation, stash_shas, remote_tags_in_log);
+                self.load_remote_tags(repo, generation, stashes, remote_tags_in_log);
             }
             Update::RemoteTags { remote_tags, logs } => {
                 let logs_changed = logs.as_ref().is_some_and(|logs| *logs != repo.data().logs);
@@ -149,10 +145,8 @@ pub(super) fn load_logs_and_branches(
     remote_tags_in_log: Vec<Tag>,
 ) -> gitgud_git::Result<LogsAndBranches> {
     let stashes = stashes(git)?;
-    let stash_shas: Vec<String> = stashes.iter().map(|stash| stash.sha.clone()).collect();
     std::thread::scope(|scope| {
-        let logs =
-            scope.spawn(|| load_log(git, &stash_shas, &remote_tags_in_log, LOG_COMMIT_COUNT));
+        let logs = scope.spawn(|| load_log(git, &stashes, &remote_tags_in_log, LOG_COMMIT_COUNT));
         let branches = scope.spawn(|| branches(git));
         let detached_head_sha = scope.spawn(|| detached_head_sha(git));
         let tags = scope.spawn(|| tags(git));
@@ -165,7 +159,7 @@ pub(super) fn load_logs_and_branches(
             tags: joined(tags)?,
             worktrees: joined(worktrees)?,
             remotes,
-            stashes,
+            stashes: stashes.clone(),
             remote_tags_in_log: remote_tags_in_log.clone(),
         })
     })
@@ -180,9 +174,10 @@ pub(super) fn joined<T>(
 }
 
 /// The commits of every branch, remote branch and tag, the stashes and `remote_tags` (fetched tags have no local ref).
+/// A stash shows as its index commit: the stash commit and its untracked files commit are left out.
 pub(super) fn load_log(
     git: &Git,
-    stash_shas: &[String],
+    stashes: &[Stash],
     remote_tags: &[Tag],
     commit_count: usize,
 ) -> gitgud_git::Result<Vec<Commit>> {
@@ -193,21 +188,24 @@ pub(super) fn load_log(
         "--date-order",
         "--ignore-missing",
     ];
-    extra_args.extend(stash_shas.iter().map(String::as_str));
+    extra_args.extend(stashes.iter().map(|stash| stash.sha.as_str()));
     extra_args.extend(remote_tags.iter().map(|tag| tag.sha.as_str()));
-    let logs = log(
+    let mut logs = log(
         git,
         Some("--branches"),
         Some(commit_count),
         None,
         &extra_args,
     )?;
-    let mut logs = logs;
-    logs.extend(commits_missing_for_stashes(git, &logs, stash_shas)?);
-    // A stash shows as its index commit, not as itself.
+    logs.extend(commits_missing_for_stashes(git, &logs, stashes)?);
+    let hidden_shas: HashSet<&str> = stashes
+        .iter()
+        .flat_map(|stash| [Some(stash.sha.as_str()), stash.untracked_sha()])
+        .flatten()
+        .collect();
     Ok(logs
         .into_iter()
-        .filter(|commit| !stash_shas.contains(&commit.sha))
+        .filter(|commit| !hidden_shas.contains(commit.sha.as_str()))
         .collect())
 }
 
@@ -215,18 +213,12 @@ pub(super) fn load_log(
 fn commits_missing_for_stashes(
     git: &Git,
     logs: &[Commit],
-    stash_shas: &[String],
+    stashes: &[Stash],
 ) -> gitgud_git::Result<Vec<Commit>> {
-    if stash_shas.is_empty() {
-        return Ok(Vec::new());
-    }
-    let mut args = vec!["log", "--no-walk=unsorted", "--source"];
-    args.extend(stash_shas.iter().map(String::as_str));
-    let stash_commits = read_commits(git, &args)?;
     let mut missing_shas: Vec<&str> = Vec::new();
-    for parent_sha in stash_commits
+    for parent_sha in stashes
         .iter()
-        .flat_map(|commit| commit.parent_shas.iter().take(2))
+        .flat_map(|stash| stash.parent_shas.iter().take(2))
     {
         let known = logs.iter().any(|commit| &commit.sha == parent_sha);
         if !known && !missing_shas.contains(&parent_sha.as_str()) {
