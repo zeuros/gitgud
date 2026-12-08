@@ -168,7 +168,7 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
                         message: "The commits after it and all uncommitted changes are discarded."
                             .into(),
                         button_label: "Reset hard".into(),
-                        args: ["reset", "--hard", sha].map(String::from).to_vec(),
+                        steps: vec![["reset", "--hard", sha].map(String::from).to_vec()],
                         refresh: Refresh::All,
                     },
                 );
@@ -217,9 +217,11 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
                     title: format!("Drop {short_sha}?"),
                     message: "The commit and all uncommitted changes are discarded.".into(),
                     button_label: "Drop".into(),
-                    args: ["reset", "--hard", &format!("{sha}~1")]
-                        .map(String::from)
-                        .to_vec(),
+                    steps: vec![
+                        ["reset", "--hard", &format!("{sha}~1")]
+                            .map(String::from)
+                            .to_vec(),
+                    ],
                     refresh: Refresh::All,
                 },
             );

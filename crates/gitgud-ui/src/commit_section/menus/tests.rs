@@ -11,14 +11,20 @@ fn file(path: &str, kind: FileStatusKind) -> WorkingDirectoryFileChange {
 }
 
 #[test]
-fn discards_from_the_index_or_deletes_an_untracked_file() {
+fn discards_from_the_index_and_deletes_the_untracked_files() {
+    let modified = file("a.rs", FileStatusKind::Modified);
+    let untracked = file("new.rs", FileStatusKind::Untracked);
+    assert_eq!(discard_steps(&[&modified]), [["checkout", "--", "a.rs"]]);
     assert_eq!(
-        discard_args(&file("a.rs", FileStatusKind::Modified)),
-        ["checkout", "--", "a.rs"]
-    );
-    assert_eq!(
-        discard_args(&file("new.rs", FileStatusKind::Untracked)),
-        ["clean", "-f", "--", "new.rs"]
+        discard_steps(&[
+            &untracked,
+            &modified,
+            &file("b.rs", FileStatusKind::Deleted)
+        ]),
+        [
+            vec!["checkout", "--", "a.rs", "b.rs"],
+            vec!["clean", "-f", "--", "new.rs"]
+        ]
     );
 }
 

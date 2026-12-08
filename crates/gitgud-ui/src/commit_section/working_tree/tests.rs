@@ -11,7 +11,7 @@ fn unstaging_a_rename_resets_both_paths() {
         unmerged: None,
     };
     assert_eq!(
-        git_args(&WorkingTreeAction::Unstage(rename)).unwrap(),
+        git_args(&WorkingTreeAction::Unstage(vec![rename])).unwrap(),
         ["reset", "-q", "--", "new.rs", "old.rs"]
     );
 }
@@ -19,7 +19,11 @@ fn unstaging_a_rename_resets_both_paths() {
 #[test]
 fn stages_a_file_by_path() {
     assert_eq!(
-        git_args(&WorkingTreeAction::Stage("src/a b.rs".to_string())).unwrap(),
-        ["add", "--", "src/a b.rs"]
+        git_args(&WorkingTreeAction::Stage(vec![
+            "src/a b.rs".to_string(),
+            "c".to_string()
+        ]))
+        .unwrap(),
+        ["add", "--", "src/a b.rs", "c"]
     );
 }

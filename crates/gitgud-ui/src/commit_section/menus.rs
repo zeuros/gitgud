@@ -24,7 +24,8 @@ pub struct Confirmation {
     pub title: String,
     pub message: String,
     pub button_label: String,
-    pub args: Vec<String>,
+    /// The git commands, run one after the other.
+    pub steps: Vec<Vec<String>>,
     pub refresh: Refresh,
 }
 
@@ -60,8 +61,10 @@ pub fn show_confirmation(ui: &egui::Ui, view: &mut ViewContext) {
 
     ui.data_mut(|data| data.remove::<Confirmation>(pending_id));
     if is_confirmed {
-        let arg_refs: Vec<&str> = pending.args.iter().map(String::as_str).collect();
-        view.git(&arg_refs, pending.refresh);
+        view.actions.push(UiAction::GitSteps {
+            steps: pending.steps,
+            refresh: pending.refresh,
+        });
     }
 }
 
@@ -81,41 +84,62 @@ pub fn copy(ui: &egui::Ui, view: &mut ViewContext, text: String, what: &str) {
     view.toasts.push(Toast::success(format!("{what} copied")));
 }
 
-/// A working tree file's menu: stage or unstage, discard, ignore, open and copy its path.
+/// The working tree files' menu: stage or unstage, discard, ignore, open and copy the path; it acts on all `files`.
 pub fn working_tree_file_menu(
     response: &egui::Response,
     repo: &Repo,
-    file: &WorkingDirectoryFileChange,
+    files: &[&WorkingDirectoryFileChange],
     list: FileList,
     view: &mut ViewContext,
 ) {
+    let Some(&file) = files.first() else {
+        return;
+    };
+    let is_single = files.len() == 1;
     response.context_menu(|ui| {
         let file_name = file_name(&file.path);
-        let (label, args) = match list {
-            FileList::Conflicted => ("Mark resolved", vec!["add", "--", &file.path]),
-            FileList::Unstaged => ("Stage", vec!["add", "--", &file.path]),
-            FileList::Staged => {
-                let mut args = vec!["reset", "-q", "--", file.path.as_str()];
-                args.extend(file.old_path.as_deref());
-                ("Unstage", args)
-            }
+        let (verb, args) = match list {
+            FileList::Conflicted => ("Mark resolved", "add"),
+            FileList::Unstaged => ("Stage", "add"),
+            FileList::Staged => ("Unstage", "reset"),
         };
-        if menu::button(ui, label).clicked() {
-            view.git(&args, Refresh::Status);
+        let label = if is_single {
+            verb.to_string()
+        } else {
+            format!("{verb} {} files", files.len())
+        };
+        if menu::button(ui, &label).clicked() {
+            let mut git_args = if args == "add" {
+                vec!["add", "--"]
+            } else {
+                vec!["reset", "-q", "--"]
+            };
+            for file in files {
+                git_args.push(file.path.as_str());
+                if list == FileList::Staged {
+                    git_args.extend(file.old_path.as_deref());
+                }
+            }
+            view.git(&git_args, Refresh::Status);
         }
         if list == FileList::Unstaged && menu::button(ui, "Discard changes…").clicked() {
+            let what = if is_single {
+                file_name.to_string()
+            } else {
+                format!("{} files", files.len())
+            };
             ask_confirmation(
                 ui.ctx(),
                 Confirmation {
-                    title: format!("Discard changes to {file_name}?"),
+                    title: format!("Discard changes to {what}?"),
                     message: "The changes not staged are lost: this can't be undone.".into(),
                     button_label: "Discard".into(),
-                    args: discard_args(file),
+                    steps: discard_steps(files),
                     refresh: Refresh::Status,
                 },
             );
         }
-        if file.kind == FileStatusKind::Untracked {
+        if is_single && file.kind == FileStatusKind::Untracked {
             menu::submenu(ui, "Ignore", |ui| {
                 for (label, pattern) in ignore_patterns(&file.path) {
                     if menu::button(ui, label).clicked() {
@@ -123,6 +147,9 @@ pub fn working_tree_file_menu(
                     }
                 }
             });
+        }
+        if !is_single {
+            return;
         }
         ui.separator();
 
@@ -170,9 +197,11 @@ pub fn committed_file_menu(
                              Uncommitted changes to it are lost."
                         ),
                         button_label: "Restore".into(),
-                        args: ["checkout", &file.commitish, "--", &file.path]
-                            .map(String::from)
-                            .to_vec(),
+                        steps: vec![
+                            ["checkout", &file.commitish, "--", &file.path]
+                                .map(String::from)
+                                .to_vec(),
+                        ],
                         refresh: Refresh::Status,
                     },
                 );
@@ -217,14 +246,33 @@ fn file_name(path: &str) -> &str {
     path.rsplit_once('/').map_or(path, |(_, name)| name)
 }
 
-/// Restores an unstaged file from the index, or deletes it when untracked.
-fn discard_args(file: &WorkingDirectoryFileChange) -> Vec<String> {
-    let args: &[&str] = if file.kind == FileStatusKind::Untracked {
-        &["clean", "-f", "--", &file.path]
-    } else {
-        &["checkout", "--", &file.path]
+/// Restores unstaged files from the index and deletes the untracked ones.
+fn discard_steps(files: &[&WorkingDirectoryFileChange]) -> Vec<Vec<String>> {
+    let (untracked, tracked): (Vec<_>, Vec<_>) = files
+        .iter()
+        .partition(|file| file.kind == FileStatusKind::Untracked);
+    let step = |command: &[&str], files: &[&&WorkingDirectoryFileChange]| {
+        let paths = files.iter().map(|file| file.path.clone());
+        command
+            .iter()
+            .map(|word| word.to_string())
+            .chain(paths)
+            .collect::<Vec<_>>()
     };
-    args.iter().map(|arg| arg.to_string()).collect()
+    let mut steps = Vec::new();
+    if !tracked.is_empty() {
+        steps.push(step(
+            &["checkout", "--"],
+            &tracked.iter().collect::<Vec<_>>(),
+        ));
+    }
+    if !untracked.is_empty() {
+        steps.push(step(
+            &["clean", "-f", "--"],
+            &untracked.iter().collect::<Vec<_>>(),
+        ));
+    }
+    steps
 }
 
 /// The `.gitignore` patterns offered for an untracked file: itself, its extension, its folder.

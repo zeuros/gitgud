@@ -228,6 +228,10 @@ pub struct FilesResponse {
     pub button_clicked: Option<usize>,
     /// The drawn file rows' responses, for their context menus.
     pub rows: Vec<(usize, egui::Response)>,
+    /// The files in display order, whatever the list or tree order of the entries.
+    pub visible_files: Vec<usize>,
+    /// The modifier keys held when a row was clicked.
+    pub modifiers: Modifiers,
 }
 
 /// A small button switching between the list and the tree.
@@ -310,7 +314,7 @@ pub fn show_files(
     id_salt: &str,
     entries: &[FileEntry],
     view: &mut FileListView,
-    selected_path: Option<&str>,
+    selected_paths: &[&str],
     button: Option<(&str, &str)>,
 ) -> FilesResponse {
     let visible: Vec<Visible> = if view.is_tree {
@@ -382,7 +386,7 @@ pub fn show_files(
                             entry.path,
                             entry.old_path,
                             entry.icon,
-                            selected_path == Some(entry.path),
+                            selected_paths.contains(&entry.path),
                             button,
                             *tree_depth,
                         );
@@ -391,6 +395,7 @@ pub fn show_files(
                         }
                         if row.clicked {
                             response.clicked = Some(*index);
+                            response.modifiers = ui.input(|input| input.modifiers);
                         }
                         response.rows.push((*index, row.response));
                     }
@@ -399,20 +404,21 @@ pub fn show_files(
         },
     );
 
+    response.visible_files = visible
+        .iter()
+        .filter_map(|row| match row {
+            Visible::File { index, .. } => Some(*index),
+            Visible::Folder { .. } => None,
+        })
+        .collect();
     if response.clicked.is_none()
         && ui.rect_contains_pointer(area.inner_rect)
         && ui.memory(|memory| memory.focused().is_none())
     {
-        let files: Vec<usize> = visible
-            .iter()
-            .filter_map(|row| match row {
-                Visible::File { index, .. } => Some(*index),
-                Visible::Folder { .. } => None,
-            })
-            .collect();
+        let files = &response.visible_files;
         let current = files
             .iter()
-            .position(|index| Some(entries[*index].path) == selected_path);
+            .position(|index| selected_paths.last() == Some(&entries[*index].path));
         let step = ui.input_mut(|input| {
             if input.consume_key(Modifiers::NONE, Key::ArrowDown) {
                 Some(1)
@@ -425,6 +431,7 @@ pub fn show_files(
         if let Some(step) = step {
             response.clicked =
                 next_file_position(current, step, files.len()).map(|position| files[position]);
+            response.modifiers = Modifiers::NONE;
         }
     }
     response
@@ -464,7 +471,14 @@ pub fn committed_files<'a>(
             icon: committed_icon(&file.status),
         })
         .collect();
-    let response = show_files(ui, "committed_files", &entries, view, selected_path, None);
+    let response = show_files(
+        ui,
+        "committed_files",
+        &entries,
+        view,
+        selected_path.as_slice(),
+        None,
+    );
     for (index, row_response) in &response.rows {
         row_menu(row_response, &files[*index]);
     }

@@ -3,6 +3,8 @@
 use egui::RichText;
 use gitgud_git::status::{WorkDirStatus, WorkingDirectoryFileChange};
 
+pub mod selection;
+use selection::{Click, Selection};
 use super::file_list::{FileEntry, FileListView, show_files, view_toggle, working_tree_icon};
 use crate::splitter::{self, Side};
 use crate::theme;
@@ -21,10 +23,11 @@ pub enum WorkingTreeAction {
     Select {
         path: String,
         list: FileList,
+        click: Click,
     },
-    /// Stages a file: a conflicted file is marked resolved.
-    Stage(String),
-    Unstage(WorkingDirectoryFileChange),
+    /// Stages files: conflicted ones are marked resolved.
+    Stage(Vec<String>),
+    Unstage(Vec<WorkingDirectoryFileChange>),
     StageAll,
     UnstageAll,
 }
@@ -33,11 +36,18 @@ pub enum WorkingTreeAction {
 pub fn git_args(action: &WorkingTreeAction) -> Option<Vec<String>> {
     let args: Vec<&str> = match action {
         WorkingTreeAction::Select { .. } => return None,
-        WorkingTreeAction::Stage(path) => vec!["add", "--", path],
+        WorkingTreeAction::Stage(paths) => {
+            let mut args = vec!["add", "--"];
+            args.extend(paths.iter().map(String::as_str));
+            args
+        }
         // A rename's old path is staged as deleted: both go back.
-        WorkingTreeAction::Unstage(file) => {
-            let mut args = vec!["reset", "-q", "--", file.path.as_str()];
-            args.extend(file.old_path.as_deref());
+        WorkingTreeAction::Unstage(files) => {
+            let mut args = vec!["reset", "-q", "--"];
+            for file in files {
+                args.push(file.path.as_str());
+                args.extend(file.old_path.as_deref());
+            }
             args
         }
         WorkingTreeAction::StageAll => vec!["add", "--all"],
@@ -72,7 +82,7 @@ fn file_rows(
     ui: &mut egui::Ui,
     files: &[WorkingDirectoryFileChange],
     list: FileList,
-    selected_path: Option<&str>,
+    selection: Option<&Selection>,
     view: &mut FileListView,
     actions: &mut Vec<WorkingTreeAction>,
     row_menu: &mut RowMenu,
@@ -90,29 +100,56 @@ fn file_rows(
             icon: working_tree_icon(file.kind),
         })
         .collect();
+    let selected_paths = selection
+        .map(|selected| selected.paths_in(list))
+        .unwrap_or_default();
+    // A row inside the selection acts for all of it, another row for itself.
+    let targets = |index: usize| -> Vec<&WorkingDirectoryFileChange> {
+        if selected_paths.contains(&files[index].path.as_str()) {
+            let selected = files
+                .iter()
+                .filter(|file| selected_paths.contains(&file.path.as_str()));
+            selected.collect()
+        } else {
+            vec![&files[index]]
+        }
+    };
     let id_salt = format!("working_tree_files_{}", list as u8);
-    let response = show_files(ui, &id_salt, &entries, view, selected_path, Some(button));
+    let response = show_files(ui, &id_salt, &entries, view, &selected_paths, Some(button));
     for (index, row_response) in &response.rows {
-        row_menu(row_response, &files[*index], list);
+        row_menu(row_response, &targets(*index), list);
     }
-    if let Some(file) = response.button_clicked.map(|index| &files[index]) {
+    if let Some(index) = response.button_clicked {
+        let targets = targets(index);
         actions.push(match list {
             FileList::Conflicted | FileList::Unstaged => {
-                WorkingTreeAction::Stage(file.path.clone())
+                WorkingTreeAction::Stage(targets.iter().map(|file| file.path.clone()).collect())
             }
-            FileList::Staged => WorkingTreeAction::Unstage(file.clone()),
+            FileList::Staged => WorkingTreeAction::Unstage(targets.into_iter().cloned().collect()),
         });
     }
     if let Some(file) = response.clicked.map(|index| &files[index]) {
+        let visible_paths: Vec<&str> = response
+            .visible_files
+            .iter()
+            .map(|index| files[*index].path.as_str())
+            .collect();
         actions.push(WorkingTreeAction::Select {
             path: file.path.clone(),
             list,
+            click: selection::click_kind(
+                response.modifiers,
+                selection,
+                list,
+                &visible_paths,
+                &file.path,
+            ),
         });
     }
 }
 
-/// Draws a file row's context menu from its response.
-pub type RowMenu<'a> = dyn FnMut(&egui::Response, &WorkingDirectoryFileChange, FileList) + 'a;
+/// Draws a file row's context menu from its response; it acts on the files given.
+pub type RowMenu<'a> = dyn FnMut(&egui::Response, &[&WorkingDirectoryFileChange], FileList) + 'a;
 
 fn panel_frame() -> egui::Frame {
     egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 4))
@@ -122,18 +159,13 @@ fn panel_frame() -> egui::Frame {
 pub fn show(
     ui: &mut egui::Ui,
     status: &WorkDirStatus,
-    selected: Option<(&str, FileList)>,
+    selection: Option<&Selection>,
     view: &mut FileListView,
     row_menu: &mut RowMenu,
     form: impl FnOnce(&mut egui::Ui),
 ) -> Vec<WorkingTreeAction> {
     let palette = theme::palette(ui);
     let mut actions = Vec::new();
-    let selected_in = |list: FileList| {
-        selected
-            .filter(|(_, selected_list)| *selected_list == list)
-            .map(|(path, _)| path)
-    };
 
     if !status.conflicted.is_empty() {
         let conflicted = egui::Panel::top("conflicted_files")
@@ -158,7 +190,7 @@ pub fn show(
                     ui,
                     &status.conflicted,
                     FileList::Conflicted,
-                    selected_in(FileList::Conflicted),
+                    selection,
                     view,
                     &mut actions,
                     row_menu,
@@ -195,7 +227,7 @@ pub fn show(
                 ui,
                 &status.unstaged,
                 FileList::Unstaged,
-                selected_in(FileList::Unstaged),
+                selection,
                 view,
                 &mut actions,
                 row_menu,
@@ -217,7 +249,7 @@ pub fn show(
                 ui,
                 &status.staged,
                 FileList::Staged,
-                selected_in(FileList::Staged),
+                selection,
                 view,
                 &mut actions,
                 row_menu,

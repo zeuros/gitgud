@@ -38,6 +38,8 @@ pub enum SelectedFile {
 #[derive(Default)]
 pub struct CommitSection {
     pub selected_file: Option<SelectedFile>,
+    /// The working tree files selected, one or more of a list; a single one is `selected_file`.
+    working_selection: Option<working_tree::selection::Selection>,
     /// List or tree, and the collapsed folders, of every file list.
     file_list_view: file_list::FileListView,
     /// Each repository's commit form.
@@ -154,6 +156,7 @@ impl CommitSection {
         let (repo_id, shas) = &self.selection_owner;
         if *repo_id != repo.id || *shas != repo.selected_commit_shas {
             self.selected_file = None;
+            self.working_selection = None;
             self.selection_owner = (repo.id.clone(), repo.selected_commit_shas.clone());
         }
     }
@@ -210,18 +213,24 @@ fn show_working_tree(
         has_head: head_sha.is_some(),
         is_amending: draft.is_amending,
     };
-    let selected = match &state.selected_file {
-        Some(SelectedFile::WorkingTree { path, list }) => Some((path.as_str(), *list)),
-        _ => None,
-    };
+    // A diff closed elsewhere (Esc) leaves nothing selected.
+    if let Some(single) = state
+        .working_selection
+        .as_ref()
+        .and_then(|selection| selection.single_path().map(|path| (selection.list, path)))
+        && !matches!(&state.selected_file,
+            Some(SelectedFile::WorkingTree { path, list }) if (*list, path.as_str()) == single)
+    {
+        state.working_selection = None;
+    }
     let mut form = commit_form::FormResponse::default();
-    let mut row_menu = |response: &egui::Response, file: &_, list| {
-        menus::working_tree_file_menu(response, repo, file, list, view);
+    let mut row_menu = |response: &egui::Response, files: &[&_], list| {
+        menus::working_tree_file_menu(response, repo, files, list, view);
     };
     let actions = working_tree::show(
         ui,
         status,
-        selected,
+        state.working_selection.as_ref(),
         &mut state.file_list_view,
         &mut row_menu,
         |ui| {
@@ -245,13 +254,22 @@ fn show_working_tree(
     }
     for action in actions {
         match action {
-            WorkingTreeAction::Select { path, list } => {
-                // Clicking the file already shown closes its diff.
-                let is_shown = matches!(&state.selected_file,
-                    Some(SelectedFile::WorkingTree { path: shown_path, list: shown_list })
-                        if *shown_path == path && *shown_list == list);
-                state.selected_file =
-                    (!is_shown).then_some(SelectedFile::WorkingTree { path, list });
+            WorkingTreeAction::Select { path, list, click } => {
+                state.working_selection = working_tree::selection::clicked(
+                    state.working_selection.as_ref(),
+                    list,
+                    &path,
+                    click,
+                );
+                // One file shows its diff, several or none close it.
+                state.selected_file = state.working_selection.as_ref().and_then(|selection| {
+                    selection
+                        .single_path()
+                        .map(|path| SelectedFile::WorkingTree {
+                            path: path.to_string(),
+                            list,
+                        })
+                });
             }
             action => {
                 if let Some(args) = working_tree::git_args(&action) {
