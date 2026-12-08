@@ -133,6 +133,9 @@ pub fn show(
     } = &file
     {
         merge_editor::show(ui, &mut state.merge_editor, view, path);
+        if escape_closes(ui) {
+            *selected_file = None;
+        }
         return;
     }
     if state.tool_file.as_ref() != Some(&file) {
@@ -209,6 +212,13 @@ fn load(
     }
 }
 
+/// Esc closes the editor unless a popup is open or text is being typed.
+fn escape_closes(ui: &egui::Ui) -> bool {
+    ui.input(|input| input.key_pressed(Key::Escape))
+        && !ui.ctx().egui_wants_keyboard_input()
+        && !egui::Popup::is_any_open(ui.ctx())
+}
+
 /// The path, the diff view and tool toggles, and the close button; returns whether it was closed.
 fn header(
     ui: &mut egui::Ui,
@@ -219,9 +229,7 @@ fn header(
     diff_view: DiffView,
 ) -> bool {
     let palette = theme::palette(ui);
-    let mut close = ui.input(|input| input.key_pressed(Key::Escape))
-        && ui.memory(|memory| memory.focused().is_none())
-        && !egui::Popup::is_any_open(ui.ctx());
+    let mut close = escape_closes(ui);
     egui::Frame::new()
         .fill(palette.chrome)
         .inner_margin(egui::Margin::symmetric(8, 4))
