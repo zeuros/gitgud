@@ -42,8 +42,10 @@ fn names_the_lines_discarded() {
 
 #[test]
 fn discarding_an_added_blank_line_removes_only_that_line() {
-    let index_text = "pub mod selection;\nuse selection::{Click, Selection};\nuse super::file_list;\n";
-    let working_text = "pub mod selection;\n\nuse selection::{Click, Selection};\n\nuse super::file_list;\n";
+    let index_text =
+        "pub mod selection;\nuse selection::{Click, Selection};\nuse super::file_list;\n";
+    let working_text =
+        "pub mod selection;\n\nuse selection::{Click, Selection};\n\nuse super::file_list;\n";
     let dir = tempfile::tempdir().unwrap();
     let git = gitgud_git::Git::new(dir.path());
     git.run(&["init", "-q"]).unwrap();

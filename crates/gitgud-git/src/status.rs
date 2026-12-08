@@ -1,5 +1,7 @@
 //! The working tree's changes, from `git status --porcelain=v2`.
 
+use std::collections::BTreeMap;
+
 use crate::{Error, Git, Result};
 
 /// What happened to a file, as the app shows it.
@@ -58,6 +60,8 @@ pub struct WorkDirStatus {
     pub unstaged: Vec<WorkingDirectoryFileChange>,
     pub staged: Vec<WorkingDirectoryFileChange>,
     pub conflicted: Vec<WorkingDirectoryFileChange>,
+    /// Each changed path's blob in the index: changes when more of the file is staged, though the lists don't.
+    pub index_blob_ids: BTreeMap<String, String>,
 }
 
 impl WorkDirStatus {
@@ -90,16 +94,22 @@ pub fn parse_status(output: &str) -> Result<WorkDirStatus> {
         let (entry_type, rest) = entry.split_once(' ').ok_or_else(malformed)?;
         match entry_type {
             "1" => {
-                let (xy, path) = code_and_path(rest, 8).ok_or_else(malformed)?;
+                let (xy, index_blob_id, path) = code_and_path(rest, 8).ok_or_else(malformed)?;
+                status
+                    .index_blob_ids
+                    .insert(path.to_string(), index_blob_id.to_string());
                 push_changes(&mut status, xy, path, None);
             }
             "2" => {
-                let (xy, path) = code_and_path(rest, 9).ok_or_else(malformed)?;
+                let (xy, index_blob_id, path) = code_and_path(rest, 9).ok_or_else(malformed)?;
+                status
+                    .index_blob_ids
+                    .insert(path.to_string(), index_blob_id.to_string());
                 let old_path = entries.next().ok_or_else(malformed)?;
                 push_changes(&mut status, xy, path, Some(old_path));
             }
             "u" => {
-                let (xy, path) = code_and_path(rest, 10).ok_or_else(malformed)?;
+                let (xy, _, path) = code_and_path(rest, 10).ok_or_else(malformed)?;
                 status.conflicted.push(WorkingDirectoryFileChange {
                     path: path.to_string(),
                     kind: FileStatusKind::Conflicted,
@@ -124,13 +134,13 @@ pub fn parse_status(output: &str) -> Result<WorkDirStatus> {
     Ok(status)
 }
 
-/// The XY code and the path of an entry with `field_count` space-separated fields, the path last.
-fn code_and_path(entry: &str, field_count: usize) -> Option<(&str, &str)> {
+/// The XY code, the index's blob id and the path of an entry with `field_count` space-separated fields, the path last.
+fn code_and_path(entry: &str, field_count: usize) -> Option<(&str, &str, &str)> {
     let fields: Vec<&str> = entry.splitn(field_count, ' ').collect();
     if fields.len() != field_count {
         return None;
     }
-    Some((fields[0], fields[field_count - 1]))
+    Some((fields[0], fields[6], fields[field_count - 1]))
 }
 
 fn push_changes(status: &mut WorkDirStatus, xy: &str, path: &str, old_path: Option<&str>) {

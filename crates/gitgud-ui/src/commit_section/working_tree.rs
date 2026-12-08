@@ -4,10 +4,10 @@ use egui::RichText;
 use gitgud_git::status::{WorkDirStatus, WorkingDirectoryFileChange};
 
 pub mod selection;
-use selection::{Click, Selection};
 use super::file_list::{FileEntry, FileListView, show_files, view_toggle, working_tree_icon};
 use crate::splitter::{self, Side};
 use crate::theme;
+use selection::{Click, Selection};
 
 /// Which list a file is in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
