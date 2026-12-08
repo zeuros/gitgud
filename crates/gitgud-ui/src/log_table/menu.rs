@@ -20,7 +20,11 @@ use crate::menu;
 
 /// Opens the row's menu on a right click; `sha` is the row's commit, or the working tree's row.
 pub fn commit_menu(response: &egui::Response, repo: &Repo, sha: &str, view: &mut ViewContext) {
-    if sha == INDEX_ROW_SHA || repo.stash_shown_at(sha).is_some() {
+    if sha == INDEX_ROW_SHA {
+        return;
+    }
+    if let Some(stash) = repo.stash_shown_at(sha) {
+        crate::left_panel::menus::stash_menu(response, stash, view);
         return;
     }
     response.context_menu(|ui| {

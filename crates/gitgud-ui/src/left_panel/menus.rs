@@ -43,7 +43,18 @@ pub fn row_menu(response: &egui::Response, node: &Node, view: &mut ViewContext) 
     let Some(repo) = view.repos.current() else {
         return;
     };
-    let entries = tidy_separators(entries(node, repo));
+    let entries = entries(node, repo);
+    show_menu(response, entries, view);
+}
+
+/// Opens a stash's menu on a right click, as its row in the left panel does.
+pub fn stash_menu(response: &egui::Response, stash: &Stash, view: &mut ViewContext) {
+    show_confirmation(&response.ctx, view);
+    show_menu(response, stash_entries(stash), view);
+}
+
+fn show_menu(response: &egui::Response, entries: Vec<Entry>, view: &mut ViewContext) {
+    let entries = tidy_separators(entries);
     if entries.is_empty() {
         return;
     }
