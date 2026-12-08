@@ -6,7 +6,8 @@ use std::path::PathBuf;
 
 use egui::epaint::{QuadraticBezierShape, RectShape};
 use egui::{
-    Align2, Color32, FontFamily, FontId, Painter, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2,
+    Align2, Color32, FontFamily, FontId, Id, Painter, Pos2, Rect, Shape, Stroke, TextureHandle,
+    TextureOptions, Vec2, pos2, vec2,
 };
 use gitgud_core::graph::{Edge, GraphLayout, MainTip, layout_graph};
 use gitgud_core::repos::{INDEX_ROW_SHA, Repo};
@@ -25,6 +26,8 @@ pub const EDGE_WIDTH: f32 = 2.0;
 /// The picture inside a commit's node, clipped by the node's circle.
 const AVATAR_SHARE: f32 = 0.91;
 const LANE_COLOR_COUNT: usize = 7;
+/// A stash's node: a chest in a dashed frame, white on transparent, tinted with its lane's color.
+const STASH_IMAGE: &[u8] = include_bytes!("../../assets/images/stash-chest.png");
 
 /// The color of `lane`: `base` hue-rotated by `lane / 7` of a turn, so neighbor lanes differ.
 pub fn lane_color(lane: usize, base: Color32) -> Color32 {
@@ -160,6 +163,7 @@ impl GraphCache {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum NodeKind<'a> {
     WorkingTree,
+    Stash,
     Merge,
     Commit {
         author: &'a CommitIdentity,
@@ -167,10 +171,11 @@ pub enum NodeKind<'a> {
     },
 }
 
-/// The node of `commit`, the working tree's without one.
-pub fn node_kind(commit: Option<&Commit>) -> NodeKind<'_> {
+/// The node of `commit`, the working tree's without one; `is_stash` when the commit is a stash's index commit.
+pub fn node_kind(commit: Option<&Commit>, is_stash: bool) -> NodeKind<'_> {
     match commit {
         None => NodeKind::WorkingTree,
+        Some(_) if is_stash => NodeKind::Stash,
         Some(commit) if commit.parent_shas.len() > 1 => NodeKind::Merge,
         Some(commit) => NodeKind::Commit {
             author: &commit.author,
@@ -185,10 +190,11 @@ pub fn draw(
     origin: Pos2,
     layout: &GraphLayout,
     rows: Range<usize>,
-    commits: &[Commit],
-    first_commit_row: usize,
+    repo: &Repo,
     palette: &Palette,
 ) {
+    let commits = &repo.data().logs;
+    let first_commit_row = super::first_commit_row(repo);
     let lane_base = palette.lane_base;
     let offset = origin.to_vec2();
     let faded = |color: Color32, other_tree: bool| {
@@ -218,13 +224,9 @@ pub fn draw(
         };
         let center = pos2(lane_x(graph_row.lane), row_y(row)) + offset;
         let color = faded(lane_color(graph_row.lane, lane_base), graph_row.other_tree);
-        draw_node(
-            painter,
-            center,
-            node_kind(super::commit_at_row(commits, first_commit_row, row)),
-            color,
-            palette,
-        );
+        let commit = super::commit_at_row(commits, first_commit_row, row);
+        let is_stash = commit.is_some_and(|commit| repo.stash_shown_at(&commit.sha).is_some());
+        draw_node(painter, center, node_kind(commit, is_stash), color, palette);
     }
 }
 
@@ -253,8 +255,14 @@ fn edge_points(segments: &[EdgeSegment], offset: Vec2) -> Vec<Pos2> {
 
 fn draw_node(painter: &Painter, center: Pos2, kind: NodeKind, color: Color32, palette: &Palette) {
     let node_rect = Rect::from_center_size(center, Vec2::splat(NODE_DIAMETER));
+    if kind == NodeKind::Stash {
+        let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+        painter.image(stash_texture(painter.ctx()).id(), node_rect, uv, color);
+        return;
+    }
     painter.add(palette.node_shadow.as_shape(node_rect, NODE_RADIUS));
     match kind {
+        NodeKind::Stash => {}
         NodeKind::WorkingTree => {
             painter.circle_filled(center, NODE_RADIUS - 1.0, palette.background);
             let circle: Vec<Pos2> = (0..=48)
@@ -303,6 +311,22 @@ fn draw_node(painter: &Painter, center: Pos2, kind: NodeKind, color: Color32, pa
             }
         }
     }
+}
+
+/// The stash node's picture, decoded once per context.
+fn stash_texture(ctx: &egui::Context) -> TextureHandle {
+    let id = Id::unique("stash_texture");
+    if let Some(texture) = ctx.data(|data| data.get_temp::<TextureHandle>(id)) {
+        return texture;
+    }
+    let rgba = image::load_from_memory(STASH_IMAGE)
+        .expect("the stash picture is a valid PNG")
+        .to_rgba8();
+    let size = [rgba.width() as usize, rgba.height() as usize];
+    let image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+    let texture = ctx.load_texture("stash", image, TextureOptions::LINEAR);
+    ctx.data_mut(|data| data.insert_temp(id, texture.clone()));
+    texture
 }
 
 /// The corner radius that makes a square of `half_side` look clipped by the node's circle: its corners touch it.
