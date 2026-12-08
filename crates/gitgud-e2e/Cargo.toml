@@ -1,0 +1,17 @@
+[package]
+name = "gitgud-e2e"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gitgud-core.workspace = true
+gitgud-git = { workspace = true, features = ["test-support"] }
+gitgud-ui.workspace = true
+egui = { workspace = true, features = ["default_fonts"] }
+egui_kittest = "0.37"
+tempfile = "3"
+
+[lints]
+workspace = true

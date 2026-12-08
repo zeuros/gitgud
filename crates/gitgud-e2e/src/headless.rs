@@ -1,0 +1,173 @@
+//! The driver on `egui_kittest`: the real app in-process, read and clicked through AccessKit, without a window.
+
+use std::path::Path;
+use std::sync::{Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use gitgud_core::persistence::{JsonFile, override_config_dir};
+use gitgud_core::repos::{SavedRepo, SavedRepos};
+use gitgud_ui::app::App;
+
+use crate::driver::Driver;
+
+/// The config dir is process-wide: one headless app at a time.
+static APP_LOCK: Mutex<()> = Mutex::new(());
+
+pub struct Headless {
+    harness: Harness<'static, Option<App>>,
+    _config_dir: tempfile::TempDir,
+    _lock: MutexGuard<'static, ()>,
+}
+
+impl Headless {
+    /// The app on an empty config dir, with the repository at `repo_path` open.
+    pub fn open(repo_path: &Path) -> Self {
+        let lock = APP_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let config_dir = tempfile::tempdir().unwrap();
+        override_config_dir(Some(config_dir.path().to_path_buf()));
+        let saved = SavedRepos {
+            repos: vec![SavedRepo {
+                id: repo_path.to_path_buf(),
+                name: "demo".to_owned(),
+                ..SavedRepo::default()
+            }],
+            selected_repo_id: Some(repo_path.to_path_buf()),
+            ..SavedRepos::default()
+        };
+        JsonFile::in_config_dir("repos.json")
+            .unwrap()
+            .save(&saved)
+            .unwrap();
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(1280.0, 800.0))
+            .build_ui_state(
+                |ui, app: &mut Option<App>| {
+                    let app = app.get_or_insert_with(|| {
+                        gitgud_ui::fonts::install(ui.ctx());
+                        App::new(ui.ctx())
+                    });
+                    app.show(ui);
+                },
+                None,
+            );
+        harness.run_steps(2);
+        Self {
+            harness,
+            _config_dir: config_dir,
+            _lock: lock,
+        }
+    }
+
+    /// The widget named `label`: an exact name first, else the first one containing it.
+    fn widget<'a>(&'a self, label: &'a str) -> egui_kittest::Node<'a> {
+        let exact = self.harness.query_all_by_label(label).next();
+        let found = exact.or_else(|| {
+            self.harness
+                .query_all(egui_kittest::kittest::by().label_contains(label))
+                .next()
+        });
+        found.unwrap_or_else(|| panic!("no widget labelled `{label}`"))
+    }
+
+    fn settle(&mut self) {
+        self.harness.run_steps(3);
+    }
+
+    /// Every labelled widget now showing, one per line: what a scenario can click.
+    pub fn dump_labels(&mut self) -> String {
+        self.harness.run_steps(1);
+        let mut lines = Vec::new();
+        for node in self.harness.root().query_all(egui_kittest::kittest::by()) {
+            let node = node.accesskit_node();
+            lines.push(format!("{:?} {:?}", node.role(), node.label()));
+        }
+        lines.join("\n")
+    }
+}
+
+impl Drop for Headless {
+    fn drop(&mut self) {
+        override_config_dir(None);
+    }
+}
+
+impl Driver for Headless {
+    fn click(&mut self, label: &str) {
+        self.widget(label).click();
+        self.settle();
+    }
+
+    fn double_click(&mut self, label: &str) {
+        self.widget(label).click();
+        self.harness.run_steps(1);
+        self.widget(label).click();
+        self.settle();
+    }
+
+    fn right_click(&mut self, label: &str) {
+        self.widget(label).click_secondary();
+        self.settle();
+    }
+
+    fn type_into(&mut self, label: &str, text: &str) {
+        let field = self.widget(label);
+        field.focus();
+        field.type_text(text);
+        self.settle();
+    }
+
+    fn press(&mut self, keys: &str) {
+        let (modifiers, key) = parse_keys(keys);
+        self.harness.key_press_modifiers(modifiers, key);
+        self.settle();
+    }
+
+    fn count(&mut self, label: &str) -> usize {
+        self.harness.run_steps(1);
+        self.harness.query_all_by_label(label).count()
+    }
+
+    fn wait_for(
+        &mut self,
+        what: &str,
+        timeout: Duration,
+        condition: &mut dyn FnMut(&mut Self) -> bool,
+    ) {
+        let started = Instant::now();
+        while !condition(self) {
+            assert!(started.elapsed() < timeout, "timed out waiting for {what}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    fn beat(&mut self) {
+        self.settle();
+    }
+}
+
+/// `ctrl+shift+p` → modifiers and key; `ctrl` is the platform's command key.
+pub fn parse_keys(keys: &str) -> (egui::Modifiers, egui::Key) {
+    let mut modifiers = egui::Modifiers::NONE;
+    let mut key = None;
+    for part in keys.split('+') {
+        match part.to_ascii_lowercase().as_str() {
+            "ctrl" | "cmd" => modifiers |= egui::Modifiers::COMMAND,
+            "shift" => modifiers |= egui::Modifiers::SHIFT,
+            "alt" => modifiers |= egui::Modifiers::ALT,
+            _ => {
+                key = Some(
+                    egui::Key::from_name(part)
+                        .unwrap_or_else(|| panic!("unknown key `{part}` in `{keys}`")),
+                )
+            }
+        }
+    }
+    (
+        modifiers,
+        key.unwrap_or_else(|| panic!("no key in `{keys}`")),
+    )
+}
