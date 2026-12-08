@@ -119,6 +119,24 @@ impl Driver for Headless {
         self.settle();
     }
 
+    fn click_with(&mut self, keys: &str, label: &str) {
+        self.settle();
+        let (modifiers, _) = parse_keys(&format!("{keys}+a"));
+        self.widget(label).click_modifiers(modifiers);
+        self.settle();
+    }
+
+    fn selected(&mut self) -> Vec<String> {
+        self.harness.run_steps(1);
+        self.harness
+            .query_all(
+                egui_kittest::kittest::by()
+                    .predicate(|node| node.toggled() == Some(egui::accesskit::Toggled::True)),
+            )
+            .filter_map(|node| node.accesskit_node().label())
+            .collect()
+    }
+
     fn double_click(&mut self, label: &str) {
         self.settle();
         self.widget(label).click();

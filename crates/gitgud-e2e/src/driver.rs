@@ -8,12 +8,16 @@ pub const DEFAULT_WAIT: Duration = Duration::from_secs(10);
 pub trait Driver: Sized {
     /// Clicks the widget labelled `label` (the exact label, else the first containing it); panics when none shows.
     fn click(&mut self, label: &str);
+    /// Clicks with modifiers held, as `ctrl` or `shift`.
+    fn click_with(&mut self, keys: &str, label: &str);
     fn double_click(&mut self, label: &str);
     fn right_click(&mut self, label: &str);
     /// Focuses the field labelled `label`, then types `text`.
     fn type_into(&mut self, label: &str, text: &str);
     /// A key with its modifiers, as `ctrl+shift+p` or `Escape`.
     fn press(&mut self, keys: &str);
+    /// The labels of the selected rows now, in display order.
+    fn selected(&mut self) -> Vec<String>;
     /// How many widgets have exactly the label `label` now.
     fn count(&mut self, label: &str) -> usize;
     /// Lets the app run (frames, worker threads) until `condition` holds; panics after `timeout`.
