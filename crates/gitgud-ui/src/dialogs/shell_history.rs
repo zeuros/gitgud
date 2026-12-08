@@ -20,47 +20,47 @@ impl ShellHistory {
         if records.is_empty() {
             ui.weak("No commands recorded yet.");
         }
-        egui::ScrollArea::vertical()
-            .max_height(420.0)
-            .auto_shrink([false, true])
-            .show_rows(
-                ui,
-                ui.text_style_height(&egui::TextStyle::Body) + 6.0,
-                records.len(),
-                |ui, rows| {
-                    for record in &records[rows] {
-                        ui.horizontal(|ui| {
-                            ui.weak(RichText::new(time_of_day(record)).monospace());
-                            let (icon, color, tooltip) = if record.success {
-                                (CHECK, palette.success, "Succeeded")
-                            } else {
-                                (fonts::CLOSE, palette.danger, "Failed")
-                            };
-                            ui.colored_label(color, icon).on_hover_text(tooltip);
-                            let command = command_line(record);
-                            let text = RichText::new(&command).monospace();
-                            let text = if record.success {
-                                text
-                            } else {
-                                text.color(palette.danger)
-                            };
-                            let label = ui
-                                .add(
-                                    egui::Label::new(text)
-                                        .truncate()
-                                        .sense(egui::Sense::click()),
-                                )
-                                .on_hover_text(format!(
-                                    "{command}\nin {}\nClick to copy",
-                                    record.cwd.display()
-                                ));
-                            if label.clicked() {
-                                ui.ctx().copy_text(command);
-                            }
-                        });
-                    }
-                },
-            );
+        crate::scrollbars::show_rows(
+            ui,
+            egui::ScrollArea::vertical()
+                .max_height(420.0)
+                .auto_shrink([false, true]),
+            ui.text_style_height(&egui::TextStyle::Body) + 6.0,
+            records.len(),
+            |ui, rows| {
+                for record in &records[rows] {
+                    ui.horizontal(|ui| {
+                        ui.weak(RichText::new(time_of_day(record)).monospace());
+                        let (icon, color, tooltip) = if record.success {
+                            (CHECK, palette.success, "Succeeded")
+                        } else {
+                            (fonts::CLOSE, palette.danger, "Failed")
+                        };
+                        ui.colored_label(color, icon).on_hover_text(tooltip);
+                        let command = command_line(record);
+                        let text = RichText::new(&command).monospace();
+                        let text = if record.success {
+                            text
+                        } else {
+                            text.color(palette.danger)
+                        };
+                        let label = ui
+                            .add(
+                                egui::Label::new(text)
+                                    .truncate()
+                                    .sense(egui::Sense::click()),
+                            )
+                            .on_hover_text(format!(
+                                "{command}\nin {}\nClick to copy",
+                                record.cwd.display()
+                            ));
+                        if label.clicked() {
+                            ui.ctx().copy_text(command);
+                        }
+                    });
+                }
+            },
+        );
         ui.add_space(8.0);
         let mut is_done = false;
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

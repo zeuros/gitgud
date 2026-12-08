@@ -230,16 +230,19 @@ fn toast_card(ui: &mut egui::Ui, palette: &theme::Palette, shown: &mut ShownToas
                 shown.is_detail_open = !shown.is_detail_open;
             }
             if shown.is_detail_open {
-                egui::ScrollArea::vertical()
-                    .id_salt(("toast_detail", shown.id))
-                    .max_height(DETAIL_MAX_HEIGHT)
-                    .show(ui, |ui| {
+                crate::scrollbars::show(
+                    ui,
+                    egui::ScrollArea::vertical()
+                        .id_salt(("toast_detail", shown.id))
+                        .max_height(DETAIL_MAX_HEIGHT),
+                    |ui| {
                         ui.add(
                             egui::Label::new(RichText::new(detail).monospace())
                                 .wrap()
                                 .selectable(true),
                         );
-                    });
+                    },
+                );
             }
         }
     });

@@ -151,17 +151,20 @@ pub fn show(
     let button_height = ui.spacing().interact_size.y + 4.0;
     let description_height =
         (ui.available_height() - button_height - ui.spacing().item_spacing.y).max(40.0);
-    let description = egui::ScrollArea::vertical()
-        .id_salt("commit_description")
-        .max_height(description_height)
-        .auto_shrink([false, true])
-        .show(ui, |ui| {
+    let description = crate::scrollbars::show(
+        ui,
+        egui::ScrollArea::vertical()
+            .id_salt("commit_description")
+            .max_height(description_height)
+            .auto_shrink([false, true]),
+        |ui| {
             ui.add_sized(
                 [ui.available_width(), description_height],
                 egui::TextEdit::multiline(&mut message.description).hint_text("Description"),
             )
-        })
-        .inner;
+        },
+    )
+    .inner;
 
     let label = if readiness.is_amending {
         "Amend last commit"

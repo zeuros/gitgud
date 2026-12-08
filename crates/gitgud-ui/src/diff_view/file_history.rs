@@ -110,15 +110,13 @@ pub fn show(
     }
 
     let mut clicked = None;
-    egui::ScrollArea::vertical()
-        .auto_shrink(false)
-        .show(ui, |ui| {
-            for entry in entries {
-                if show_entry(ui, entry, is_shown(entry, file), palette).clicked() {
-                    clicked = Some(entry.sha.clone());
-                }
+    crate::scrollbars::show(ui, egui::ScrollArea::vertical().auto_shrink(false), |ui| {
+        for entry in entries {
+            if show_entry(ui, entry, is_shown(entry, file), palette).clicked() {
+                clicked = Some(entry.sha.clone());
             }
-        });
+        }
+    });
     if let Some(sha) = clicked {
         select_in_log(view, repo, sha);
     }

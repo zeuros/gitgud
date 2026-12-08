@@ -9,6 +9,7 @@ pub mod editor;
 pub mod fonts;
 pub mod loader;
 pub mod menu;
+pub mod scrollbars;
 pub mod shortcuts;
 pub mod splitter;
 pub mod terminal;

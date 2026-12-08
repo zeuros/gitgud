@@ -73,17 +73,20 @@ impl InteractiveRebase {
 
         let entries = self.entries.as_mut().expect("loaded above");
         let mut moved = None;
-        egui::ScrollArea::vertical()
-            .max_height(420.0)
-            .auto_shrink([false, true])
-            .show(ui, |ui| {
+        crate::scrollbars::show(
+            ui,
+            egui::ScrollArea::vertical()
+                .max_height(420.0)
+                .auto_shrink([false, true]),
+            |ui| {
                 let entries_count = entries.len();
                 for (index, entry) in entries.iter_mut().enumerate() {
                     if let Some(move_to) = entry_row(ui, entry, index, entries_count) {
                         moved = Some(move_to);
                     }
                 }
-            });
+            },
+        );
         if let Some((from, to)) = moved {
             move_entry(entries, from, to);
         }

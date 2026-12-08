@@ -269,11 +269,13 @@ fn show_transcript(ui: &mut egui::Ui, feed: &mut TranscriptFeed, palette: &crate
     let hidden_count = entries.len().saturating_sub(feed.shown_entry_count);
     let mut toggled_tool_id = None;
     let mut shows_earlier = false;
-    egui::ScrollArea::vertical()
-        .id_salt("agent_transcript")
-        .auto_shrink(false)
-        .stick_to_bottom(true)
-        .show(ui, |ui| {
+    crate::scrollbars::show(
+        ui,
+        egui::ScrollArea::vertical()
+            .id_salt("agent_transcript")
+            .auto_shrink(false)
+            .stick_to_bottom(true),
+        |ui| {
             egui::Frame::new()
                 .inner_margin(egui::Margin::symmetric(12, 8))
                 .show(ui, |ui| {
@@ -344,7 +346,8 @@ fn show_transcript(ui: &mut egui::Ui, feed: &mut TranscriptFeed, palette: &crate
                         }
                     }
                 });
-        });
+        },
+    );
     if shows_earlier {
         feed.shown_entry_count += SHOWN_ENTRIES_STEP;
     }

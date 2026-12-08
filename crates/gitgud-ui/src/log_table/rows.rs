@@ -95,7 +95,7 @@ pub(super) fn show_rows(
 
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing = Vec2::ZERO;
-        scroll_area.show_rows(ui, ROW_HEIGHT, row_count, |ui, rows| {
+        crate::scrollbars::show_rows(ui, scroll_area, ROW_HEIGHT, row_count, |ui, rows| {
             let log_top = ui.max_rect().top() - rows.start as f32 * ROW_HEIGHT;
             let left = ui.max_rect().left();
             let row_width = widths.iter().sum::<f32>().max(ui.available_width());

@@ -142,15 +142,21 @@ pub(super) fn show(
                     ..row
                 })
                 .collect();
-            let output = scroll_area.show_rows(ui, ROW_HEIGHT, rows.len(), |ui, range| {
-                let mut clicked = None;
-                for row in &rows[range] {
-                    if let Some(interaction) = show_row(ui, *row, context, view) {
-                        clicked = Some((interaction, row.node.key.clone()));
+            let output = crate::scrollbars::show_rows(
+                ui,
+                scroll_area,
+                ROW_HEIGHT,
+                rows.len(),
+                |ui, range| {
+                    let mut clicked = None;
+                    for row in &rows[range] {
+                        if let Some(interaction) = show_row(ui, *row, context, view) {
+                            clicked = Some((interaction, row.node.key.clone()));
+                        }
                     }
-                }
-                clicked
-            });
+                    clicked
+                },
+            );
             *scroll = SectionScroll {
                 offset: output.state.clamped_offset().y,
                 viewport_height: output.inner_rect.height(),

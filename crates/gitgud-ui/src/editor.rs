@@ -41,16 +41,20 @@ impl EditorStyle {
     pub fn update(&mut self, ui: &egui::Ui) -> bool {
         self.view_config.font_size = ui.style().text_styles[&egui::TextStyle::Monospace].size;
         let is_dark = ui.visuals().dark_mode;
-        if is_dark == self.is_dark {
-            return false;
+        let changed = is_dark != self.is_dark;
+        if changed {
+            self.is_dark = is_dark;
+            self.theme = if is_dark {
+                EditorTheme::gitgud_dark()
+            } else {
+                EditorTheme::gitgud_light()
+            };
         }
-        self.is_dark = is_dark;
-        self.theme = if is_dark {
-            EditorTheme::gitgud_dark()
-        } else {
-            EditorTheme::gitgud_light()
-        };
-        true
+        // Set each frame: the dark variants share dark mode.
+        let palette = crate::theme::palette(ui);
+        self.theme.scrollbar_thumb = palette.scrollbar_thumb;
+        self.theme.scrollbar_thumb_hovered = palette.scrollbar_thumb_hover;
+        changed
     }
 
     pub fn syntax_theme(&self) -> SyntaxTheme {

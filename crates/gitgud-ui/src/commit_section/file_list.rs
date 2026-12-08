@@ -352,10 +352,14 @@ pub fn show_files(
     };
 
     let mut response = FilesResponse::default();
-    let area = egui::ScrollArea::vertical()
-        .id_salt(id_salt)
-        .auto_shrink([false, false])
-        .show_rows(ui, ROW_HEIGHT, visible.len(), |ui, rows| {
+    let area = crate::scrollbars::show_rows(
+        ui,
+        egui::ScrollArea::vertical()
+            .id_salt(id_salt)
+            .auto_shrink([false, false]),
+        ROW_HEIGHT,
+        visible.len(),
+        |ui, rows| {
             for row in &visible[rows] {
                 match row {
                     Visible::Folder {
@@ -391,7 +395,8 @@ pub fn show_files(
                     }
                 }
             }
-        });
+        },
+    );
 
     if response.clicked.is_none()
         && ui.rect_contains_pointer(area.inner_rect)
