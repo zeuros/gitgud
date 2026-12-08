@@ -10,6 +10,7 @@ mod form;
 pub mod git_job;
 pub mod init_repo;
 pub mod interactive_rebase;
+pub mod lfs_setup;
 pub mod new_agent;
 pub mod prompt;
 pub mod set_upstream;
@@ -38,6 +39,7 @@ pub enum Dialog {
     Settings(settings::SettingsDialog),
     ShellHistory(shell_history::ShellHistory),
     NewAgent(new_agent::NewAgent),
+    LfsSetup(lfs_setup::LfsSetupDialog),
 }
 
 impl Dialog {
@@ -58,6 +60,7 @@ impl Dialog {
             Dialog::Settings(_) => "Settings".into(),
             Dialog::ShellHistory(_) => "Git command history".into(),
             Dialog::NewAgent(_) => "New worktree agent".into(),
+            Dialog::LfsSetup(_) => "Git LFS isn't set up".into(),
         }
     }
 
@@ -65,7 +68,10 @@ impl Dialog {
         match self {
             Dialog::InteractiveRebase(_) => 850.0,
             Dialog::ShellHistory(_) => 700.0,
-            Dialog::Squash(_) | Dialog::NewAgent(_) | Dialog::CreateWorktree(_) => 540.0,
+            Dialog::Squash(_)
+            | Dialog::NewAgent(_)
+            | Dialog::CreateWorktree(_)
+            | Dialog::LfsSetup(_) => 540.0,
             _ => 440.0,
         }
     }
@@ -88,6 +94,7 @@ impl Dialog {
             Dialog::Settings(dialog) => dialog.show(ui, view),
             Dialog::ShellHistory(dialog) => dialog.show(ui, view),
             Dialog::NewAgent(dialog) => dialog.show(ui, view),
+            Dialog::LfsSetup(dialog) => dialog.show(ui, view),
         }
     }
 }

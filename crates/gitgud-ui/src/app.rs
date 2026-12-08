@@ -14,6 +14,7 @@ use gitgud_git::Git;
 
 use crate::agent_view::{Agent, AgentViewRequest};
 use crate::auto_fetcher::AutoFetcher;
+use crate::dialogs::lfs_setup::LfsCheck;
 use crate::dialogs::{self, Dialog};
 use crate::toasts::{Toast, Toasts};
 use crate::{
@@ -144,6 +145,8 @@ pub struct App {
     git_action_sender: Sender<GitActionEnded>,
     git_action_receiver: Receiver<GitActionEnded>,
     was_focused: bool,
+    /// Whether the repository opened last needs Git LFS set up.
+    lfs_check: Option<LfsCheck>,
 }
 
 /// `builder` with the window's size, position and maximized state saved last.
@@ -199,6 +202,7 @@ impl App {
             git_action_receiver,
             auto_fetcher: AutoFetcher::default(),
             was_focused: true,
+            lfs_check: None,
         };
         ctx.set_zoom_factor(app.settings.zoom_factor as f32);
         app.refresher.refresh(&mut app.repos, Refresh::All);
@@ -349,6 +353,14 @@ impl App {
         if let Some(toast) = toast {
             self.toasts.push(toast);
         }
+        if let Some(dialog) = self.lfs_check.as_ref().and_then(LfsCheck::result) {
+            self.lfs_check = None;
+            if let Some(dialog) = dialog
+                && self.views.dialogs.open.is_none()
+            {
+                self.views.dialogs.open = Some(Dialog::LfsSetup(dialog));
+            }
+        }
         self.refresher.receive(&mut self.repos);
         for notice in self.refresher.take_notices() {
             self.toasts.push(match notice {
@@ -365,7 +377,12 @@ impl App {
 
     fn run(&mut self, ctx: &egui::Context, action: UiAction) {
         match action {
-            UiAction::Repos(action) => self.refresher.apply(&mut self.repos, action),
+            UiAction::Repos(action) => {
+                if let Action::OpenRepo(found) = &action {
+                    self.lfs_check = Some(LfsCheck::start(ctx, found.worktree_path.clone()));
+                }
+                self.refresher.apply(&mut self.repos, action)
+            }
             UiAction::Refresh(refresh) => self.refresher.refresh(&mut self.repos, refresh),
             UiAction::SaveSettings(settings) => {
                 if let Err(error) = settings.save() {
