@@ -232,15 +232,19 @@ impl App {
             toolbar::show(ui, &mut views.toolbar, &mut view);
             // Capped by the window's width, so the log keeps room after a restart in a smaller window.
             let width = ui.available_width();
-            let left_panel = egui::Panel::left("left_panel")
-                .resizable(true)
-                .show_separator_line(false)
-                .default_size(self.layout.left_panel_width.unwrap_or(260.0))
-                .size_range(160.0..=(width * 0.3).clamp(160.0, 600.0))
-                .frame(egui::Frame::new().fill(palette.side_panel))
-                .show(ui, |ui| {
-                    left_panel::show(ui, &mut views.left_panel, &mut view)
-                });
+            // A file's editor spans the left panel too, as 2.x's overlay.
+            let showing_file = views.commit_section.selected_file.is_some();
+            let left_panel = (!showing_file).then(|| {
+                egui::Panel::left("left_panel")
+                    .resizable(true)
+                    .show_separator_line(false)
+                    .default_size(self.layout.left_panel_width.unwrap_or(260.0))
+                    .size_range(160.0..=(width * 0.3).clamp(160.0, 600.0))
+                    .frame(egui::Frame::new().fill(palette.side_panel))
+                    .show(ui, |ui| {
+                        left_panel::show(ui, &mut views.left_panel, &mut view)
+                    })
+            });
             let commit_section = egui::Panel::right("commit_section")
                 .resizable(true)
                 .show_separator_line(false)
@@ -250,14 +254,16 @@ impl App {
                 .show(ui, |ui| {
                     commit_section::show(ui, &mut views.commit_section, &mut view)
                 });
-            splitter::paint(ui, "left_panel", &left_panel.response, splitter::Side::Left);
+            if let Some(left_panel) = &left_panel {
+                splitter::paint(ui, "left_panel", &left_panel.response, splitter::Side::Left);
+                self.layout.left_panel_width = Some(left_panel.response.rect.width());
+            }
             splitter::paint(
                 ui,
                 "commit_section",
                 &commit_section.response,
                 splitter::Side::Right,
             );
-            self.layout.left_panel_width = Some(left_panel.response.rect.width());
             self.layout.commit_section_width = Some(commit_section.response.rect.width());
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(palette.background))
