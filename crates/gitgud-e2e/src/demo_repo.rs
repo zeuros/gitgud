@@ -37,6 +37,15 @@ impl DemoRepos {
         }
     }
 
+    /// The trimmed output of git run in the base repository when it succeeds, for conditions to wait for.
+    pub fn try_git(&self, args: &[&str]) -> Option<String> {
+        let output = gitgud_git::test_repo::try_git_in(&self.base, args, &[]);
+        output
+            .status
+            .success()
+            .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+    }
+
     /// The trimmed output of git run in the base repository, for a scenario's assertions.
     pub fn git(&self, args: &[&str]) -> String {
         gitgud_git::test_repo::git_in(&self.base, args)

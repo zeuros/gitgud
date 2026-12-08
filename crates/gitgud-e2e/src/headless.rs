@@ -109,11 +109,13 @@ impl Drop for Headless {
 
 impl Driver for Headless {
     fn click(&mut self, label: &str) {
+        self.settle();
         self.widget(label).click();
         self.settle();
     }
 
     fn double_click(&mut self, label: &str) {
+        self.settle();
         self.widget(label).click();
         self.harness.run_steps(1);
         self.widget(label).click();
@@ -121,11 +123,13 @@ impl Driver for Headless {
     }
 
     fn right_click(&mut self, label: &str) {
+        self.settle();
         self.widget(label).click_secondary();
         self.settle();
     }
 
     fn type_into(&mut self, label: &str, text: &str) {
+        self.settle();
         let field = self.widget(label);
         field.focus();
         field.type_text(text);
