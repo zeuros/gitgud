@@ -43,7 +43,7 @@ impl Headless {
             .save(&saved)
             .unwrap();
         let mut harness = Harness::builder()
-            .with_size(egui::vec2(1280.0, 800.0))
+            .with_size(egui::vec2(crate::WINDOW_SIZE[0], crate::WINDOW_SIZE[1]))
             // The real app finds symbols in the system's fonts; the harness has none.
             .allow_missing_glyphs()
             .build_ui_state(
@@ -85,6 +85,13 @@ impl Headless {
         found.unwrap_or_else(|| panic!("no widget labelled `{label}`"))
     }
 
+    /// Lets layout settle and scrolls the widget into view, so the click lands on it rather than a neighbour.
+    fn reveal(&mut self, label: &str) {
+        self.settle();
+        self.widget(label).scroll_to_me();
+        self.settle();
+    }
+
     fn settle(&mut self) {
         self.harness.run_steps(3);
     }
@@ -114,13 +121,13 @@ impl Drop for Headless {
 
 impl Driver for Headless {
     fn click(&mut self, label: &str) {
-        self.settle();
+        self.reveal(label);
         self.widget(label).click();
         self.settle();
     }
 
     fn click_with(&mut self, keys: &str, label: &str) {
-        self.settle();
+        self.reveal(label);
         let (modifiers, _) = parse_keys(&format!("{keys}+a"));
         self.widget(label).click_modifiers(modifiers);
         self.settle();
@@ -138,7 +145,7 @@ impl Driver for Headless {
     }
 
     fn double_click(&mut self, label: &str) {
-        self.settle();
+        self.reveal(label);
         self.widget(label).click();
         self.harness.run_steps(1);
         self.widget(label).click();
@@ -146,13 +153,13 @@ impl Driver for Headless {
     }
 
     fn right_click(&mut self, label: &str) {
-        self.settle();
+        self.reveal(label);
         self.widget(label).click_secondary();
         self.settle();
     }
 
     fn type_into(&mut self, label: &str, text: &str) {
-        self.settle();
+        self.reveal(label);
         let field = self.widget(label);
         field.focus();
         field.type_text(text);

@@ -3,3 +3,7 @@
 pub mod demo_repo;
 pub mod driver;
 pub mod headless;
+pub mod scenarios;
+
+/// The window every scenario runs in, in points: HD.
+pub const WINDOW_SIZE: [f32; 2] = [1280.0, 720.0];
