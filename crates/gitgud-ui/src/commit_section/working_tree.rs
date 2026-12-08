@@ -78,9 +78,9 @@ fn file_rows(
     row_menu: &mut RowMenu,
 ) {
     let button = match list {
-        FileList::Conflicted => "Mark resolved",
-        FileList::Unstaged => "Stage",
-        FileList::Staged => "Unstage",
+        FileList::Conflicted => ("Resolved", "Mark resolved"),
+        FileList::Unstaged => ("Stage", "Stage"),
+        FileList::Staged => ("Unstage", "Unstage"),
     };
     let entries: Vec<FileEntry> = files
         .iter()

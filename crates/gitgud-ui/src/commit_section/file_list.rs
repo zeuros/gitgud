@@ -14,7 +14,7 @@ use crate::theme;
 
 pub const ROW_HEIGHT: f32 = 24.0;
 const ICON_WIDTH: f32 = 22.0;
-const BUTTON_WIDTH: f32 = 96.0;
+const BUTTON_WIDTH: f32 = 76.0;
 const INDENT_WIDTH: f32 = 14.0;
 
 /// A Font Awesome glyph and its color, as 2.x shows each status.
@@ -99,7 +99,7 @@ pub struct RowResponse {
     pub response: egui::Response,
 }
 
-/// One file row filling the width; `button` is shown while the row is hovered.
+/// One file row filling the width; `button` (label, tooltip) is shown while the row is hovered.
 /// With a `tree_depth` the row is indented and shows the file name alone.
 pub fn file_row(
     ui: &mut egui::Ui,
@@ -107,7 +107,7 @@ pub fn file_row(
     old_path: Option<&str>,
     icon: StatusIcon,
     is_selected: bool,
-    button: Option<&str>,
+    button: Option<(&str, &str)>,
     tree_depth: Option<usize>,
 ) -> RowResponse {
     let palette = theme::palette(ui);
@@ -186,13 +186,14 @@ pub fn file_row(
         button_clicked: false,
         response: response.clone(),
     };
-    if let Some(label) = button.filter(|_| is_hovered) {
+    if let Some((label, button_tooltip)) = button.filter(|_| is_hovered) {
         let button_rect = Rect::from_min_max(
             egui::pos2(rect.right() - button_width, rect.top() + 1.0),
             egui::pos2(rect.right() - 2.0, rect.bottom() - 1.0),
         );
         let clicked = ui
             .put(button_rect, egui::Button::new(label).small())
+            .on_hover_text(button_tooltip)
             .clicked();
         row.button_clicked = clicked;
         row.clicked &= !clicked;
@@ -310,7 +311,7 @@ pub fn show_files(
     entries: &[FileEntry],
     view: &mut FileListView,
     selected_path: Option<&str>,
-    button: Option<&str>,
+    button: Option<(&str, &str)>,
 ) -> FilesResponse {
     let visible: Vec<Visible> = if view.is_tree {
         let paths: Vec<&str> = entries.iter().map(|entry| entry.path).collect();
