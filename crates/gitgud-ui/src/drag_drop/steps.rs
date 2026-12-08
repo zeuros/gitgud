@@ -33,10 +33,14 @@ pub fn git_steps(action: &DropAction, head_branch_name: Option<&str>) -> Vec<Vec
         DropAction::FastForward { branch, to } => {
             vec![step(&["fetch", ".", &format!("{to}:{branch}")])]
         }
-        DropAction::Merge { source, target } if is_head(target) => vec![step(&["merge", source])],
-        DropAction::Merge { source, target } => {
-            vec![step(&["checkout", target]), step(&["merge", source])]
+        // the menu offers the fast-forward apart, so a merge always makes a merge commit
+        DropAction::Merge { source, target } if is_head(target) => {
+            vec![step(&["merge", "--no-ff", source])]
         }
+        DropAction::Merge { source, target } => vec![
+            step(&["checkout", target]),
+            step(&["merge", "--no-ff", source]),
+        ],
         DropAction::Rebase { branch, onto } if is_head(branch) => {
             vec![step(&["rebase", "--empty=drop", onto])]
         }

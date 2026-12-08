@@ -292,9 +292,15 @@ fn runs_without_checking_out_unless_needed() {
     };
     assert_eq!(
         git_steps(&merge, None),
-        [vec!["checkout", "main"], vec!["merge", "feature"]]
+        [
+            vec!["checkout", "main"],
+            vec!["merge", "--no-ff", "feature"]
+        ]
     );
-    assert_eq!(git_steps(&merge, Some("main")), [["merge", "feature"]]);
+    assert_eq!(
+        git_steps(&merge, Some("main")),
+        [["merge", "--no-ff", "feature"]]
+    );
 
     let rebase = DropAction::Rebase {
         branch: "feature".into(),
