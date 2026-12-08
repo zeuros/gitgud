@@ -134,7 +134,7 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 
 - Likely taken: terminal (`terminal.rs`), keyring and credentials (`accounts.rs`, `credential_status.rs`), watcher plan (`watch.rs`, `watch_plan.rs`), process trees, eframe/GPU setup on Windows, cargo-packager config.
 - GitGud's own port: git readers and parsers, refresh pipeline, graph layout, undo, rebase planning, agents, transcripts.
-- Not taken: hosting APIs, AI helpers, LFS, publishing.
+- Not taken: hosting APIs, AI helpers, LFS, publishing. GitGud runs git, so LFS works through its filters; diffs read LFS objects from the local store.
 
 ## Risks
 

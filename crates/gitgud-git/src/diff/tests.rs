@@ -132,3 +132,58 @@ fn revision_sizes_come_from_cat_file() {
     let diff = file_diff(&repo.git(), "big.txt", &sides).unwrap();
     assert_eq!(diff, FileDiff::TooLarge { size: size as u64 });
 }
+
+const LFS_OID: &str = "4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393";
+
+fn commit_lfs_pointer(repo: &TestRepo, path: &str, size: u64) {
+    let pointer =
+        format!("version https://git-lfs.github.com/spec/v1\noid sha256:{LFS_OID}\nsize {size}\n");
+    repo.commit(path, &pointer, "add lfs pointer");
+}
+
+fn head_parent_to_head() -> DiffSides {
+    DiffSides {
+        before: DiffSide::Revision("HEAD~1".into()),
+        after: DiffSide::Revision("HEAD".into()),
+    }
+}
+
+#[test]
+fn an_lfs_pointer_reads_its_object_from_the_local_store() {
+    let repo = TestRepo::new();
+    let png = b"\x89PNG\r\n\x1a\n not really";
+    commit_lfs_pointer(&repo, "a.png", png.len() as u64);
+    let git = repo.git();
+    let pointer =
+        lfs::parse_pointer(&read_side(&git, "a.png", &DiffSide::Revision("HEAD".into())).unwrap())
+            .unwrap();
+    let object = lfs::object_path(&git, &pointer).unwrap();
+    std::fs::create_dir_all(object.parent().unwrap()).unwrap();
+    std::fs::write(&object, png).unwrap();
+
+    let diff = file_diff(&git, "a.png", &head_parent_to_head()).unwrap();
+    assert_eq!(
+        diff,
+        FileDiff::Image {
+            before: Vec::new(),
+            after: png.to_vec(),
+        }
+    );
+}
+
+#[test]
+fn an_lfs_object_not_downloaded_is_reported_with_its_size() {
+    let repo = TestRepo::new();
+    commit_lfs_pointer(&repo, "a.png", 12345);
+    let diff = file_diff(&repo.git(), "a.png", &head_parent_to_head()).unwrap();
+    assert_eq!(diff, FileDiff::LfsMissing { size: 12345 });
+}
+
+#[test]
+fn an_lfs_object_over_the_limit_is_too_large_without_reading_it() {
+    let repo = TestRepo::new();
+    let size = MAX_IMAGE_BYTES + 1;
+    commit_lfs_pointer(&repo, "a.png", size);
+    let diff = file_diff(&repo.git(), "a.png", &head_parent_to_head()).unwrap();
+    assert_eq!(diff, FileDiff::TooLarge { size });
+}

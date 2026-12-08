@@ -18,6 +18,7 @@ pub mod commit;
 pub mod commit_files;
 pub mod diff;
 pub mod file_history;
+pub mod lfs;
 pub mod log;
 
 // Refs: branches, tags, remotes, stashes, worktrees.

@@ -66,6 +66,7 @@ enum Content {
     Image { before: ImageSide, after: ImageSide },
     Binary { before_size: u64, after_size: u64 },
     TooLarge { size: u64 },
+    LfsMissing { size: u64 },
 }
 
 impl Content {
@@ -84,6 +85,7 @@ impl Content {
                 after_size,
             },
             FileDiff::TooLarge { size } => Content::TooLarge { size },
+            FileDiff::LfsMissing { size } => Content::LfsMissing { size },
         }
     }
 
@@ -339,6 +341,14 @@ fn body(
             ui.centered_and_justified(|ui| {
                 ui.weak(format!(
                     "File too large to display ({})",
+                    format_size(*size)
+                ));
+            });
+        }
+        Content::LfsMissing { size } => {
+            ui.centered_and_justified(|ui| {
+                ui.weak(format!(
+                    "Stored in Git LFS, not downloaded ({})",
                     format_size(*size)
                 ));
             });

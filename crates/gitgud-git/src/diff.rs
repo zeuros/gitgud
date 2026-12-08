@@ -1,5 +1,6 @@
 //! A file's two versions, read for the diff view.
 
+use crate::lfs::{self, LfsPointer};
 use crate::{Error, Git, Result};
 
 /// One side of a diff.
@@ -20,10 +21,25 @@ pub struct DiffSides {
 /// A file's two versions, as text when they are.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FileDiff {
-    Text { before: String, after: String },
-    Binary { before_size: u64, after_size: u64 },
-    Image { before: Vec<u8>, after: Vec<u8> },
-    TooLarge { size: u64 },
+    Text {
+        before: String,
+        after: String,
+    },
+    Binary {
+        before_size: u64,
+        after_size: u64,
+    },
+    Image {
+        before: Vec<u8>,
+        after: Vec<u8>,
+    },
+    TooLarge {
+        size: u64,
+    },
+    /// A Git LFS file whose object isn't in the local LFS store.
+    LfsMissing {
+        size: u64,
+    },
 }
 
 const MAX_TEXT_BYTES: u64 = 5 * 1024 * 1024;
@@ -84,13 +100,50 @@ fn is_binary(bytes: &[u8]) -> bool {
     bytes.iter().take(BINARY_SNIFF_BYTES).any(|&byte| byte == 0)
 }
 
-/// Reads both sides, as text unless they are an image, binary or too large.
+/// A side's size, and the LFS pointer a revision holds in place of the file.
+struct SideInfo {
+    size: u64,
+    pointer: Option<LfsPointer>,
+}
+
+fn side_info(git: &Git, path: &str, side: &DiffSide) -> Result<SideInfo> {
+    let size = side_size(git, path, side)?;
+    if matches!(side, DiffSide::Revision(_))
+        && size > 0
+        && size < lfs::MAX_POINTER_BYTES
+        && let Some(pointer) = lfs::parse_pointer(&read_side(git, path, side)?)
+    {
+        return Ok(SideInfo {
+            size: pointer.size,
+            pointer: Some(pointer),
+        });
+    }
+    Ok(SideInfo {
+        size,
+        pointer: None,
+    })
+}
+
+/// The side's file content; `None` when it is an LFS object that wasn't downloaded.
+fn read_content(
+    git: &Git,
+    path: &str,
+    side: &DiffSide,
+    info: &SideInfo,
+) -> Result<Option<Vec<u8>>> {
+    match &info.pointer {
+        Some(pointer) => lfs::read_object(git, pointer),
+        None => read_side(git, path, side).map(Some),
+    }
+}
+
+/// Reads both sides, as text unless they are an image, binary, too large or a missing LFS object.
 pub fn file_diff(git: &Git, path: &str, sides: &DiffSides) -> Result<FileDiff> {
-    let before_size = side_size(git, path, &sides.before)?;
-    let after_size = side_size(git, path, &sides.after)?;
+    let before_info = side_info(git, path, &sides.before)?;
+    let after_info = side_info(git, path, &sides.after)?;
 
     let image = is_image(path);
-    let size = before_size.max(after_size);
+    let size = before_info.size.max(after_info.size);
     if size
         > if image {
             MAX_IMAGE_BYTES
@@ -101,15 +154,23 @@ pub fn file_diff(git: &Git, path: &str, sides: &DiffSides) -> Result<FileDiff> {
         return Ok(FileDiff::TooLarge { size });
     }
 
-    let before = read_side(git, path, &sides.before)?;
-    let after = read_side(git, path, &sides.after)?;
+    let Some(before) = read_content(git, path, &sides.before, &before_info)? else {
+        return Ok(FileDiff::LfsMissing {
+            size: before_info.size,
+        });
+    };
+    let Some(after) = read_content(git, path, &sides.after, &after_info)? else {
+        return Ok(FileDiff::LfsMissing {
+            size: after_info.size,
+        });
+    };
     if image {
         return Ok(FileDiff::Image { before, after });
     }
     if is_binary(&before) || is_binary(&after) {
         return Ok(FileDiff::Binary {
-            before_size,
-            after_size,
+            before_size: before_info.size,
+            after_size: after_info.size,
         });
     }
 

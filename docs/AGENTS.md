@@ -11,7 +11,7 @@ Read this when porting a module from 2.x or running agents.
 | `git`, `error`, `shell_pool`, `git_path`, `error_message`, `credential`, `sequence_editor` | `src-tauri/src/{shell_pool,credential_helper,sequence_editor}.rs`, `services/git/{git-api,git-sign-in}.service.ts`, `utils/{git-path,error-message,git-credential}.utils.ts` |
 | `log`, `commit`, `commit_files`, `file_history` | `services/git/{log-reader,file-history-reader}.service.ts`, `lib/github-desktop/{log,commit-files-changes*}.ts`, `model/{commit,commit-identity}.ts`, `utils/{log-utils,file-history.utils}.ts` |
 | `branch`, `tag`, `remote`, `stash`, `worktree`, `permalink` | `services/git/{branch,tag,remote,stash,worktree}-reader.service.ts`, `model/{branch,display-ref}.ts`, `utils/{branch-utils,tag-utils,worktree-utils,permalink.utils}.ts` |
-| `status`, `operation`, `diff`, `patch` | `services/git/working-directory.service.ts`, `services/conflict.service.ts`, `model/{status,workdir,change-set}.ts`, `lib/github-desktop/diff/`, `components/monaco-editor-view/monaco-patch-builder.ts`, `utils/operation-in-progress.utils.ts` |
+| `status`, `operation`, `diff`, `lfs`, `patch` | `services/git/working-directory.service.ts`, `services/conflict.service.ts`, `model/{status,workdir,change-set}.ts`, `lib/github-desktop/diff/`, `components/monaco-editor-view/monaco-patch-builder.ts`, `utils/operation-in-progress.utils.ts` |
 | `rebase`, `interactive_rebase`, `undo` (`reflog`, `plan`, `journal`, `run`), `test_repo` (tests' temp repos) | `utils/{rebase,interactive-rebase,undo}.utils.ts` |
 
 | `gitgud-core` | 2.x sources |
