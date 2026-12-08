@@ -15,7 +15,7 @@ use std::time::SystemTime;
 use gitgud_git::Git;
 use gitgud_git::branch::{Branch, branches, detached_head_sha};
 use gitgud_git::commit::Commit;
-use gitgud_git::log::log;
+use gitgud_git::log::{log, read_commits};
 use gitgud_git::operation::{GitOperation, operation_in_progress};
 use gitgud_git::remote::{Remote, remotes};
 use gitgud_git::stash::{Stash, stashes};
