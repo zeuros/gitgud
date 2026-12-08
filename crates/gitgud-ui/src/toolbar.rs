@@ -26,8 +26,8 @@ use crate::toasts::Toast;
 use crate::{fonts, theme, titlebar};
 use badges::{count_bubble, head_badge};
 use buttons::{
-    SHORTCUTS, ToolbarAction, ago, git_command, is_enabled, operation_actions, shortcut_of,
-    still_running,
+    SHORTCUTS, ToolbarAction, abort_stash_apply_steps, ago, git_command, is_enabled,
+    operation_actions, shortcut_of, still_running,
 };
 use facts::{Facts, FactsLoader};
 
@@ -234,6 +234,20 @@ impl Buttons<'_> {
                 button(ui, action, format!("{icon}  {label}"), tooltip);
             }
             ui.separator();
+        } else if is_enabled(
+            ToolbarAction::AbortStashApply,
+            self.repo,
+            self.facts,
+            self.running,
+        ) {
+            ui.label(RichText::new("Stash conflicts").color(theme::palette(ui).warning));
+            button(
+                ui,
+                ToolbarAction::AbortStashApply,
+                format!("{}  Abort", fonts::CLOSE),
+                "Restore the conflicted files to HEAD; the stash is kept".into(),
+            );
+            ui.separator();
         }
 
         let counts = self.facts.head_counts.unwrap_or_default();
@@ -371,6 +385,27 @@ fn run(
             )));
         }
         ToolbarAction::Refresh => view.actions.push(UiAction::Refresh(Refresh::All)),
+        ToolbarAction::AbortStashApply => {
+            let conflicted_paths: Vec<String> = repo
+                .data()
+                .work_dir_status
+                .conflicted
+                .iter()
+                .map(|file| file.path.clone())
+                .collect();
+            let mut list_args = vec!["ls-tree", "-r", "--name-only", "HEAD", "--"];
+            list_args.extend(conflicted_paths.iter().map(String::as_str));
+            let paths_in_head: Vec<String> = repo
+                .git()
+                .run(&list_args)
+                .map(|output| output.lines().map(str::to_string).collect())
+                .unwrap_or_default();
+            view.actions.push(UiAction::GitSteps {
+                steps: abort_stash_apply_steps(&conflicted_paths, &paths_in_head),
+                refresh: Refresh::All,
+            });
+            state.running = Some(action);
+        }
         ToolbarAction::Undo | ToolbarAction::Redo => {
             let git = repo.git();
             let history = Arc::clone(view.history);

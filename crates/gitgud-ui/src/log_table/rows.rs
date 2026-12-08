@@ -199,7 +199,7 @@ fn show_row(
         ui.input(|input| input.pointer.hover_pos())
             .is_some_and(|pos| stack.contains(pos))
     });
-    let stack_owner_id = egui::Id::new("chips_stack_owner");
+    let stack_owner_id = ui.make_persistent_id("chips_stack_owner");
     let frame = ui.ctx().cumulative_pass_nr();
     if pointer_in_own_stack {
         ui.data_mut(|data| data.insert_temp(stack_owner_id, (frame, sha.to_owned())));

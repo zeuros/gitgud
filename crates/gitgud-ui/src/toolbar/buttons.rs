@@ -21,6 +21,8 @@ pub enum ToolbarAction {
     ContinueOperation,
     SkipOperation,
     AbortOperation,
+    /// Conflicts left by applying a stash, which no operation is in progress for.
+    AbortStashApply,
     Refresh,
 }
 
@@ -101,6 +103,9 @@ pub fn is_enabled(
         }),
         ToolbarAction::SkipOperation => operation.is_some_and(GitOperation::can_skip),
         ToolbarAction::AbortOperation => operation.is_some(),
+        ToolbarAction::AbortStashApply => {
+            operation.is_none() && !data.work_dir_status.conflicted.is_empty()
+        }
         ToolbarAction::Refresh => true,
     }
 }
@@ -128,7 +133,10 @@ pub fn git_command(action: ToolbarAction, repo: &Repo) -> Option<(Vec<String>, R
         ToolbarAction::ContinueOperation => (strings(&[operation()?, "--continue"]), Refresh::All),
         ToolbarAction::SkipOperation => (strings(&[operation()?, "--skip"]), Refresh::All),
         ToolbarAction::AbortOperation => (strings(&[operation()?, "--abort"]), Refresh::All),
-        ToolbarAction::Undo | ToolbarAction::Redo | ToolbarAction::Refresh => return None,
+        ToolbarAction::Undo
+        | ToolbarAction::Redo
+        | ToolbarAction::Refresh
+        | ToolbarAction::AbortStashApply => return None,
     };
     Some(command)
 }
@@ -146,6 +154,33 @@ pub fn still_running(
         _ if is_refreshing => running,
         _ => None,
     }
+}
+
+/// The steps restoring the conflicted files to HEAD; those not in HEAD are removed. The stash itself is kept.
+pub fn abort_stash_apply_steps(
+    conflicted_paths: &[String],
+    paths_in_head: &[String],
+) -> Vec<Vec<String>> {
+    fn with_paths(command: &[&str], paths: &[&String]) -> Vec<String> {
+        let command = command.iter().map(|word| word.to_string());
+        let separator = std::iter::once("--".to_string());
+        command
+            .chain(separator)
+            .chain(paths.iter().map(|path| path.to_string()))
+            .collect()
+    }
+    let (kept, added): (Vec<&String>, Vec<&String>) = conflicted_paths
+        .iter()
+        .partition(|path| paths_in_head.contains(path));
+    let all: Vec<&String> = conflicted_paths.iter().collect();
+    let mut steps = vec![with_paths(&["reset", "-q"], &all)];
+    if !kept.is_empty() {
+        steps.push(with_paths(&["checkout", "HEAD"], &kept));
+    }
+    if !added.is_empty() {
+        steps.push(with_paths(&["clean", "-fq"], &added));
+    }
+    steps
 }
 
 /// `git <command> --continue` and the like.

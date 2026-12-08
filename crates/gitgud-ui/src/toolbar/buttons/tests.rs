@@ -278,6 +278,23 @@ fn conflicts_or_nothing_to_commit_block_continuing() {
 }
 
 #[test]
+fn conflicts_without_an_operation_can_be_aborted_keeping_the_stash() {
+    let mut repo = tracking_repo();
+    assert!(!enabled(ToolbarAction::AbortStashApply, &repo));
+    repo.update_data(|data| data.work_dir_status.conflicted = vec![change("a.txt")]);
+    assert!(enabled(ToolbarAction::AbortStashApply, &repo));
+    let steps = abort_stash_apply_steps(&["a.txt".into(), "new.txt".into()], &["a.txt".into()]);
+    assert_eq!(
+        steps,
+        [
+            vec!["reset", "-q", "--", "a.txt", "new.txt"],
+            vec!["checkout", "HEAD", "--", "a.txt"],
+            vec!["clean", "-fq", "--", "new.txt"],
+        ]
+    );
+}
+
+#[test]
 fn a_merge_continues_without_changes_and_has_no_skip() {
     let mut repo = tracking_repo();
     repo.update_data(|data| data.operation_in_progress = Some(GitOperation::Merge));
