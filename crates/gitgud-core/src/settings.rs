@@ -1,5 +1,6 @@
 //! User settings, kept as JSON in the config directory.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -33,6 +34,8 @@ pub struct Settings {
     pub editor_command: String,
     /// The CLI the last new agent started with.
     pub last_agent_cli: Option<String>,
+    /// The confirmations "Don't show again" was ticked on.
+    pub skipped_confirmations: BTreeSet<String>,
 }
 
 impl Default for Settings {
@@ -44,6 +47,7 @@ impl Default for Settings {
             git_binary_path: "git".into(),
             editor_command: DEFAULT_EDITOR_COMMAND.into(),
             last_agent_cli: None,
+            skipped_confirmations: BTreeSet::new(),
         }
     }
 }
