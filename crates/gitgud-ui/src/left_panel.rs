@@ -15,6 +15,7 @@ use egui::{
     Ui, pos2, vec2,
 };
 use gitgud_core::agents::{AgentStatus, LlmSession, agent_name, agent_status, worktree_holding};
+use gitgud_core::ahead_behind::AheadBehind;
 use gitgud_core::repos::{Action, Refresh, Repo};
 use gitgud_git::branch::{Branch, local_branch_of, parse_remote};
 use gitgud_git::worktree::Worktree;
@@ -34,6 +35,7 @@ mod interaction;
 mod rows;
 mod sections;
 
+pub(crate) use interaction::checkout_branch;
 use interaction::*;
 use rows::*;
 

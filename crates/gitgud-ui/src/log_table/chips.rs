@@ -97,6 +97,7 @@ pub fn chip_text(chip: &Chip, other_worktree_of: impl Fn(&str) -> bool) -> Strin
 }
 
 /// Draws the chips of a row in `cell`, hue-rotated like the commit's `lane`; all of them, full width, while `hovered`.
+/// Returns the drawn chips' rects, in order.
 pub fn draw(
     ui: &egui::Ui,
     cell: Rect,
@@ -105,8 +106,10 @@ pub fn draw(
     lane: usize,
     palette: &Palette,
     hovered: bool,
-) {
-    let Some(first) = chips.first() else { return };
+) -> Vec<Rect> {
+    let Some(first) = chips.first() else {
+        return Vec::new();
+    };
     let other_worktree_of = |name: &str| repo.other_worktree_of(name).is_some();
     let left = cell.left() + MARGIN_LEFT;
     let top = |index: usize| cell.center().y - CHIP_HEIGHT / 2.0 + index as f32 * STACK_STEP;
@@ -114,18 +117,21 @@ pub fn draw(
     if hovered {
         let layer = LayerId::new(Order::Tooltip, ui.make_persistent_id("log_chips"));
         let stack_painter = ui.ctx().layer_painter(layer);
-        for (index, chip) in chips.iter().enumerate() {
-            let text = chip_text(chip, other_worktree_of);
-            draw_chip(
-                &stack_painter,
-                pos2(left, top(index)),
-                &text,
-                f32::INFINITY,
-                lane,
-                palette,
-            );
-        }
-        return;
+        return chips
+            .iter()
+            .enumerate()
+            .map(|(index, chip)| {
+                let text = chip_text(chip, other_worktree_of);
+                draw_chip(
+                    &stack_painter,
+                    pos2(left, top(index)),
+                    &text,
+                    f32::INFINITY,
+                    lane,
+                    palette,
+                )
+            })
+            .collect();
     }
     let painter = ui.painter().with_clip_rect(cell.intersect(ui.clip_rect()));
     let max_width = (cell.right() - left - BADGE_WIDTH).max(MIN_WIDTH);
@@ -147,6 +153,7 @@ pub fn draw(
             palette.text_strong,
         );
     }
+    vec![rect]
 }
 
 /// The width of a chip around a text `text_width` wide, at most `max_width`.

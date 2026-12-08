@@ -227,7 +227,7 @@ fn show_row(
     } else {
         chips::chips_at(repo, sha)
     };
-    chips::draw(
+    let chip_rects = chips::draw(
         ui,
         chips_cell,
         &row_chips,
@@ -236,6 +236,9 @@ fn show_row(
         palette,
         chips_hovered,
     );
+    if response.double_clicked() {
+        double_click_chip(&response, &row_chips, &chip_rects, repo, view);
+    }
 
     menu::commit_menu(&response, repo, sha, view);
     crate::drag_drop::log_row(ui, &response, repo, sha, view);
@@ -250,4 +253,26 @@ fn show_row(
             shift: modifiers.shift,
         },
     ))
+}
+
+/// A double click on a branch chip checks the branch out, or switches to the worktree holding it.
+fn double_click_chip(
+    response: &egui::Response,
+    row_chips: &[chips::Chip],
+    chip_rects: &[Rect],
+    repo: &Repo,
+    view: &mut ViewContext,
+) {
+    let Some(pointer) = response.interact_pointer_pos() else {
+        return;
+    };
+    let clicked_chip = chip_rects
+        .iter()
+        .position(|rect| rect.contains(pointer))
+        .and_then(|index| row_chips.get(index));
+    if let Some(chips::Chip::Branch(pair)) = clicked_chip
+        && let Some(branch) = pair.local_branch.or(pair.remote_branch)
+    {
+        crate::left_panel::checkout_branch(view, repo, branch, |_| None);
+    }
 }
