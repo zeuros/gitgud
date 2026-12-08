@@ -10,6 +10,8 @@ use egui::{
 };
 
 pub const HEIGHT: f32 = 40.0;
+/// The tabs' center, from the bar's top.
+pub const TABS_CENTER_Y: f32 = HEIGHT / 2.0 + crate::tabs::TAB_TOP / 2.0;
 const BUTTON_SIZE: f32 = 28.0;
 const BUTTON_PADDING: f32 = 8.0;
 /// How far in from the window's border the resize edges reach; corners twice as far.
@@ -137,7 +139,7 @@ pub fn show(
             }
 
             // On the tabs' center line.
-            let center_y = bar.center().y + crate::tabs::TAB_TOP / 2.0;
+            let center_y = bar.top() + TABS_CENTER_Y;
             let bonfire = state
                 .bonfire
                 .show(ui, bar.left() + GAP, center_y, is_refreshing);

@@ -5,12 +5,13 @@ mod badges;
 mod buttons;
 mod facts;
 mod links;
+mod running_graph;
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, SystemTime};
 
-use egui::{Align, Button, Layout, Margin, Rect, Response, RichText, Spinner, Ui, UiBuilder};
+use egui::{Align, Button, Layout, Margin, Rect, Response, RichText, Spinner, Ui, UiBuilder, vec2};
 use gitgud_core::repos::{Refresh, Repo};
 
 use crate::app::{UiAction, ViewContext};
@@ -22,7 +23,7 @@ use crate::shortcuts::{
     SETTINGS_SHORTCUT, SHELL_HISTORY_SHORTCUT, ZOOM_PERCENTS, set_zoom_percent,
 };
 use crate::toasts::Toast;
-use crate::{fonts, theme};
+use crate::{fonts, theme, titlebar};
 use badges::{count_bubble, head_badge};
 use buttons::{
     SHORTCUTS, ToolbarAction, ago, git_command, is_enabled, operation_actions, shortcut_of,
@@ -81,6 +82,12 @@ pub fn show(ui: &mut Ui, state: &mut Toolbar, view: &mut ViewContext) {
         )
         .show(ui, |ui| {
             let bar = ui.max_rect();
+            // Over the tabs, level with them, in the title bar right above.
+            let loader_center =
+                bar.center_top() - vec2(0.0, titlebar::HEIGHT - titlebar::TABS_CENTER_Y);
+            if let Some(loader) = running_graph::show(ui, loader_center, view.is_refreshing) {
+                loader.on_hover_text("Running git…");
+            }
             let row = |rect: Rect, layout| UiBuilder::new().max_rect(rect).layout(layout);
             let head_badge_right = ui
                 .scope_builder(row(bar, Layout::left_to_right(Align::Center)), |ui| {
@@ -93,10 +100,6 @@ pub fn show(ui: &mut Ui, state: &mut Toolbar, view: &mut ViewContext) {
                 .scope_builder(row(bar, Layout::right_to_left(Align::Center)), |ui| {
                     window_choice = zoom_menu(ui, zoom_percent).or(window_buttons(ui));
                     links::show(ui, &mut state.links, view.history);
-                    if view.is_refreshing {
-                        ui.add(Spinner::new().size(16.0))
-                            .on_hover_text("Running git…");
-                    }
                 })
                 .response
                 .rect

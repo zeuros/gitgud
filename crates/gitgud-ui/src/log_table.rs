@@ -2,7 +2,7 @@
 
 mod chips;
 mod columns;
-mod graph;
+pub(crate) mod graph;
 mod header;
 pub mod menu;
 mod rows;

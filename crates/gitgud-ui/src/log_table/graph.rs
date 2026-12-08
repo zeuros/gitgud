@@ -21,7 +21,7 @@ pub const ROW_HEIGHT: f32 = NODE_DIAMETER + 8.0;
 const PAD_LEFT: f32 = 8.0;
 /// Commits and edges of the trees other than HEAD's (unrelated histories).
 const OTHER_TREE_ALPHA: f32 = 0.45;
-const EDGE_WIDTH: f32 = 2.0;
+pub const EDGE_WIDTH: f32 = 2.0;
 /// The picture inside a commit's node, clipped by the node's circle.
 const AVATAR_SHARE: f32 = 0.91;
 const LANE_COLOR_COUNT: usize = 7;
