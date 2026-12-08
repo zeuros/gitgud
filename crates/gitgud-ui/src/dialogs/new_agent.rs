@@ -135,7 +135,7 @@ impl NewAgent {
             && task_response.has_focus()
             && ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter));
         ui.add_space(6.0);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        super::form::button_row(ui, |ui| {
             is_started |= ui
                 .add_enabled(can_start, egui::Button::new("Start"))
                 .on_hover_text("Ctrl+Enter")

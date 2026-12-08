@@ -46,7 +46,7 @@ impl DivergedBranch {
         ui.add_space(8.0);
         let mut chosen = None;
         let mut cancelled = false;
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        super::form::button_row(ui, |ui| {
             let palette = crate::theme::palette(ui);
             if ui
                 .add(filled_button(ui, "Reset local to remote", palette.danger))
@@ -58,7 +58,11 @@ impl DivergedBranch {
                 chosen = Some(Reconcile::Reset);
             }
             if ui
-                .add(filled_button(ui, "Merge remote into local", palette.success))
+                .add(filled_button(
+                    ui,
+                    "Merge remote into local",
+                    palette.success,
+                ))
                 .on_hover_text(
                     "Merges remote into local: preserves all commits but adds a merge commit.",
                 )

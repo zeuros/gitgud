@@ -126,10 +126,7 @@ impl BehindRemote {
                     choice = Some(option);
                 }
             };
-        // Fixed height: a right-to-left row takes all the height left, growing the window.
-        let row_size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
-        let row_layout = egui::Layout::right_to_left(egui::Align::Center);
-        ui.allocate_ui_with_layout(row_size, row_layout, |ui| {
+        super::form::button_row(ui, |ui| {
             if self.is_diverged {
                 let merge = filled_button(ui, "Merge", palette.success);
                 button(ui, merge, can_update, Choice::Merge);

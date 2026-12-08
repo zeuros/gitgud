@@ -14,12 +14,19 @@ pub enum Footer {
     Submit,
 }
 
+/// A right-aligned row of buttons, one line high: a bare right-to-left layout takes all the height left.
+pub fn button_row(ui: &mut egui::Ui, add_buttons: impl FnOnce(&mut egui::Ui)) {
+    let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+    let layout = egui::Layout::right_to_left(egui::Align::Center);
+    ui.allocate_ui_with_layout(size, layout, add_buttons);
+}
+
 /// Cancel and a submit button, right-aligned.
 pub fn footer(ui: &mut egui::Ui, submit_label: &str, can_submit: bool) -> Footer {
     let palette = crate::theme::palette(ui);
     let mut clicked = Footer::None;
     ui.add_space(8.0);
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+    button_row(ui, |ui| {
         let submit =
             egui::Button::new(egui::RichText::new(submit_label).color(palette.primary_text))
                 .fill(palette.primary);

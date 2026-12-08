@@ -63,7 +63,7 @@ impl ShellHistory {
         );
         ui.add_space(8.0);
         let mut is_done = false;
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        super::form::button_row(ui, |ui| {
             is_done = ui.button("Close").clicked();
         });
         is_done

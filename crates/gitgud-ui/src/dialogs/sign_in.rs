@@ -123,7 +123,7 @@ impl SignIn {
         let entered =
             password_field.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
         let mut is_done = false;
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        super::form::button_row(ui, |ui| {
             let sign_in = ui.add_enabled(can_sign_in, egui::Button::new("Sign in"));
             if ui.button("Cancel").clicked() {
                 is_done = true;

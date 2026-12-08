@@ -62,7 +62,7 @@ impl Squash {
             && ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter));
         let mut cancelled = false;
         ui.add_space(8.0);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        super::form::button_row(ui, |ui| {
             let palette = crate::theme::palette(ui);
             confirmed |= ui
                 .add_enabled(can_squash, filled_button(ui, "Squash", palette.primary))

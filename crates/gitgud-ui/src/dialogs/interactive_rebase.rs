@@ -100,7 +100,7 @@ impl InteractiveRebase {
             if let Some(reason) = invalid_reason {
                 ui.colored_label(palette.warning, reason);
             }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            super::form::button_row(ui, |ui| {
                 confirmed = ui
                     .add_enabled(
                         invalid_reason.is_none(),
