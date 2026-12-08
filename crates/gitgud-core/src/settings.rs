@@ -3,7 +3,6 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 
 pub const DEFAULT_EDITOR_COMMAND: &str = "code -g {file}:{line}";
@@ -89,8 +88,7 @@ impl Settings {
 }
 
 pub fn settings_path() -> Option<PathBuf> {
-    let directories = ProjectDirs::from("", "", "gitgud")?;
-    Some(directories.config_dir().join("settings.json"))
+    Some(crate::persistence::config_dir()?.join("settings.json"))
 }
 
 #[cfg(test)]
