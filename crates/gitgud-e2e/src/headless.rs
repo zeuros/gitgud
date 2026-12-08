@@ -44,6 +44,8 @@ impl Headless {
             .unwrap();
         let mut harness = Harness::builder()
             .with_size(egui::vec2(1280.0, 800.0))
+            // The real app finds symbols in the system's fonts; the harness has none.
+            .allow_missing_glyphs()
             .build_ui_state(
                 |ui, app: &mut Option<App>| {
                     let app = app.get_or_insert_with(|| {
@@ -62,14 +64,24 @@ impl Headless {
         }
     }
 
-    /// The widget named `label`: an exact name first, else the first one containing it.
+    /// The widget named `label`: an exact name first, else the first one containing it, else the empty
+    /// text field with `label` as its hint.
     fn widget<'a>(&'a self, label: &'a str) -> egui_kittest::Node<'a> {
         let exact = self.harness.query_all_by_label(label).next();
-        let found = exact.or_else(|| {
-            self.harness
-                .query_all(egui_kittest::kittest::by().label_contains(label))
-                .next()
-        });
+        let found = exact
+            .or_else(|| {
+                self.harness
+                    .query_all(egui_kittest::kittest::by().label_contains(label))
+                    .next()
+            })
+            .or_else(|| {
+                self.harness
+                    .query_all(
+                        egui_kittest::kittest::by()
+                            .predicate(move |node| node.placeholder() == Some(label)),
+                    )
+                    .next()
+            });
         found.unwrap_or_else(|| panic!("no widget labelled `{label}`"))
     }
 

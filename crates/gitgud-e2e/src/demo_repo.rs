@@ -36,4 +36,11 @@ impl DemoRepos {
             conflict,
         }
     }
+
+    /// The trimmed output of git run in the base repository, for a scenario's assertions.
+    pub fn git(&self, args: &[&str]) -> String {
+        gitgud_git::test_repo::git_in(&self.base, args)
+            .trim()
+            .to_owned()
+    }
 }
