@@ -16,6 +16,7 @@ use gitgud_core::repos::{Action, INDEX_ROW_SHA, Refresh, Repo};
 use gitgud_git::commit::{ChangeSet, Commit, CommitIdentity, CommittedFileChange};
 use gitgud_git::commit_files::{commits_files, stash_files};
 use gitgud_git::stash::Stash;
+use gitgud_git::status::WorkDirStatus;
 
 pub use commit_form::CommitMessage;
 pub use working_tree::FileList;
@@ -213,6 +214,12 @@ fn show_working_tree(
         has_head: head_sha.is_some(),
         is_amending: draft.is_amending,
     };
+    // A file with nothing left to show in its list (discarded, staged) closes its diff.
+    if let Some(SelectedFile::WorkingTree { path, list }) = &state.selected_file
+        && !is_listed(status, path, *list)
+    {
+        state.selected_file = None;
+    }
     // A diff closed elsewhere (Esc) leaves nothing selected.
     if let Some(single) = state
         .working_selection
@@ -278,6 +285,15 @@ fn show_working_tree(
             }
         }
     }
+}
+
+fn is_listed(status: &WorkDirStatus, path: &str, list: FileList) -> bool {
+    let files = match list {
+        FileList::Conflicted => &status.conflicted,
+        FileList::Unstaged => &status.unstaged,
+        FileList::Staged => &status.staged,
+    };
+    files.iter().any(|file| file.path == path)
 }
 
 /// Loads the files changed by `shas` (oldest first), or by the stash `stash_sha`.
