@@ -219,9 +219,14 @@ fn show_row(
     );
 
     let chips_cell = look.cell(rect, Column::Chips);
-    let chips_hovered = response
-        .hover_pos()
-        .is_some_and(|pos| chips_cell.contains(pos));
+    // The stack spills over the rows below, which then own the hover: follow the pointer into last frame's stack too.
+    let stack_id = ui.make_persistent_id(("chips_stack", sha));
+    let stack_rect: Option<Rect> = ui.data(|data| data.get_temp(stack_id)).flatten();
+    let chips_hovered = ui
+        .input(|input| input.pointer.hover_pos())
+        .is_some_and(|pos| {
+            chips_cell.contains(pos) || stack_rect.is_some_and(|stack| stack.contains(pos))
+        });
     let row_chips = if sha == INDEX_ROW_SHA {
         Vec::new()
     } else {
@@ -229,6 +234,7 @@ fn show_row(
     };
     let chip_rects = chips::draw(
         ui,
+        stack_id,
         chips_cell,
         &row_chips,
         repo,
@@ -236,6 +242,11 @@ fn show_row(
         palette,
         chips_hovered,
     );
+    let stack = chip_rects
+        .iter()
+        .fold(Rect::NOTHING, |all, rect| all.union(*rect));
+    let kept_stack = (chips_hovered && chip_rects.len() > 1).then_some(stack);
+    ui.data_mut(|data| data.insert_temp(stack_id, kept_stack));
     if response.double_clicked() {
         double_click_chip(&response, &row_chips, &chip_rects, repo, view);
     }

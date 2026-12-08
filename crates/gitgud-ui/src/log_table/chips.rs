@@ -23,6 +23,11 @@ const TAG: &str = "\u{f02b}";
 const CHIP_HEIGHT: f32 = 26.0;
 /// Between the tops of two stacked chips.
 const STACK_STEP: f32 = 30.0;
+/// How long the stack takes to unfold, the share of it spent staggering the chips, and the hovered chip's nudge.
+const UNFOLD_SECONDS: f32 = 0.22;
+const STAGGER: f32 = 0.5;
+const NUDGE_PX: f32 = 3.0;
+const NUDGE_SECONDS: f32 = 0.1;
 const MARGIN_LEFT: f32 = 6.0;
 /// Room kept on the chip's right for the +N badge.
 const BADGE_WIDTH: f32 = 30.0;
@@ -98,8 +103,10 @@ pub fn chip_text(chip: &Chip, other_worktree_of: impl Fn(&str) -> bool) -> Strin
 
 /// Draws the chips of a row in `cell`, hue-rotated like the commit's `lane`; all of them, full width, while `hovered`.
 /// Returns the drawn chips' rects, in order.
+#[allow(clippy::too_many_arguments)]
 pub fn draw(
     ui: &egui::Ui,
+    id: egui::Id,
     cell: Rect,
     chips: &[Chip],
     repo: &Repo,
@@ -115,24 +122,18 @@ pub fn draw(
     let top = |index: usize| cell.center().y - CHIP_HEIGHT / 2.0 + index as f32 * STACK_STEP;
 
     if hovered {
-        let layer = LayerId::new(Order::Tooltip, ui.make_persistent_id("log_chips"));
-        let stack_painter = ui.ctx().layer_painter(layer);
-        return chips
-            .iter()
-            .enumerate()
-            .map(|(index, chip)| {
-                let text = chip_text(chip, other_worktree_of);
-                draw_chip(
-                    &stack_painter,
-                    pos2(left, top(index)),
-                    &text,
-                    f32::INFINITY,
-                    lane,
-                    palette,
-                )
-            })
-            .collect();
+        return draw_stack(
+            ui,
+            id,
+            chips,
+            left,
+            &top,
+            (lane, palette),
+            &other_worktree_of,
+        );
     }
+    ui.ctx()
+        .animate_bool_with_time(id.with("unfold"), false, UNFOLD_SECONDS);
     let painter = ui.painter().with_clip_rect(cell.intersect(ui.clip_rect()));
     let max_width = (cell.right() - left - BADGE_WIDTH).max(MIN_WIDTH);
     let text = chip_text(first, other_worktree_of);
@@ -154,6 +155,49 @@ pub fn draw(
         );
     }
     vec![rect]
+}
+
+/// Draws the stacked chips: each slides from the first one's place to its own, staggered and fading in; the pointed one nudges right.
+/// Returns the chips' rects at rest.
+fn draw_stack(
+    ui: &egui::Ui,
+    id: egui::Id,
+    chips: &[Chip],
+    left: f32,
+    top: &dyn Fn(usize) -> f32,
+    (lane, palette): (usize, &Palette),
+    other_worktree_of: &dyn Fn(&str) -> bool,
+) -> Vec<Rect> {
+    let ctx = ui.ctx();
+    let unfolded = ctx.animate_bool_with_time(id.with("unfold"), true, UNFOLD_SECONDS);
+    let layer = LayerId::new(Order::Tooltip, ui.make_persistent_id("log_chips"));
+    let pointer = ui.input(|input| input.pointer.hover_pos());
+    let last_index = (chips.len() - 1).max(1) as f32;
+    chips
+        .iter()
+        .enumerate()
+        .map(|(index, chip)| {
+            // Chip `index` starts moving once `index / last_index` of the stagger has passed.
+            let progress = ((unfolded - STAGGER * index as f32 / last_index) / (1.0 - STAGGER))
+                .clamp(0.0, 1.0);
+            let eased = 1.0 - (1.0 - progress).powi(3);
+            let slot = pos2(left, top(index));
+            let width_id = id.with(("chip_width", index));
+            let width: Option<f32> = ctx.data(|data| data.get_temp(width_id));
+            let is_pointed = pointer.zip(width).is_some_and(|(pos, width)| {
+                Rect::from_min_size(slot, vec2(width, CHIP_HEIGHT)).contains(pos)
+            });
+            let nudge = NUDGE_PX
+                * ctx.animate_bool_with_time(id.with(("nudge", index)), is_pointed, NUDGE_SECONDS);
+            let mut painter = ctx.layer_painter(layer);
+            painter.set_opacity(if index == 0 { 1.0 } else { progress });
+            let origin = pos2(slot.x + nudge, top(0) + (slot.y - top(0)) * eased);
+            let text = chip_text(chip, other_worktree_of);
+            let rect = draw_chip(&painter, origin, &text, f32::INFINITY, lane, palette);
+            ctx.data_mut(|data| data.insert_temp(width_id, rect.width()));
+            Rect::from_min_size(slot, rect.size())
+        })
+        .collect()
 }
 
 /// The width of a chip around a text `text_width` wide, at most `max_width`.
