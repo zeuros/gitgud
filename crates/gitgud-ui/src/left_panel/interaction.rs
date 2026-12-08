@@ -77,12 +77,12 @@ pub(super) fn act(
         let worktree_path = worktree_of(session, repo)
             .map_or_else(|| session.cwd.clone(), |worktree| worktree.path.clone());
         let ptys = view.ptys.list();
-        view.open_agent(Agent::of_session(
-            session,
-            node.label.clone(),
-            worktree_path,
-            &ptys,
-        ));
+        let agent = Agent::of_session(session, node.label.clone(), worktree_path, &ptys);
+        if interaction == Interaction::Click {
+            view.toggle_agent(agent);
+        } else {
+            view.open_agent(agent);
+        }
     } else if interaction == Interaction::Click && sha.is_some() {
         view.close_agent();
     }

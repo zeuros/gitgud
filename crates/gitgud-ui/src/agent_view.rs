@@ -55,6 +55,8 @@ impl Agent {
 #[derive(Clone, Debug, PartialEq)]
 pub enum AgentViewRequest {
     Open(Box<Agent>),
+    /// Open the agent, or close the view when it already shows it.
+    Toggle(Box<Agent>),
     Close,
 }
 
@@ -84,10 +86,18 @@ impl AgentView {
         self.opened.is_some()
     }
 
+    /// Whether it shows this agent: the same name and folder, whatever its session's last state.
+    fn shows(&self, agent: &Agent) -> bool {
+        self.opened.as_ref().is_some_and(|opened| {
+            opened.agent.name == agent.name && opened.agent.worktree_path == agent.worktree_path
+        })
+    }
+
     pub fn apply(&mut self, ctx: &egui::Context, request: AgentViewRequest) {
         match request {
             AgentViewRequest::Close => self.opened = None,
-            AgentViewRequest::Open(agent) => {
+            AgentViewRequest::Toggle(agent) if self.shows(&agent) => self.opened = None,
+            AgentViewRequest::Toggle(agent) | AgentViewRequest::Open(agent) => {
                 let agent = *agent;
                 if self
                     .opened
@@ -209,7 +219,11 @@ pub fn show(ui: &mut egui::Ui, state: &mut AgentView, view: &mut ViewContext) {
         .pty_id
         .map(|_| pty_info.as_ref().is_some_and(|info| info.is_running));
 
-    let mut is_closed = false;
+    // Esc is the terminal's own key while it runs.
+    let mut is_closed = opened.agent.pty_id.is_none()
+        && ui.input(|input| input.key_pressed(egui::Key::Escape))
+        && !ui.ctx().egui_wants_keyboard_input()
+        && !egui::Popup::is_any_open(ui.ctx());
     egui::Frame::new()
         .inner_margin(egui::Margin::symmetric(10, 6))
         .show(ui, |ui| {

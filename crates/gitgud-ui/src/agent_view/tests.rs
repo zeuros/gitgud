@@ -69,3 +69,21 @@ fn long_results_show_their_first_lines_until_expanded() {
     assert_eq!(shown_result("1\n2\n3\n4\n5", false), "1\n2\n3\n… +2 lines");
     assert_eq!(shown_result("1\n2\n3\n4\n5", true), "1\n2\n3\n4\n5");
 }
+
+#[test]
+fn toggling_the_open_agent_closes_the_view_and_toggling_another_opens_it() {
+    let agent = |name: &str| Agent {
+        name: name.into(),
+        worktree_path: "/repo".into(),
+        session: None,
+        pty_id: None,
+    };
+    let ctx = egui::Context::default();
+    let mut view = AgentView::default();
+    view.apply(&ctx, AgentViewRequest::Toggle(Box::new(agent("a"))));
+    assert!(view.is_open());
+    view.apply(&ctx, AgentViewRequest::Toggle(Box::new(agent("b"))));
+    assert!(view.is_open());
+    view.apply(&ctx, AgentViewRequest::Toggle(Box::new(agent("b"))));
+    assert!(!view.is_open());
+}

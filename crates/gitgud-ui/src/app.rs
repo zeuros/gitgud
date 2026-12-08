@@ -95,6 +95,11 @@ impl ViewContext<'_> {
         *self.agent_view_request = Some(AgentViewRequest::Open(Box::new(agent)));
     }
 
+    /// Like `open_agent`, but closes the view when it already shows the agent.
+    pub fn toggle_agent(&mut self, agent: Agent) {
+        *self.agent_view_request = Some(AgentViewRequest::Toggle(Box::new(agent)));
+    }
+
     pub fn close_agent(&mut self) {
         *self.agent_view_request = Some(AgentViewRequest::Close);
     }
