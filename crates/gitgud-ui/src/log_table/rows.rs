@@ -193,9 +193,24 @@ fn show_row(
     // From the commit's node rightwards, as in 2.x.
     let highlight_left = look.cell(rect, Column::Graph).left() + graph::lane_x(lane);
     let highlight = Rect::from_x_y_ranges(highlight_left..=rect.right(), rect.y_range());
+    let stack_id = ui.make_persistent_id(("chips_stack", sha));
+    let stack_rect: Option<Rect> = ui.data(|data| data.get_temp(stack_id)).flatten();
+    let pointer_in_own_stack = stack_rect.is_some_and(|stack| {
+        ui.input(|input| input.pointer.hover_pos())
+            .is_some_and(|pos| stack.contains(pos))
+    });
+    let stack_owner_id = egui::Id::new("chips_stack_owner");
+    let frame = ui.ctx().cumulative_pass_nr();
+    if pointer_in_own_stack {
+        ui.data_mut(|data| data.insert_temp(stack_owner_id, (frame, sha.to_owned())));
+    }
+    // A stack spilling over this row owns the pointer: only its own row is hovered.
+    let stack_owner: Option<(u64, String)> = ui.data(|data| data.get_temp(stack_owner_id));
+    let other_row_owns_pointer =
+        stack_owner.is_some_and(|(owner_frame, owner)| owner_frame + 1 >= frame && owner != sha);
     if look.selected_shas.contains(sha) {
         painter.rect_filled(highlight, 0.0, palette.row_selected);
-    } else if response.hovered() {
+    } else if pointer_in_own_stack || (response.hovered() && !other_row_owns_pointer) {
         painter.rect_filled(highlight, 0.0, palette.row_hover);
     }
     let dimmed = look.search.is_some_and(|search| search.is_dimmed(row));
@@ -220,8 +235,6 @@ fn show_row(
 
     let chips_cell = look.cell(rect, Column::Chips);
     // The stack spills over the rows below, which then own the hover: follow the pointer into last frame's stack too.
-    let stack_id = ui.make_persistent_id(("chips_stack", sha));
-    let stack_rect: Option<Rect> = ui.data(|data| data.get_temp(stack_id)).flatten();
     let chips_hovered = ui
         .input(|input| input.pointer.hover_pos())
         .is_some_and(|pos| {
