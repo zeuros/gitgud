@@ -39,3 +39,25 @@ fn names_the_lines_discarded() {
     assert_eq!(describe_lines(1), "this line");
     assert_eq!(describe_lines(3), "these 3 lines");
 }
+
+#[test]
+fn discarding_an_added_blank_line_removes_only_that_line() {
+    let index_text = "pub mod selection;\nuse selection::{Click, Selection};\nuse super::file_list;\n";
+    let working_text = "pub mod selection;\n\nuse selection::{Click, Selection};\n\nuse super::file_list;\n";
+    let dir = tempfile::tempdir().unwrap();
+    let git = gitgud_git::Git::new(dir.path());
+    git.run(&["init", "-q"]).unwrap();
+    std::fs::write(dir.path().join("f.rs"), index_text).unwrap();
+    git.run(&["add", "f.rs"]).unwrap();
+    std::fs::write(dir.path().join("f.rs"), working_text).unwrap();
+
+    let document = DiffDocument::new(index_text, working_text);
+    let lines = LineSelection::hunk(document.diff(), 1);
+    let patch = line_patch(&document, &lines, PatchDirection::Revert, "f.rs").unwrap();
+    patch::apply_patch(&git, &patch, PatchAction::Discard).unwrap();
+
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("f.rs")).unwrap(),
+        "pub mod selection;\n\nuse selection::{Click, Selection};\nuse super::file_list;\n"
+    );
+}
