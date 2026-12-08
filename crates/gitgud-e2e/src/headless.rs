@@ -95,7 +95,12 @@ impl Headless {
         let mut lines = Vec::new();
         for node in self.harness.root().query_all(egui_kittest::kittest::by()) {
             let node = node.accesskit_node();
-            lines.push(format!("{:?} {:?}", node.role(), node.label()));
+            lines.push(format!(
+                "{:?} {:?} {:?}",
+                node.role(),
+                node.label(),
+                node.value()
+            ));
         }
         lines.join("\n")
     }
