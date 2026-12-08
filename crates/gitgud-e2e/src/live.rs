@@ -4,6 +4,7 @@
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
+use std::os::unix::process::CommandExt;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -77,6 +78,8 @@ impl Live {
         let mut launcher = Command::new("/usr/libexec/at-spi-bus-launcher");
         launcher.arg("--launch-immediately");
         on_session(&mut launcher);
+        // Its own process group, so dropping can take the dbus-broker it starts down with it.
+        launcher.process_group(0);
         processes.push(launcher.spawn().expect("at-spi-bus-launcher starts"));
         wait_until("the accessibility bus", || {
             gdbus(
@@ -330,6 +333,10 @@ impl Drop for Live {
     fn drop(&mut self) {
         self.stop_recording();
         for process in self.processes.iter_mut().rev() {
+            let _ = Command::new("kill")
+                .args(["-KILL", "--", &format!("-{}", process.id())])
+                .stderr(Stdio::null())
+                .status();
             let _ = process.kill();
             let _ = process.wait();
         }
@@ -451,9 +458,28 @@ fn start_session_bus() -> (String, Child) {
 
 /// An Xvfb display of the window's size; its name (`:99`) and process.
 fn start_display() -> (String, Child) {
+    let size = format!("{}x{}", WINDOW_SIZE[0], WINDOW_SIZE[1]);
+    // `GITGUD_E2E_WATCH` nests the display in a window on the desktop, to watch the run.
+    if std::env::var_os("GITGUD_E2E_WATCH").is_some() {
+        // Xephyr ignores `-displayfd`, so it gets the first free number from 90.
+        let number = (90..)
+            .find(|number| !Path::new(&format!("/tmp/.X11-unix/X{number}")).exists())
+            .unwrap();
+        let display = format!(":{number}");
+        let xephyr = Command::new("Xephyr")
+            .args([&display, "-screen", &size])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("Xephyr starts");
+        wait_until("Xephyr's display", || {
+            Path::new(&format!("/tmp/.X11-unix/X{number}")).exists()
+        });
+        return (display, xephyr);
+    }
     let mut xvfb = Command::new("Xvfb")
         .args(["-displayfd", "1", "-screen", "0"])
-        .arg(format!("{}x{}x24", WINDOW_SIZE[0], WINDOW_SIZE[1]))
+        .arg(format!("{size}x24"))
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
