@@ -433,7 +433,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c77886257be21c9cd89a4ae7e64860c6f0eefca799bb79127913052bd0eefb3d"
 dependencies = [
  "atspi-common",
+ "atspi-connection",
  "atspi-proxies",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -450,6 +452,18 @@ dependencies = [
  "zbus-lockstep-macros",
  "zbus_names",
  "zvariant",
+]
+
+[[package]]
+name = "atspi-connection"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "43b28a59b7c709ce0f1196405e6eacee35424dad07b4b005c0f9e417d8c2116f"
+dependencies = [
+ "atspi-common",
+ "atspi-proxies",
+ "futures-lite",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -1662,11 +1676,14 @@ dependencies = [
 name = "gitgud-e2e"
 version = "3.0.0-dev"
 dependencies = [
+ "atspi",
  "egui",
  "egui_kittest",
+ "futures-lite",
  "gitgud-core",
  "gitgud-git",
  "gitgud-ui",
+ "serde_json",
  "tempfile",
 ]
 
@@ -5013,6 +5030,7 @@ version = "1.29.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 dependencies = [
+ "getrandom 0.4.4",
  "js-sys",
  "serde_core",
  "wasm-bindgen",

@@ -1,0 +1,36 @@
+//! The scenarios on a real window under Xvfb (`cargo build -p gitgud` first): ignored by default, as they need the
+//! display, accessibility and input tools installed. Run with `cargo test -p gitgud-e2e --test live -- --ignored`.
+
+use gitgud_e2e::live::{Live, app_binary};
+use gitgud_e2e::scenarios::Scenario;
+
+fn run_live<S: Scenario>() {
+    let scenario = S::create();
+    let mut app = Live::launch(&app_binary(), scenario.repo_path());
+    scenario.run(&mut app);
+}
+
+macro_rules! live_tests {
+    ($($test:ident: $scenario:ident),* $(,)?) => {
+        $(
+            #[test]
+            #[ignore = "needs Xvfb, AT-SPI and xdotool"]
+            fn $test() {
+                run_live::<gitgud_e2e::scenarios::$scenario>();
+            }
+        )*
+    };
+}
+
+live_tests! {
+    git_ops: GitOps,
+    diff_staging: DiffStaging,
+    push: Push,
+    rebase_conflict_resolve: RebaseConflictResolve,
+    rebase_conflict_abort: RebaseConflictAbort,
+    log_selection: LogSelection,
+    log_keyboard: LogKeyboard,
+    log_jump: LogJump,
+    log_select_all: LogSelectAll,
+    log_menu: LogMenu,
+}

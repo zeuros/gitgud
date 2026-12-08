@@ -12,6 +12,9 @@ gitgud-ui.workspace = true
 egui = { workspace = true, features = ["default_fonts"] }
 egui_kittest = "0.37"
 tempfile = "3"
+atspi = { version = "0.29", features = ["zbus"] }
+futures-lite = "2"
+serde_json = "1"
 
 [lints]
 workspace = true
