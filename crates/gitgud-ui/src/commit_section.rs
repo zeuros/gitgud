@@ -246,7 +246,12 @@ fn show_working_tree(
     for action in actions {
         match action {
             WorkingTreeAction::Select { path, list } => {
-                state.selected_file = Some(SelectedFile::WorkingTree { path, list });
+                // Clicking the file already shown closes its diff.
+                let is_shown = matches!(&state.selected_file,
+                    Some(SelectedFile::WorkingTree { path: shown_path, list: shown_list })
+                        if *shown_path == path && *shown_list == list);
+                state.selected_file =
+                    (!is_shown).then_some(SelectedFile::WorkingTree { path, list });
             }
             action => {
                 if let Some(args) = working_tree::git_args(&action) {
