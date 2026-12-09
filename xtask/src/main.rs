@@ -1,6 +1,7 @@
 //! Repository tasks: `cargo xtask video [name…]` and `cargo xtask screenshots [name…]` run the e2e scenarios on a
 //! real window under Xvfb and keep what they recorded in `e2e-output/` (`--out <dir>` to change it);
-//! `cargo xtask quests [name…]` records the website's quest videos into `docs/quests/`;
+//! `cargo xtask quests [name…]` records the website's quest videos into `docs/quests/` and `cargo xtask website`
+//! takes its screenshots into `docs/img/`;
 //! `cargo xtask version x.y.z` stamps a release's version.
 
 mod version;
@@ -11,13 +12,15 @@ use std::time::Duration;
 
 use gitgud_e2e::driver::Driver;
 use gitgud_e2e::live::{Live, app_binary};
-use gitgud_e2e::scenarios::{NAMES, QUEST_NAMES, Scenario, ScenarioRunner, run_named};
+use gitgud_e2e::scenarios::{
+    NAMES, QUEST_NAMES, Scenario, ScenarioRunner, WEBSITE_NAMES, run_named,
+};
 
-const USAGE: &str = "usage: cargo xtask <video|screenshots|quests> [--out <dir>] [scenario…]\n\
+const USAGE: &str = "usage: cargo xtask <video|screenshots|quests|website> [--out <dir>] [scenario…]\n\
 scenarios: every one when none is named\n\
        cargo xtask version x.y.z";
 
-/// The quests' display: 1920x1080, the HD window zoomed.
+/// The quests' and the website's display: 1920x1080, the HD window zoomed.
 const QUEST_SCALE: f32 = 1.5;
 const FADE_IN_SECONDS: f64 = 0.5;
 const FADE_OUT_SECONDS: f64 = 0.8;
@@ -42,6 +45,7 @@ fn main() {
     let (all_names, default_out_dir) = match task.as_str() {
         "video" | "screenshots" => (NAMES, "e2e-output"),
         "quests" => (QUEST_NAMES, "docs/quests"),
+        "website" => (WEBSITE_NAMES, "docs/img"),
         _ => {
             eprintln!("{USAGE}");
             std::process::exit(2);
@@ -70,11 +74,12 @@ fn main() {
                     out_dir: &out_dir,
                 },
             ),
-            "screenshots" => run_named(
+            "screenshots" | "website" => run_named(
                 name,
                 &mut Screenshot {
                     binary: &binary,
                     out_dir: &out_dir,
+                    scale: if task == "website" { QUEST_SCALE } else { 1.0 },
                 },
             ),
             _ => run_named(
@@ -144,13 +149,14 @@ fn record<S: Scenario>(binary: &Path, video_path: &Path, scale: f32) {
 struct Screenshot<'a> {
     binary: &'a Path,
     out_dir: &'a Path,
+    scale: f32,
 }
 
 /// Runs the scenario on a real window, keeping the window as it ends in `<out>/<name>.png`.
 impl ScenarioRunner for Screenshot<'_> {
     fn run<S: Scenario>(&mut self) {
         let scenario = S::create();
-        let mut app = Live::launch(self.binary, &scenario, 1.0);
+        let mut app = Live::launch(self.binary, &scenario, self.scale);
         scenario.run(&mut app);
         std::thread::sleep(Duration::from_millis(500));
         let png_path = self.out_dir.join(format!("{}.png", S::NAME));

@@ -16,6 +16,7 @@ pub mod quests;
 mod rebase_conflict;
 mod search_merge;
 mod stash_menu;
+mod website;
 mod worktrees;
 
 /// A repository to open and what to do with it.
@@ -39,13 +40,15 @@ pub trait ScenarioRunner {
 }
 
 macro_rules! registry {
-    (scenarios: [$($scenario:ty,)*], quests: [$($quest:ty,)*] $(,)?) => {
+    (scenarios: [$($scenario:ty,)*], quests: [$($quest:ty,)*], website: [$($shot:ty,)*] $(,)?) => {
         /// Every scenario's name, quests aside.
         pub const NAMES: &[&str] = &[$(<$scenario>::NAME),*];
         /// The quests' names: the videos of the website's quests.
         pub const QUEST_NAMES: &[&str] = &[$(<$quest>::NAME),*];
+        /// The website's screenshots' names.
+        pub const WEBSITE_NAMES: &[&str] = &[$(<$shot>::NAME),*];
 
-        /// Runs the scenario or quest called `name` with `runner`; false when there is none.
+        /// Runs the scenario, quest or screenshot called `name` with `runner`; false when there is none.
         pub fn run_named(name: &str, runner: &mut impl ScenarioRunner) -> bool {
             $(if name == <$scenario>::NAME {
                 runner.run::<$scenario>();
@@ -53,6 +56,10 @@ macro_rules! registry {
             })*
             $(if name == <$quest>::NAME {
                 runner.run::<$quest>();
+                return true;
+            })*
+            $(if name == <$shot>::NAME {
+                runner.run::<$shot>();
                 return true;
             })*
             false
@@ -107,6 +114,11 @@ registry! {
         quests::WorktreeAgent,
         quests::LordReflog,
     ],
+    website: [
+        WebsiteLog,
+        WebsiteDiff,
+        WebsiteChanges,
+    ],
 }
 
 pub use demo::Demo;
@@ -123,4 +135,5 @@ pub use push::Push;
 pub use rebase_conflict::{RebaseConflictAbort, RebaseConflictResolve};
 pub use search_merge::{LogSearch, MergeEditor};
 pub use stash_menu::StashMenu;
+pub use website::{WebsiteChanges, WebsiteDiff, WebsiteLog};
 pub use worktrees::Worktrees;

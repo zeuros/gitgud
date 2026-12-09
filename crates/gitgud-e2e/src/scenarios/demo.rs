@@ -8,7 +8,7 @@ use crate::demo_repo::DemoRepos;
 use crate::driver::Driver;
 
 /// The diff view's Inline button, shown once a text diff is loaded.
-const INLINE: &str = "\u{f036} Inline";
+pub(super) const INLINE: &str = "\u{f036} Inline";
 
 pub struct Demo(DemoRepos);
 
@@ -88,7 +88,7 @@ impl Scenario for Demo {
 }
 
 /// Selects the commit `summary` and opens its `file_name`'s diff.
-fn open_diff(app: &mut impl Driver, summary: &str, file_name: &str) {
+pub(super) fn open_diff(app: &mut impl Driver, summary: &str, file_name: &str) {
     app.click(summary);
     app.wait_until_shows(file_name);
     app.click(file_name);
