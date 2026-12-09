@@ -83,9 +83,17 @@ jobs:
         shell: bash
         run: cargo build --release --locked -p gitgud --target "$TARGET"
 
+      # Prebuilt binaries, falling back to cargo-binstall: saves compiling them on every run
       - name: Install the packager
-        shell: bash
-        run: cargo install cargo-packager --locked --version "$CARGO_PACKAGER_VERSION"
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-packager@${{ env.CARGO_PACKAGER_VERSION }}
+
+      - name: Install the RPM builder
+        if: runner.os == 'Linux'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-generate-rpm@${{ env.CARGO_GENERATE_RPM_VERSION }}
 
       # cargo-packager reuses a cached AppRun but downloads it without group or other execute permission,
       # which appimagetool requires.
@@ -117,7 +125,6 @@ jobs:
       - name: Build the RPM
         if: runner.os == 'Linux'
         run: |
-          cargo install cargo-generate-rpm --locked --version "$CARGO_GENERATE_RPM_VERSION"
           # cargo-generate-rpm takes the output for a file name unless the directory exists.
           rpm_dir="target/$TARGET/release/bundle/rpm"
           mkdir -p "$rpm_dir"
