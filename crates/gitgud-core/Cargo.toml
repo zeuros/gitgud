@@ -1,0 +1,29 @@
+[package]
+name = "gitgud-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gitgud-git.workspace = true
+alacritty_terminal = "0.26"
+directories = "6"
+ignore = "0.4.35"
+jiff = "1"
+md-5 = "0.11"
+memchr = "2"
+percent-encoding = "2"
+notify = "9"
+portable-pty = "0.9"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
+ureq = { version = "3", features = ["json"] }
+
+[dev-dependencies]
+gitgud-git = { workspace = true, features = ["test-support"] }
+tempfile = "3"
+
+[lints]
+workspace = true

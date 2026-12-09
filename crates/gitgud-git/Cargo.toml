@@ -1,0 +1,44 @@
+[package]
+name = "gitgud-git"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+percent-encoding = "2"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = { version = "3", optional = true }
+url = "2"
+
+[target.'cfg(unix)'.dependencies]
+process-wrap = { version = "11", default-features = false, features = ["std", "process-session"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+oo7 = { version = "0.7.3", default-features = false, features = ["tokio", "native_crypto"] }
+tokio = { version = "1", features = ["rt"] }
+
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+keyring-core = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-native-keyring-store = "1"
+
+[features]
+# The shared `test_repo` module, for other crates' tests.
+test-support = ["dep:tempfile"]
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "log_status"
+harness = false

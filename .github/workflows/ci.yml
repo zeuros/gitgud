@@ -6,77 +6,48 @@ on:
   pull_request:
 
 jobs:
-  unit-tests:
-    runs-on: ubuntu-latest
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
 
+    # eframe needs no system libraries to build on Linux: winit, wgpu and xkbcommon dlopen theirs.
     steps:
       - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci --legacy-peer-deps
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Run unit tests
-        run: npm test
-
-  changes:
-    runs-on: ubuntu-latest
-    outputs:
-      rust: ${{ steps.filter.outputs.rust }}
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: dorny/paths-filter@v4
-        id: filter
-        with:
-          filters: |
-            rust:
-              - 'src-tauri/**'
-              - '.github/workflows/ci.yml'
-
-  clippy:
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v7
-
-      # The cache key ignores the runner image: key it on ImageOS (e.g. ubuntu26)
-      - id: image
-        run: echo "os=$ImageOS" >> "$GITHUB_OUTPUT"
-
-      - uses: awalsh128/cache-apt-pkgs-action@v1
-        with:
-          packages: libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev
-          version: ${{ steps.image.outputs.os }}
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: clippy
+          components: clippy, rustfmt
 
       - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
 
-      # tauri::generate_context! needs frontendDist to exist at compile time
-      - name: Create empty frontend dist
-        run: mkdir -p dist/gitgud
+      - name: Format
+        if: runner.os == 'Linux'
+        run: cargo fmt --all --check
 
       - name: Clippy
-        working-directory: src-tauri
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # The e2e scenarios run headless with the rest.
+      - name: Tests
+        run: cargo test --workspace
+
+  egui-fork:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch GitCraft's Cargo.toml
+        run: curl -fsSL -o "$RUNNER_TEMP/GitCraft.toml" https://raw.githubusercontent.com/ThyMystifiedSky/GitCraft/main/Cargo.toml
+
+      - name: Check the egui fork patches match GitCraft's
+        run: GITCRAFT_CARGO_TOML="$RUNNER_TEMP/GitCraft.toml" scripts/check_egui_fork.sh
 
   notify:
-    needs: [unit-tests, clippy]
+    needs: [check, egui-fork]
     if: failure() && github.event_name == 'push'
     runs-on: ubuntu-latest
 
@@ -93,7 +64,7 @@ jobs:
           to: ${{ secrets.MAIL_USERNAME }}
           from: GitGud CI <${{ secrets.MAIL_USERNAME }}>
           body: |
-            CI failed on commit ${{ github.sha }} (unit tests: ${{ needs.unit-tests.result }}, clippy: ${{ needs.clippy.result }}).
+            CI failed on commit ${{ github.sha }} (checks: ${{ needs.check.result }}, egui fork: ${{ needs.egui-fork.result }}).
 
             Pushed by: ${{ github.actor }}
             Branch: ${{ github.ref_name }}

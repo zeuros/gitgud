@@ -1,0 +1,274 @@
+//! Repository tasks: `cargo xtask video [name…]` and `cargo xtask screenshots [name…]` run the e2e scenarios on a
+//! real window under Xvfb and keep what they recorded in `e2e-output/` (`--out <dir>` to change it);
+//! `cargo xtask quests [name…]` records the website's quest videos into `docs/quests/` and `cargo xtask website`
+//! takes its screenshots into `docs/img/`;
+//! `cargo xtask version x.y.z` stamps a release's version.
+
+mod version;
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+use gitgud_e2e::driver::Driver;
+use gitgud_e2e::live::{Live, app_binary};
+use gitgud_e2e::scenarios::{
+    NAMES, QUEST_NAMES, Scenario, ScenarioRunner, WEBSITE_NAMES, run_named,
+};
+
+const USAGE: &str = "usage: cargo xtask <video|screenshots|quests|website> [--out <dir>] [scenario…]\n\
+scenarios: every one when none is named\n\
+       cargo xtask version x.y.z";
+
+/// The quests' and the website's display: 1920x1080, the HD window zoomed.
+const QUEST_SCALE: f32 = 1.5;
+const FADE_IN_SECONDS: f64 = 0.5;
+const FADE_OUT_SECONDS: f64 = 0.8;
+/// The poster is the frame this long before the end, ahead of the fade.
+const POSTER_BEFORE_END_SECONDS: f64 = 1.2;
+
+fn main() {
+    let mut arguments: Vec<String> = std::env::args().skip(1).collect();
+    if arguments.is_empty() {
+        eprintln!("{USAGE}\navailable: {}", NAMES.join(", "));
+        std::process::exit(2);
+    }
+    let task = arguments.remove(0);
+    if task == "version" {
+        let [version] = arguments.as_slice() else {
+            eprintln!("{USAGE}");
+            std::process::exit(2);
+        };
+        version::run(version);
+        return;
+    }
+    let (all_names, default_out_dir) = match task.as_str() {
+        "video" | "screenshots" => (NAMES, "e2e-output"),
+        "quests" => (QUEST_NAMES, "docs/quests"),
+        "website" => (WEBSITE_NAMES, "docs/img"),
+        _ => {
+            eprintln!("{USAGE}");
+            std::process::exit(2);
+        }
+    };
+    let mut out_dir = PathBuf::from(default_out_dir);
+    if let Some(position) = arguments.iter().position(|argument| argument == "--out") {
+        arguments.remove(position);
+        out_dir = PathBuf::from(arguments.remove(position));
+    }
+    let names: Vec<String> = if arguments.is_empty() {
+        all_names.iter().map(|name| name.to_string()).collect()
+    } else {
+        arguments
+    };
+    std::fs::create_dir_all(&out_dir).expect("creates the output dir");
+
+    build_app();
+    let binary = app_binary();
+    for name in &names {
+        let known = match task.as_str() {
+            "video" => run_named(
+                name,
+                &mut Record {
+                    binary: &binary,
+                    out_dir: &out_dir,
+                },
+            ),
+            "screenshots" | "website" => run_named(
+                name,
+                &mut Screenshot {
+                    binary: &binary,
+                    out_dir: &out_dir,
+                    scale: if task == "website" { QUEST_SCALE } else { 1.0 },
+                },
+            ),
+            _ => run_named(
+                name,
+                &mut Quest {
+                    binary: &binary,
+                    out_dir: &out_dir,
+                },
+            ),
+        };
+        if !known {
+            eprintln!(
+                "no scenario called `{name}`; available: {}",
+                all_names.join(", ")
+            );
+            std::process::exit(2);
+        }
+    }
+}
+
+/// The app the scenarios drive, in the same profile as this tool.
+fn build_app() {
+    let status = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+        .args([
+            "build",
+            "-p",
+            "gitgud",
+            "-p",
+            "gitgud-e2e",
+            "--bin",
+            "gitgud",
+            "--bin",
+            "fake-claude",
+        ])
+        .status()
+        .expect("cargo runs");
+    assert!(status.success(), "building the app failed");
+}
+
+struct Record<'a> {
+    binary: &'a Path,
+    out_dir: &'a Path,
+}
+
+/// Runs the scenario on a real window, recording it to `<out>/<name>.mp4`.
+impl ScenarioRunner for Record<'_> {
+    fn run<S: Scenario>(&mut self) {
+        let video_path = self.out_dir.join(format!("{}.mp4", S::NAME));
+        record::<S>(self.binary, &video_path, 1.0);
+        println!("{}", video_path.display());
+    }
+}
+
+/// Runs the scenario on a real window zoomed by `scale`, recording it to `video_path`.
+fn record<S: Scenario>(binary: &Path, video_path: &Path, scale: f32) {
+    let scenario = S::create();
+    let mut app = Live::launch(binary, &scenario, scale);
+    app.record(video_path);
+    app.beat();
+    scenario.run(&mut app);
+    // Lets the last frame sit, so the video doesn't end on the click.
+    app.beat();
+    app.beat();
+    app.stop_recording();
+}
+
+struct Screenshot<'a> {
+    binary: &'a Path,
+    out_dir: &'a Path,
+    scale: f32,
+}
+
+/// Runs the scenario on a real window, keeping the window as it ends in `<out>/<name>.png`.
+impl ScenarioRunner for Screenshot<'_> {
+    fn run<S: Scenario>(&mut self) {
+        let scenario = S::create();
+        let mut app = Live::launch(self.binary, &scenario, self.scale);
+        scenario.run(&mut app);
+        std::thread::sleep(Duration::from_millis(500));
+        let png_path = self.out_dir.join(format!("{}.png", S::NAME));
+        app.screenshot(&png_path);
+        println!("{}", png_path.display());
+    }
+}
+
+struct Quest<'a> {
+    binary: &'a Path,
+    out_dir: &'a Path,
+}
+
+/// Records the quest at 1920x1080, then encodes the website's `<name>.mp4`, `.webm` and `.jpg` poster from it,
+/// faded in and out.
+impl ScenarioRunner for Quest<'_> {
+    fn run<S: Scenario>(&mut self) {
+        let work_dir = tempfile::tempdir().unwrap();
+        let raw_video_path = work_dir.path().join(format!("{}.mkv", S::NAME));
+        record::<S>(self.binary, &raw_video_path, QUEST_SCALE);
+
+        let duration_seconds = duration_seconds(&raw_video_path);
+        let fades = format!(
+            "fade=in:st=0:d={FADE_IN_SECONDS},fade=out:st={:.2}:d={FADE_OUT_SECONDS}",
+            duration_seconds - FADE_OUT_SECONDS
+        );
+        let output = |extension: &str| self.out_dir.join(format!("{}.{extension}", S::NAME));
+        let encode = |extra_args: &[&str], output_path: PathBuf| {
+            let mut ffmpeg = Command::new("ffmpeg");
+            ffmpeg
+                .args(["-nostdin", "-loglevel", "error", "-y"])
+                .args(extra_args)
+                .arg(output_path);
+            assert!(
+                ffmpeg.status().expect("ffmpeg runs").success(),
+                "ffmpeg failed"
+            );
+        };
+        let raw = raw_video_path.to_str().unwrap();
+        encode(
+            &[
+                "-i",
+                raw,
+                "-vf",
+                &fades,
+                "-an",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "slow",
+                "-crf",
+                "24",
+                "-pix_fmt",
+                "yuv420p",
+                "-movflags",
+                "+faststart",
+            ],
+            output("mp4"),
+        );
+        encode(
+            &[
+                "-i",
+                raw,
+                "-vf",
+                &fades,
+                "-an",
+                "-c:v",
+                "libvpx-vp9",
+                "-crf",
+                "38",
+                "-b:v",
+                "0",
+                "-row-mt",
+                "1",
+                "-pix_fmt",
+                "yuv420p",
+            ],
+            output("webm"),
+        );
+        let poster_seconds = format!("{:.2}", duration_seconds - POSTER_BEFORE_END_SECONDS);
+        encode(
+            &[
+                "-ss",
+                &poster_seconds,
+                "-i",
+                raw,
+                "-frames:v",
+                "1",
+                "-q:v",
+                "4",
+            ],
+            output("jpg"),
+        );
+        println!("{}", output("mp4").display());
+    }
+}
+
+fn duration_seconds(video_path: &Path) -> f64 {
+    let output = Command::new("ffprobe")
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "csv=p=0",
+        ])
+        .arg(video_path)
+        .output()
+        .expect("ffprobe runs");
+    String::from_utf8_lossy(&output.stdout)
+        .trim()
+        .parse()
+        .expect("ffprobe prints the duration")
+}
