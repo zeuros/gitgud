@@ -73,18 +73,24 @@ impl TestRepo {
     /// Does what GitGud's sequence editor does with the todo file.
     #[cfg(unix)]
     pub fn sequence_editor(&self) -> String {
-        use std::os::unix::fs::PermissionsExt;
-        let script = self.root.path().join("sequence-editor");
-        std::fs::write(
-            &script,
-            "#!/bin/sh\n\
-             if [ -n \"$GITGUD_COPY_REBASE_TODO_TO\" ]; then cp \"$1\" \"$GITGUD_COPY_REBASE_TODO_TO\"; exit 1; fi\n\
-             mv \"$GITGUD_MOVE_REBASE_TODO_FROM\" \"$1\"\n",
-        )
-        .unwrap();
-        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-        script.to_string_lossy().into_owned()
+        write_sequence_editor(self.root.path())
     }
+}
+
+/// Writes in `dir` a script doing what GitGud's sequence editor does with the todo file; returns its path.
+#[cfg(unix)]
+pub fn write_sequence_editor(dir: &Path) -> String {
+    use std::os::unix::fs::PermissionsExt;
+    let script = dir.join("sequence-editor");
+    std::fs::write(
+        &script,
+        "#!/bin/sh\n\
+         if [ -n \"$GITGUD_COPY_REBASE_TODO_TO\" ]; then cp \"$1\" \"$GITGUD_COPY_REBASE_TODO_TO\"; exit 1; fi\n\
+         mv \"$GITGUD_MOVE_REBASE_TODO_FROM\" \"$1\"\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    script.to_string_lossy().into_owned()
 }
 
 /// The library's calls don't get the tests' environment: the repo's own config overrides the user's.

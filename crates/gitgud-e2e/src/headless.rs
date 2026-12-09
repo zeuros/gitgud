@@ -8,6 +8,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use gitgud_core::persistence::{JsonFile, override_config_dir};
 use gitgud_core::repos::{SavedRepo, SavedRepos};
+use gitgud_git::{sequence_editor, shell_pool};
 use gitgud_ui::app::App;
 
 use crate::driver::Driver;
@@ -29,6 +30,9 @@ impl Headless {
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let config_dir = tempfile::tempdir().unwrap();
         override_config_dir(Some(config_dir.path().to_path_buf()));
+        // The test binary can't be git's sequence editor, as the app's is: a script does its part.
+        let sequence_editor = gitgud_git::test_repo::write_sequence_editor(config_dir.path());
+        shell_pool::set_env(sequence_editor::BINARY_NAME, sequence_editor);
         let saved = SavedRepos {
             repos: vec![SavedRepo {
                 id: repo_path.to_path_buf(),
