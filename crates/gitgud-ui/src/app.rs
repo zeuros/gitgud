@@ -283,6 +283,9 @@ impl App {
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(palette.background))
                 .show(ui, |ui| {
+                    if views.commit_section.selected_file.is_none() {
+                        views.diff_view.merge_editor.close();
+                    }
                     if views.commit_section.selected_file.is_some() {
                         diff_view::show(
                             ui,

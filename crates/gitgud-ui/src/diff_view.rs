@@ -140,6 +140,7 @@ pub fn show(
         }
         return;
     }
+    state.merge_editor.close();
     if state.tool_file.as_ref() != Some(&file) {
         state.tool = Tool::Diff;
         state.tool_file = Some(file.clone());

@@ -95,6 +95,14 @@ fn read_conflicted_file(git: &Git, path: &str) -> Result<ConflictedFile, String>
     }
 }
 
+impl MergeEditorState {
+    /// Forgets the file: reopened, it's read again, as the next conflict on it may differ.
+    pub fn close(&mut self) {
+        self.file = Loader::default();
+        self.resolving = None;
+    }
+}
+
 /// `path` is relative to the worktree.
 pub fn show(ui: &mut egui::Ui, state: &mut MergeEditorState, view: &mut ViewContext, path: &str) {
     let repos = view.repos;
