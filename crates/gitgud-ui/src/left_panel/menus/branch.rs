@@ -350,29 +350,21 @@ pub(super) fn delete_branch_entry(
     let name = branch.name.as_str();
     let label = format!("Delete {name}");
     if branch.is_remote() {
+        let delete_on_server = git(
+            &[
+                "push",
+                &pair.remote_name,
+                "--delete",
+                &pair.remote_branch_name,
+            ],
+            Refresh::LogsAndBranches,
+        );
         return item(
             label,
             confirm(
                 format!("Delete {name}?"),
-                "The branch is deleted on the server.",
-                vec![
-                    (
-                        "Delete on the server",
-                        git(
-                            &[
-                                "push",
-                                &pair.remote_name,
-                                "--delete",
-                                &pair.remote_branch_name,
-                            ],
-                            Refresh::LogsAndBranches,
-                        ),
-                    ),
-                    (
-                        "Remove the local copy only",
-                        git(&["branch", "-d", "-r", name], Refresh::LogsAndBranches),
-                    ),
-                ],
+                "",
+                vec![("Delete on the server", delete_on_server)],
             ),
         );
     }

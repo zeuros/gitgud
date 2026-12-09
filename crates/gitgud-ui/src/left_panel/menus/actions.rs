@@ -128,7 +128,9 @@ pub(super) fn show_confirmation(ctx: &egui::Context, view: &mut ViewContext) {
         let palette = theme::palette(ui);
         ui.set_max_width(400.0);
         ui.heading(&confirmation.title);
-        ui.label(&confirmation.message);
+        if !confirmation.message.is_empty() {
+            ui.label(&confirmation.message);
+        }
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             for (index, (label, command)) in confirmation.choices.iter().enumerate() {
