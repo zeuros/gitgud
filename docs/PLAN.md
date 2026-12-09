@@ -113,10 +113,10 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 - [x] Log: no working tree row ("No changes in the working tree") when there are no changes, as in 2.x.
 
 **P7. E2E, videos, screenshots**
-- [ ] Convert the e2e suites (`e2e/*.spec.ts`, `e2e/videos`) to Rust scenarios. Done: `git-ops`, `diff-staging`, `log-table` (selection, keyboard, menu), `push`, `rebase-conflict`.
+- [ ] Convert the e2e suites (`e2e/*.spec.ts`, `e2e/videos`) to Rust scenarios. Left: `menu-shortcuts` (all 4), and from `interactive-rebase-actions` moving a commit down, fixup with the staged changes, fixup conflicting then aborted.
 - [x] A `Driver` (click by label, type, key, wait for, read state) with a kittest/AccessKit implementation and a live one under Xvfb recorded with ffmpeg.
-- [x] Port `git-ops`, `diff-staging`, `log-table`, `push`, `rebase-conflict`; then the rest.
-- [x] `cargo xtask video` and `cargo xtask screenshots`; [ ] quests with the same fake claude.
+- [x] Port `git-ops`, `diff-staging`, `log-table`, `push`, `rebase-conflict`, `left-panel-keyboard`, `stash-menu`, `search-merge`, `interactive-rebase`, `worktrees`, the demo.
+- [x] `cargo xtask video` and `cargo xtask screenshots`; `cargo xtask quests` (`just quests`) records the 16 website quests at 1920x1080, agents through a fake claude.
 
 **P8. Packaging and release**
 - cargo-packager: deb, rpm, AppImage, msi/nsis, dmg. The Flatpak drops webkit2gtk (you write the manifest).
