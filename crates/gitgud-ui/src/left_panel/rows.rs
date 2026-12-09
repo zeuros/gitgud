@@ -76,12 +76,21 @@ pub(super) fn draw_row(ui: &mut Ui, row: Row, context: &RowContext) -> egui::Res
         Sense::click()
     };
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), sense);
+    let is_focused = context.focused_key == Some(node.key.as_str());
+    // The row's name for screen readers and the e2e scenarios, selected when the keyboard is on it.
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(
+            egui::Role::TreeItem,
+            true,
+            is_focused && context.has_focus,
+            &node.label,
+        )
+    });
     if !ui.is_rect_visible(rect) {
         return response;
     }
     let painter = ui.painter_at(rect);
 
-    let is_focused = context.focused_key == Some(node.key.as_str());
     let shows_selected_commit = match commit_sha(&node.item, context.repo) {
         Some(sha) => context.selected_sha == Some(sha.as_str()),
         None => context.has_focus,

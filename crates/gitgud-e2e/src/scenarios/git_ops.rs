@@ -29,7 +29,7 @@ impl Scenario for GitOps {
         assert_eq!(app.count("WIP"), 1);
 
         // Branch navigation.
-        app.double_click("feature/dark-mode");
+        app.double_click("dark-mode");
         app.wait_for("the checkout", DEFAULT_WAIT, &mut |app| {
             app.shows("feat: theme toggle with localStorage persistence")
         });
