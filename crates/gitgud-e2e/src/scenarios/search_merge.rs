@@ -12,7 +12,7 @@ const HISTORY_TITLE: &str = "Git command history";
 const SAVE: &str = "Save and mark resolved";
 
 /// Searches `query` in a fresh search bar: Enter selects the first match, Esc closes the bar.
-fn search(app: &mut impl Driver, query: &str, expected_row: &str) {
+pub(super) fn search(app: &mut impl Driver, query: &str, expected_row: &str) {
     app.press("ctrl+f");
     app.type_into(SEARCH_FIELD, query);
     app.press("Enter");

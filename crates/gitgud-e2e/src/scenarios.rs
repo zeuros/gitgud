@@ -6,6 +6,7 @@ use crate::driver::Driver;
 
 mod diff_staging;
 mod git_ops;
+mod interactive_rebase;
 mod left_panel_keyboard;
 mod log_table;
 mod push;
@@ -86,13 +87,37 @@ macro_rules! with_scenario {
                 $callback::<MergeEditor>($($argument),*);
                 true
             }
+            Reword::NAME => {
+                $callback::<Reword>($($argument),*);
+                true
+            }
+            DropCommit::NAME => {
+                $callback::<DropCommit>($($argument),*);
+                true
+            }
+            SquashCommit::NAME => {
+                $callback::<SquashCommit>($($argument),*);
+                true
+            }
+            InteractiveRebaseDrop::NAME => {
+                $callback::<InteractiveRebaseDrop>($($argument),*);
+                true
+            }
+            DropCommitConflict::NAME => {
+                $callback::<DropCommitConflict>($($argument),*);
+                true
+            }
+            InteractiveRebaseConflictAbort::NAME => {
+                $callback::<InteractiveRebaseConflictAbort>($($argument),*);
+                true
+            }
             _ => false,
         }
     }};
 }
 
 /// Every scenario's name.
-pub const NAMES: [&str; 14] = [
+pub const NAMES: [&str; 20] = [
     GitOps::NAME,
     DiffStaging::NAME,
     Push::NAME,
@@ -107,10 +132,20 @@ pub const NAMES: [&str; 14] = [
     LeftPanelKeyboard::NAME,
     LogSearch::NAME,
     MergeEditor::NAME,
+    Reword::NAME,
+    DropCommit::NAME,
+    SquashCommit::NAME,
+    InteractiveRebaseDrop::NAME,
+    DropCommitConflict::NAME,
+    InteractiveRebaseConflictAbort::NAME,
 ];
 
 pub use diff_staging::DiffStaging;
 pub use git_ops::GitOps;
+pub use interactive_rebase::{
+    DropCommit, DropCommitConflict, InteractiveRebaseConflictAbort, InteractiveRebaseDrop, Reword,
+    SquashCommit,
+};
 pub use left_panel_keyboard::LeftPanelKeyboard;
 pub use log_table::{LogJump, LogKeyboard, LogMenu, LogSelectAll, LogSelection};
 pub use push::Push;

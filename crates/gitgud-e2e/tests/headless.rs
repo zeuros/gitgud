@@ -35,4 +35,10 @@ headless_tests! {
     left_panel_keyboard: LeftPanelKeyboard,
     log_search: LogSearch,
     merge_editor: MergeEditor,
+    reword: Reword,
+    drop_commit: DropCommit,
+    squash_commit: SquashCommit,
+    interactive_rebase_drop: InteractiveRebaseDrop,
+    drop_commit_conflict: DropCommitConflict,
+    interactive_rebase_conflict_abort: InteractiveRebaseConflictAbort,
 }
