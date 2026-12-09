@@ -1,7 +1,5 @@
 [workspace]
 members = ["crates/*", "xtask"]
-# The 2.x Tauri app, until the switchover (docs/PLAN.md, P9).
-exclude = ["src-tauri"]
 resolver = "3"
 
 [workspace.package]
