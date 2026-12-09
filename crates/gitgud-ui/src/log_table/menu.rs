@@ -1,8 +1,9 @@
 //! A commit's context menu in the log.
 
 use egui::Key;
+use gitgud_core::rebase_plan;
 use gitgud_core::repos::{INDEX_ROW_SHA, Refresh, Repo};
-use gitgud_git::commit::short;
+use gitgud_git::commit::{Commit, short};
 use gitgud_git::log::is_ancestor;
 use gitgud_git::rebase::squashable_chain;
 
@@ -11,6 +12,7 @@ use crate::commit_section::menus::{Confirmation, ask_confirmation, copy, repo_we
 use crate::dialogs::Dialog;
 use crate::dialogs::create_worktree::CreateWorktree;
 use crate::dialogs::fixup::Fixup;
+use crate::dialogs::git_job::GitJob;
 use crate::dialogs::interactive_rebase::InteractiveRebase;
 use crate::dialogs::prompt::Prompt;
 use crate::dialogs::squash::Squash;
@@ -259,6 +261,7 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
             );
         }
     }
+    move_items(ui, repo, commit, on_head_history, view);
     ui.separator();
 
     if menu::shortcut_button(ui, true, "Copy commit sha", Some(menu::COPY)).clicked() {
@@ -277,6 +280,66 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
     {
         copy(ui, view, commit_web_url(&web_url, sha), "Link");
     }
+}
+
+/// Exchanges the commit with its child or parent on HEAD's history, neither a merge.
+fn move_items(
+    ui: &mut egui::Ui,
+    repo: &Repo,
+    commit: &Commit,
+    on_head_history: bool,
+    view: &mut ViewContext,
+) {
+    if !on_head_history || commit.parent_shas.len() > 1 {
+        return;
+    }
+    let child = repo.data().logs.iter().find(|child| {
+        child.parent_shas == [commit.sha.as_str()] && is_on_head_history(repo, &child.sha)
+    });
+    if let Some(child) = child
+        && menu::button(ui, "Move commit up").clicked()
+    {
+        swap_commits(ui.ctx(), view, &child.sha, &commit.sha, "up");
+    }
+    let parent = commit
+        .parent_shas
+        .first()
+        .and_then(|parent_sha| repo.commit(parent_sha))
+        .filter(|parent| parent.parent_shas.len() <= 1);
+    if let Some(parent) = parent
+        && menu::button(ui, "Move commit down").clicked()
+    {
+        swap_commits(ui.ctx(), view, &commit.sha, &parent.sha, "down");
+    }
+}
+
+/// Exchanges `sha` and its parent `parent_sha`, the commit clicked having moved `direction`.
+fn swap_commits(
+    ctx: &egui::Context,
+    view: &mut ViewContext,
+    sha: &str,
+    parent_sha: &str,
+    direction: &str,
+) {
+    let Some(repo) = view.repos.current() else {
+        return;
+    };
+    let git = repo.git();
+    let (sha, parent_sha) = (sha.to_string(), parent_sha.to_string());
+    let job = GitJob::start(
+        ctx,
+        format!("Moving the commit {direction}…"),
+        format!("Moved the commit {direction}"),
+        "Move failed",
+        move || {
+            let sequence_editor = rebase_plan::sequence_editor()?;
+            rebase_plan::swap_commits(&git, &sequence_editor, &sha, &parent_sha)
+        },
+    );
+    view.open_dialog(Dialog::GitJob {
+        title: format!("Move commit {direction}"),
+        job,
+    });
 }
 
 /// The menu of a multi-selection: squash, cherry-pick or copy the selected commits.

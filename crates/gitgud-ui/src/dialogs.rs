@@ -37,6 +37,11 @@ pub enum Dialog {
     InteractiveRebase(interactive_rebase::InteractiveRebase),
     Squash(squash::Squash),
     Fixup(fixup::Fixup),
+    /// Git work started from a menu, its spinner shown until it ends.
+    GitJob {
+        title: String,
+        job: git_job::GitJob,
+    },
     SignIn(sign_in::SignIn),
     Settings(settings::SettingsDialog),
     ShellHistory(shell_history::ShellHistory),
@@ -59,6 +64,7 @@ impl Dialog {
             Dialog::InteractiveRebase(dialog) => dialog.title(),
             Dialog::Squash(dialog) => dialog.title(),
             Dialog::Fixup(dialog) => dialog.title(),
+            Dialog::GitJob { title, .. } => title.clone(),
             Dialog::SignIn(dialog) => dialog.title(),
             Dialog::Settings(_) => "Settings".into(),
             Dialog::ShellHistory(_) => "Git command history".into(),
@@ -94,6 +100,7 @@ impl Dialog {
             Dialog::InteractiveRebase(dialog) => dialog.show(ui, view),
             Dialog::Squash(dialog) => dialog.show(ui, view),
             Dialog::Fixup(dialog) => dialog.show(ui, view),
+            Dialog::GitJob { job, .. } => job.show(ui, view).is_some(),
             Dialog::SignIn(dialog) => dialog.show(ui, view),
             Dialog::Settings(dialog) => dialog.show(ui, view),
             Dialog::ShellHistory(dialog) => dialog.show(ui, view),
