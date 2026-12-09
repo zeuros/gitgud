@@ -4,6 +4,8 @@
   "schedule": ["before 6am on monday"],
   "timezone": "Europe/Paris",
   "prConcurrentLimit": 1,
+  "commitMessagePrefix": "⬆️ chore(deps):",
+  "commitMessageAction": "update",
   "customManagers": [
     {
       "customType": "regex",
