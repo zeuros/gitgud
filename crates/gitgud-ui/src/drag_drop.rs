@@ -209,13 +209,8 @@ pub fn left_panel_row(ui: &mut Ui, response: &Response, node: &Node, view: &mut 
     );
 }
 
-/// Makes a log row (its chips) a drag source or a drop target; `sha` is the row's commit, or the working tree's row.
+/// Makes a log row (its chips) a drop target; `sha` is the row's commit, or the working tree's row.
 pub fn log_row(ui: &mut Ui, response: &Response, repo: &Repo, sha: &str, view: &mut ViewContext) {
-    if response.drag_started()
-        && let Some(item) = log_drag_item(repo, sha)
-    {
-        response.dnd_set_drag_payload(item);
-    }
     draw_overlays(ui, view);
 
     let Some(dragged) = DragAndDrop::payload::<DragItem>(ui.ctx()) else {

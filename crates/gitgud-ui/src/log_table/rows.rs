@@ -177,7 +177,15 @@ fn show_row(
 ) -> Option<RowClick> {
     let RowsLook { repo, palette, .. } = *look;
     let sha = row_sha(repo, row);
-    let sense = if crate::drag_drop::is_log_drag_source(repo, sha) {
+    let row_chips = if sha == INDEX_ROW_SHA {
+        Vec::new()
+    } else {
+        chips::chips_at(repo, sha)
+    };
+    let sense = if row_chips
+        .iter()
+        .any(|chip| chips::drag_item(chip).is_some())
+    {
         Sense::click_and_drag()
     } else {
         Sense::click()
@@ -248,11 +256,6 @@ fn show_row(
             .is_some_and(|pos| {
                 chips_cell.contains(pos) || stack_rect.is_some_and(|stack| stack.contains(pos))
             });
-    let row_chips = if sha == INDEX_ROW_SHA {
-        Vec::new()
-    } else {
-        chips::chips_at(repo, sha)
-    };
     let chip_rects = chips::draw(
         ui,
         stack_id,
@@ -266,17 +269,36 @@ fn show_row(
     let stack = chip_rects
         .iter()
         .fold(Rect::NOTHING, |all, rect| all.union(*rect));
-    let kept_stack = (chips_hovered && chip_rects.len() > 1).then_some(stack);
-    ui.data_mut(|data| data.insert_temp(stack_id, kept_stack));
-    if response.double_clicked() {
-        double_click_chip(&response, &row_chips, &chip_rects, repo, view);
+    let is_stack_shown = chips_hovered && chip_rects.len() > 1;
+    ui.data_mut(|data| data.insert_temp(stack_id, is_stack_shown.then_some(stack)));
+    // Not while dragging, so that the rows under a stack stay drop targets.
+    let chip_responses = if is_stack_shown && !egui::DragAndDrop::has_any_payload(ui.ctx()) {
+        chips::interact_stack(ui, stack_id, &chip_rects)
+    } else {
+        Vec::new()
+    };
+    let chip_event = |pointer: Option<egui::Pos2>, happened: fn(&egui::Response) -> bool| {
+        pressed_chip(&response, &chip_responses, &chip_rects, pointer, happened)
+    };
+    let pointer = response.interact_pointer_pos();
+    if let Some((_, Some(index))) = chip_event(pointer, egui::Response::double_clicked) {
+        double_click_chip(row_chips.get(index), repo, view);
     }
-
-    row_menu(ui, &response, &row_chips, &chip_rects, repo, sha, view);
+    let press_origin = ui.input(|input| input.pointer.press_origin());
+    if let Some((chip_response, index)) = chip_event(press_origin, egui::Response::drag_started) {
+        // Dragged off its chips, a row drags its first draggable one.
+        let item = match index {
+            Some(index) => row_chips.get(index).and_then(chips::drag_item),
+            None => row_chips.iter().find_map(chips::drag_item),
+        };
+        if let Some(item) = item {
+            chip_response.dnd_set_drag_payload(item);
+        }
+    }
+    let right_clicked = chip_event(pointer, egui::Response::secondary_clicked);
+    row_menu(ui, &response, right_clicked, &row_chips, repo, sha, view);
     crate::drag_drop::log_row(ui, &response, repo, sha, view);
-    if !response.clicked() {
-        return None;
-    }
+    chip_event(pointer, egui::Response::clicked)?;
     let modifiers = ui.input(|input| input.modifiers);
     Some((
         row,
@@ -287,54 +309,62 @@ fn show_row(
     ))
 }
 
+/// The response a pointer event `happened` on, a stacked chip's or else the row's, and the chip it is on: the stacked
+/// chip itself, or the row's chip at `pointer`.
+fn pressed_chip<'a>(
+    row_response: &'a egui::Response,
+    chip_responses: &'a [egui::Response],
+    chip_rects: &[Rect],
+    pointer: Option<egui::Pos2>,
+    happened: fn(&egui::Response) -> bool,
+) -> Option<(&'a egui::Response, Option<usize>)> {
+    if let Some(index) = chip_responses.iter().position(happened) {
+        return Some((&chip_responses[index], Some(index)));
+    }
+    happened(row_response).then(|| {
+        let index = pointer.and_then(|pointer| chips::chip_index_at(chip_rects, pointer));
+        (row_response, index)
+    })
+}
+
 /// The menu of the chip right clicked, a branch's or a tag's, else the commit's; kept while it stays open.
 fn row_menu(
     ui: &egui::Ui,
     response: &egui::Response,
+    right_clicked: Option<(&egui::Response, Option<usize>)>,
     row_chips: &[chips::Chip],
-    chip_rects: &[Rect],
     repo: &Repo,
     sha: &str,
     view: &mut ViewContext,
 ) {
     let clicked_chip_id = response.id.with("right clicked chip");
     let is_first_selected = repo.selected_commit_shas.first().map(String::as_str) == Some(sha);
+    // A stacked chip's right click opens the row's menu, which stays open once the stack folds.
+    let mut menu_response = response.clone();
     if is_first_selected && super::keyboard_menu::open_if_requested(ui, response) {
         ui.data_mut(|data| data.insert_temp(clicked_chip_id, None::<usize>));
-    } else if response.secondary_clicked() {
-        let chip_index = response
-            .interact_pointer_pos()
-            .and_then(|pointer| chip_rects.iter().position(|rect| rect.contains(pointer)));
+    } else if let Some((clicked_response, chip_index)) = right_clicked {
+        menu_response = clicked_response.clone();
+        menu_response.id = response.id;
         ui.data_mut(|data| data.insert_temp(clicked_chip_id, chip_index));
     }
     let chip_index = ui.data(|data| data.get_temp::<Option<usize>>(clicked_chip_id));
     match chip_index.flatten().and_then(|index| row_chips.get(index)) {
         Some(chips::Chip::Branch(pair)) => {
             if let Some(branch) = pair.local_branch.or(pair.remote_branch) {
-                crate::left_panel::menus::branch_menu(response, branch, view);
+                crate::left_panel::menus::branch_menu(&menu_response, branch, view);
             }
         }
-        Some(chips::Chip::Tag(tag)) => crate::left_panel::menus::tag_menu(response, tag, view),
-        _ => menu::commit_menu(response, repo, sha, view),
+        Some(chips::Chip::Tag(tag)) => {
+            crate::left_panel::menus::tag_menu(&menu_response, tag, view);
+        }
+        _ => menu::commit_menu(&menu_response, repo, sha, view),
     }
 }
 
 /// A double click on a branch chip checks the branch out, or switches to the worktree holding it.
-fn double_click_chip(
-    response: &egui::Response,
-    row_chips: &[chips::Chip],
-    chip_rects: &[Rect],
-    repo: &Repo,
-    view: &mut ViewContext,
-) {
-    let Some(pointer) = response.interact_pointer_pos() else {
-        return;
-    };
-    let clicked_chip = chip_rects
-        .iter()
-        .position(|rect| rect.contains(pointer))
-        .and_then(|index| row_chips.get(index));
-    if let Some(chips::Chip::Branch(pair)) = clicked_chip
+fn double_click_chip(chip: Option<&chips::Chip>, repo: &Repo, view: &mut ViewContext) {
+    if let Some(chips::Chip::Branch(pair)) = chip
         && let Some(branch) = pair.local_branch.or(pair.remote_branch)
     {
         crate::left_panel::checkout_branch(view, repo, branch, |_| None);

@@ -58,28 +58,6 @@ pub fn is_left_panel_drag_source(item: &Item) -> bool {
     drag_item_of(item).is_some()
 }
 
-/// The ref a log row drags: its first branch, else its first local tag.
-pub(super) fn log_drag_item(repo: &Repo, sha: &str) -> Option<DragItem> {
-    if sha == INDEX_ROW_SHA {
-        return None;
-    }
-    let branch = repo
-        .branch_pairs_at(sha)
-        .first()
-        .and_then(|pair| pair.local_branch.or(pair.remote_branch))
-        .cloned();
-    branch.map(DragItem::Branch).or_else(|| {
-        let tags = repo.tags_by_sha_and_name().get(sha)?;
-        let tag = tags.iter().find(|tag| tag.local.is_some())?;
-        Some(DragItem::Tag(tag.clone()))
-    })
-}
-
-/// Whether a log row can be dragged: it shows a branch or a local tag.
-pub fn is_log_drag_source(repo: &Repo, sha: &str) -> bool {
-    log_drag_item(repo, sha).is_some()
-}
-
 /// The branches and tags a log row shows.
 pub struct Chips<'a> {
     pub branches: Vec<&'a Branch>,

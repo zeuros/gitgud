@@ -3,14 +3,15 @@
 
 use egui::text::{LayoutJob, TextWrapping};
 use egui::{
-    Align2, CornerRadius, FontId, LayerId, Order, Painter, Pos2, Rect, Stroke, StrokeKind, pos2,
-    vec2,
+    Align2, CornerRadius, FontId, LayerId, Order, Painter, Pos2, Rect, Response, Sense, Stroke,
+    StrokeKind, UiBuilder, pos2, vec2,
 };
 use gitgud_core::repos::Repo;
 use gitgud_git::branch::{LocalAndRemoteBranch, normalized_branch_name};
 use gitgud_git::tag::LocalAndRemoteTag;
 
 use super::graph;
+use crate::drag_drop::DragItem;
 use crate::theme::Palette;
 
 const CHECK: &str = "\u{f00c}";
@@ -52,6 +53,47 @@ pub fn chips_at<'a>(repo: &'a Repo, sha: &str) -> Vec<Chip<'a>> {
         .into_iter()
         .chain(repo.branch_pairs_at(sha).into_iter().map(Chip::Branch))
         .chain(tags.map(Chip::Tag))
+        .collect()
+}
+
+/// What dragging a chip drags: its branch, local first, or its tag if local.
+pub fn drag_item(chip: &Chip) -> Option<DragItem> {
+    match chip {
+        Chip::DetachedHead => None,
+        Chip::Branch(pair) => pair
+            .local_branch
+            .or(pair.remote_branch)
+            .map(|branch| DragItem::Branch(branch.clone())),
+        Chip::Tag(tag) => tag.local.is_some().then(|| DragItem::Tag((*tag).clone())),
+    }
+}
+
+/// The index of the chip at `pos`, among `chip_rects`.
+pub fn chip_index_at(chip_rects: &[Rect], pos: Pos2) -> Option<usize> {
+    chip_rects.iter().position(|rect| rect.contains(pos))
+}
+
+/// The layer the unfolded stack is drawn and pointed on, above the rows it spills over.
+fn stack_layer(ui: &egui::Ui) -> LayerId {
+    LayerId::new(Order::Tooltip, ui.make_persistent_id("log_chips"))
+}
+
+/// The unfolded stack's chips take the pointer from the rows below them: one response per chip, in order.
+pub fn interact_stack(ui: &egui::Ui, id: egui::Id, chip_rects: &[Rect]) -> Vec<Response> {
+    let stack = chip_rects
+        .iter()
+        .fold(Rect::NOTHING, |all, rect| all.union(*rect));
+    let stack_ui = egui::Ui::new(
+        ui.ctx().clone(),
+        id.with("stack_ui"),
+        UiBuilder::new().layer_id(stack_layer(ui)).max_rect(stack),
+    );
+    chip_rects
+        .iter()
+        .enumerate()
+        .map(|(index, rect)| {
+            stack_ui.interact(*rect, id.with(("chip", index)), Sense::click_and_drag())
+        })
         .collect()
 }
 
@@ -170,7 +212,7 @@ fn draw_stack(
 ) -> Vec<Rect> {
     let ctx = ui.ctx();
     let unfolded = ctx.animate_bool_with_time(id.with("unfold"), true, UNFOLD_SECONDS);
-    let layer = LayerId::new(Order::Tooltip, ui.make_persistent_id("log_chips"));
+    let layer = stack_layer(ui);
     let pointer = ui.input(|input| input.pointer.hover_pos());
     let last_index = (chips.len() - 1).max(1) as f32;
     chips

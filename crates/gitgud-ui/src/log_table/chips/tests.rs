@@ -67,3 +67,58 @@ fn a_chip_fits_its_text_with_padding_up_to_the_column() {
     assert_eq!(chip_width(30.0, 200.0), 30.0 + 2.0 * PADDING_X);
     assert_eq!(chip_width(300.0, 200.0), 200.0);
 }
+
+fn tag(local: bool, remote: bool) -> LocalAndRemoteTag {
+    let side = gitgud_git::tag::Tag {
+        name: "v1".to_string(),
+        sha: "abc".to_string(),
+        message: None,
+    };
+    LocalAndRemoteTag {
+        name: "v1".to_string(),
+        sha: "abc".to_string(),
+        local: local.then(|| side.clone()),
+        remote: remote.then_some(side),
+    }
+}
+
+#[test]
+fn a_branch_chip_drags_its_local_branch_else_its_remote_one() {
+    let local = branch("main", BranchType::Local, false);
+    let remote = branch("origin/main", BranchType::Remote, false);
+    let both = Chip::Branch(LocalAndRemoteBranch {
+        local_branch: Some(&local),
+        remote_branch: Some(&remote),
+    });
+    let remote_only = Chip::Branch(LocalAndRemoteBranch {
+        local_branch: None,
+        remote_branch: Some(&remote),
+    });
+    assert_eq!(drag_item(&both), Some(DragItem::Branch(local.clone())));
+    assert_eq!(
+        drag_item(&remote_only),
+        Some(DragItem::Branch(remote.clone()))
+    );
+}
+
+#[test]
+fn only_a_local_tag_chip_drags_and_the_detached_head_never() {
+    let local_tag = tag(true, true);
+    let remote_tag = tag(false, true);
+    assert_eq!(
+        drag_item(&Chip::Tag(&local_tag)),
+        Some(DragItem::Tag(local_tag.clone()))
+    );
+    assert_eq!(drag_item(&Chip::Tag(&remote_tag)), None);
+    assert_eq!(drag_item(&Chip::DetachedHead), None);
+}
+
+#[test]
+fn finds_the_chip_under_the_pointer() {
+    let chip_rects = [
+        Rect::from_min_size(pos2(0.0, 0.0), vec2(50.0, 26.0)),
+        Rect::from_min_size(pos2(0.0, 30.0), vec2(80.0, 26.0)),
+    ];
+    assert_eq!(chip_index_at(&chip_rects, pos2(10.0, 40.0)), Some(1));
+    assert_eq!(chip_index_at(&chip_rects, pos2(60.0, 10.0)), None);
+}
