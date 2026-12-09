@@ -136,6 +136,8 @@ pub fn show(ui: &mut Ui, state: &mut LeftPanel, view: &mut ViewContext) {
         selected_sha: repo.selected_commit_sha(),
     };
     let clicked = sections::show(ui, &state.tree, &mut state.sections, &context, view);
+    // A widget for the tree's id, else egui drops its focus the frame after.
+    ui.interact(ui.min_rect(), tree_id, Sense::focusable_noninteractive());
     state.viewport_height = state
         .sections
         .viewport_height_of(&state.tree, state.focused_key.as_deref());
