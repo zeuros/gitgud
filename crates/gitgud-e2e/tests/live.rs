@@ -33,4 +33,8 @@ live_tests! {
     log_jump: LogJump,
     log_select_all: LogSelectAll,
     log_menu: LogMenu,
+    stash_menu: StashMenu,
+    left_panel_keyboard: LeftPanelKeyboard,
+    log_search: LogSearch,
+    merge_editor: MergeEditor,
 }

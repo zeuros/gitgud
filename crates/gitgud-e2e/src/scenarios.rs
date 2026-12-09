@@ -6,9 +6,12 @@ use crate::driver::Driver;
 
 mod diff_staging;
 mod git_ops;
+mod left_panel_keyboard;
 mod log_table;
 mod push;
 mod rebase_conflict;
+mod search_merge;
+mod stash_menu;
 
 /// A repository to open and what to do with it.
 pub trait Scenario: Sized {
@@ -67,13 +70,29 @@ macro_rules! with_scenario {
                 $callback::<LogMenu>($($argument),*);
                 true
             }
+            StashMenu::NAME => {
+                $callback::<StashMenu>($($argument),*);
+                true
+            }
+            LeftPanelKeyboard::NAME => {
+                $callback::<LeftPanelKeyboard>($($argument),*);
+                true
+            }
+            LogSearch::NAME => {
+                $callback::<LogSearch>($($argument),*);
+                true
+            }
+            MergeEditor::NAME => {
+                $callback::<MergeEditor>($($argument),*);
+                true
+            }
             _ => false,
         }
     }};
 }
 
 /// Every scenario's name.
-pub const NAMES: [&str; 10] = [
+pub const NAMES: [&str; 14] = [
     GitOps::NAME,
     DiffStaging::NAME,
     Push::NAME,
@@ -84,10 +103,17 @@ pub const NAMES: [&str; 10] = [
     LogJump::NAME,
     LogSelectAll::NAME,
     LogMenu::NAME,
+    StashMenu::NAME,
+    LeftPanelKeyboard::NAME,
+    LogSearch::NAME,
+    MergeEditor::NAME,
 ];
 
 pub use diff_staging::DiffStaging;
 pub use git_ops::GitOps;
+pub use left_panel_keyboard::LeftPanelKeyboard;
 pub use log_table::{LogJump, LogKeyboard, LogMenu, LogSelectAll, LogSelection};
 pub use push::Push;
 pub use rebase_conflict::{RebaseConflictAbort, RebaseConflictResolve};
+pub use search_merge::{LogSearch, MergeEditor};
+pub use stash_menu::StashMenu;
