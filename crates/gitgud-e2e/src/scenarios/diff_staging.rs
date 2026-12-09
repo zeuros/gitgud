@@ -6,6 +6,9 @@ use super::Scenario;
 use crate::demo_repo::DemoRepos;
 use crate::driver::{DEFAULT_WAIT, Driver};
 
+/// The diff view's Inline button, shown once a text diff is loaded.
+const INLINE: &str = "\u{f036} Inline";
+
 pub struct DiffStaging(DemoRepos);
 
 impl Scenario for DiffStaging {
@@ -27,7 +30,7 @@ impl Scenario for DiffStaging {
         app.click("feat: add base styles");
         app.wait_until_shows("styles.css");
         app.click("styles.css");
-        app.wait_until_shows("Modified");
+        app.wait_until_shows(INLINE);
         for mode in ["Inline", "Hunk", "Split"] {
             app.click(mode);
             app.beat();
@@ -38,7 +41,7 @@ impl Scenario for DiffStaging {
         app.click("WIP");
         app.wait_until_shows("Stage all");
         app.click("app.js");
-        app.wait_until_shows("Modified");
+        app.wait_until_shows(INLINE);
         app.beat();
         app.click("Stage all");
         app.wait_for("both files staged", DEFAULT_WAIT, &mut |app| {

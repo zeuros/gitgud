@@ -8,8 +8,8 @@ use gitgud_git::test_repo::TestRepo;
 use super::Scenario;
 use crate::driver::{DEFAULT_WAIT, Driver};
 
-const CONTINUE: &str = "\u{f04b}  Continue";
-const ABORT: &str = "\u{f00d}  Abort";
+const CONTINUE: &str = "Continue";
+const ABORT: &str = "Abort";
 
 /// Two branches that both edit the line of `app.js`, so rebasing `main` onto `feature` conflicts.
 fn conflicting_repo() -> TestRepo {

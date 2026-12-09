@@ -6,8 +6,8 @@ use super::Scenario;
 use crate::demo_repo::DemoRepos;
 use crate::driver::{DEFAULT_WAIT, Driver};
 
-const STASH: &str = "\u{f187}  Stash";
-const POP: &str = "\u{f01c}  Pop";
+const STASH: &str = "Stash";
+const POP: &str = "Pop";
 
 pub struct GitOps(DemoRepos);
 

@@ -10,7 +10,7 @@ use super::Scenario;
 use crate::demo_repo::DemoRepos;
 use crate::driver::{DEFAULT_WAIT, Driver};
 
-const PUSH: &str = "\u{f062}  Push";
+const PUSH: &str = "Push";
 
 pub struct Push {
     demo: DemoRepos,
