@@ -27,12 +27,18 @@ jobs:
         if: runner.os == 'Linux'
         run: cargo fmt --all --check
 
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+      # The e2e scenarios and their xtask drive X11 and Unix processes: Linux only.
+      - name: Packages
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then echo "PACKAGES=--workspace" >> "$GITHUB_ENV"
+          else echo "PACKAGES=--workspace --exclude gitgud-e2e --exclude xtask" >> "$GITHUB_ENV"; fi
 
-      # The e2e scenarios run headless with the rest.
+      - name: Clippy
+        run: cargo clippy ${{ env.PACKAGES }} --all-targets -- -D warnings
+
       - name: Tests
-        run: cargo test --workspace
+        run: cargo test ${{ env.PACKAGES }}
 
   egui-fork:
     runs-on: ubuntu-latest
