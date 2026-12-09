@@ -145,21 +145,31 @@ fn commit_everything(app: &mut impl Driver, repo: &TestRepo, summary: &str) {
     app.click("WIP");
     app.wait_until_shows("Stage all");
     app.beat();
-    app.click("Stage all");
-    wait_for_everything_staged(app, repo);
+    stage_all(app, repo);
     app.type_into("Summary", summary);
     app.beat();
+    app.wait_until_enabled("Commit staged changes");
     app.click("Commit staged changes");
     wait_for_git(app, repo, &["log", "-1", "--format=%s"], summary);
     app.wait_until_shows(summary);
 }
 
-fn wait_for_everything_staged(app: &mut impl Driver, repo: &TestRepo) {
+/// Clicks Stage all and waits for git to see everything staged.
+fn stage_all(app: &mut impl Driver, repo: &TestRepo) {
+    app.click("Stage all");
     app.wait_for("the files to be staged", DEFAULT_WAIT, &mut |_| {
-        let status = git_in(&repo.path, &["status", "--porcelain"]);
-        !status.is_empty() && status.lines().all(|line| line.as_bytes()[1] == b' ')
+        is_everything_staged(repo)
     });
     app.beat();
+}
+
+fn is_everything_staged(repo: &TestRepo) -> bool {
+    // Without the index lock git status takes, which would fail the app's git add.
+    let status = git_in(
+        &repo.path,
+        &["--no-optional-locks", "status", "--porcelain"],
+    );
+    !status.is_empty() && status.lines().all(|line| line.as_bytes()[1] == b' ')
 }
 
 /// Opens the conflicted `file` in the merge editor from the working tree.

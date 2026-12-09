@@ -11,7 +11,7 @@ use gitgud_core::repos::{SavedRepo, SavedRepos};
 use gitgud_git::{sequence_editor, shell_pool};
 use gitgud_ui::app::App;
 
-use crate::driver::Driver;
+use crate::driver::{DEFAULT_WAIT, Driver};
 
 /// The pointer moves a drag makes between its ends.
 const DRAG_STEPS: usize = 8;
@@ -74,6 +74,11 @@ impl Headless {
     /// The widget named `label`: an exact name first, a control before text (a dialog's title and its button),
     /// else the first one containing it, else the empty text field with `label` as its hint.
     fn widget<'a>(&'a self, label: &'a str) -> egui_kittest::Node<'a> {
+        self.find_widget(label)
+            .unwrap_or_else(|| panic!("no widget labelled `{label}`"))
+    }
+
+    fn find_widget<'a>(&'a self, label: &'a str) -> Option<egui_kittest::Node<'a>> {
         let is_text = |node: &egui_kittest::Node<'_>| {
             matches!(
                 node.accesskit_node().role(),
@@ -84,7 +89,7 @@ impl Headless {
             .harness
             .query_all_by_label(label)
             .min_by_key(|node| is_text(node));
-        let found = exact
+        exact
             .or_else(|| {
                 self.harness
                     .query_all(egui_kittest::kittest::by().label_contains(label))
@@ -97,12 +102,16 @@ impl Headless {
                             .predicate(move |node| node.placeholder() == Some(label)),
                     )
                     .next()
-            });
-        found.unwrap_or_else(|| panic!("no widget labelled `{label}`"))
+            })
     }
 
     /// Lets layout settle and scrolls the widget into view, so the click lands on it rather than a neighbour.
+    /// Waits for it first: the refresh that draws it runs in the background.
     fn reveal(&mut self, label: &str) {
+        self.wait_for(&format!("`{label}` to show"), DEFAULT_WAIT, &mut |driver| {
+            driver.harness.run_steps(1);
+            driver.find_widget(label).is_some()
+        });
         self.settle();
         self.widget(label).scroll_to_me();
         self.settle();
@@ -147,6 +156,12 @@ impl Driver for Headless {
         let (modifiers, _) = parse_keys(&format!("{keys}+a"));
         self.widget(label).click_modifiers(modifiers);
         self.settle();
+    }
+
+    fn enabled(&mut self, label: &str) -> bool {
+        self.harness.run_steps(1);
+        self.find_widget(label)
+            .is_some_and(|node| !node.accesskit_node().is_disabled())
     }
 
     fn selected(&mut self) -> Vec<String> {
