@@ -214,10 +214,19 @@ fn load(
     }
 }
 
-/// Esc closes the editor unless a popup is open or text is being typed.
+/// Esc closes the editor unless a popup is open or text is being typed, e.g. in the find field, which it closes.
 fn escape_closes(ui: &egui::Ui) -> bool {
+    // egui drops the focus as Esc's frame starts, so the find field's focus is only seen the frame before.
+    let is_typing = ui.ctx().text_edit_focused();
+    let id = egui::Id::NULL.with("diff view text edit focused");
+    let was_typing = ui.data_mut(|data| {
+        let was_typing = data.get_temp(id).unwrap_or(false);
+        data.insert_temp(id, is_typing);
+        was_typing
+    });
     ui.input(|input| input.key_pressed(Key::Escape))
-        && !ui.ctx().egui_wants_keyboard_input()
+        && !is_typing
+        && !was_typing
         && !egui::Popup::is_any_open(ui.ctx())
 }
 
