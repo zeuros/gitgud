@@ -1,0 +1,30 @@
+name: Renovate lockfile
+
+# Renovate bumps the fork revisions in [patch.crates-io] without touching Cargo.lock: commit the matching one.
+on:
+  push:
+    branches: ['renovate/**']
+
+permissions:
+  contents: write
+
+jobs:
+  lockfile:
+    if: github.actor == 'renovate[bot]'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Resolve Cargo.lock
+        run: cargo metadata --format-version 1 > /dev/null
+
+      - name: Commit it
+        run: |
+          git diff --quiet Cargo.lock && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am '⬆️ chore(deps): Cargo.lock for the fork revisions'
+          git push

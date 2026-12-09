@@ -3,5 +3,38 @@
   "extends": ["config:recommended", ":dependencyDashboard", "group:all"],
   "schedule": ["before 6am on monday"],
   "timezone": "Europe/Paris",
-  "prConcurrentLimit": 1
+  "prConcurrentLimit": 1,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The egui fork's revisions in [patch.crates-io], following its main branch.",
+      "managerFilePatterns": ["/^Cargo\\.toml$/"],
+      "matchStrings": [
+        "(?<depName>[a-z_-]+) = \\{ git = \"(?<packageName>https://github\\.com/storytold/egui\\.git)\", rev = \"(?<currentDigest>[0-9a-f]{40})\" \\}"
+      ],
+      "datasourceTemplate": "git-refs",
+      "currentValueTemplate": "main"
+    },
+    {
+      "customType": "regex",
+      "description": "The winit fork's revision in [patch.crates-io], following its craft/0.30.13 branch.",
+      "managerFilePatterns": ["/^Cargo\\.toml$/"],
+      "matchStrings": [
+        "(?<depName>winit) = \\{ git = \"(?<packageName>https://github\\.com/storytold/winit\\.git)\", rev = \"(?<currentDigest>[0-9a-f]{40})\" \\}"
+      ],
+      "datasourceTemplate": "git-refs",
+      "currentValueTemplate": "craft/0.30.13"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "egui moves with its fork: listed in the dashboard, opened as a PR once approved there.",
+      "matchPackageNames": ["egui", "eframe", "egui_kittest", "/^https://github\\.com/storytold//"],
+      "groupName": "egui fork",
+      "dependencyDashboardApproval": true,
+      "prBodyNotes": [
+        "⚠️ **Fork update**: read the fork's new commits before merging. The Renovate lockfile workflow commits the matching `Cargo.lock`."
+      ]
+    }
+  ]
 }
