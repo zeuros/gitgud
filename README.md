@@ -4,15 +4,14 @@
 [![GitHub release](https://img.shields.io/github/v/release/zeuros/gitgud)](https://github.com/zeuros/gitgud/releases)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Platform](https://img.shields.io/badge/platform-linux%20%7C%20windows%20%7C%20mac-lightgrey)](#)
-[![Angular](https://img.shields.io/badge/Angular-22-red)](https://angular.dev)
-[![Tauri](https://img.shields.io/badge/Tauri-2-FFC131)](https://tauri.app)
+[![Rust](https://img.shields.io/badge/Rust-egui-orange)](https://www.egui.rs)
 [![Stars](https://img.shields.io/github/stars/zeuros/gitgud?style=social)](https://github.com/zeuros/gitgud/stargazers)
 
 > **Get gud at git.**
 
-Every boss fight in git, made beatable. Rebase without fear, undo without shame: a native Git GUI for Linux, Windows and macOS, built with Tauri and Rust.
+Every boss fight in git, made beatable. Rebase without fear, undo without shame: a native Git GUI for Linux, Windows and macOS, written in Rust.
 
-[<img src="src/assets/images/bonfire.webp" height="20" alt=""> Visit the bonfire and see how gud you can get at git (video tutorials for git beginners)](https://git-gud.mooo.com/#quests)
+[<img src="docs/img/bonfire.webp" height="20" alt=""> Visit the bonfire and see how gud you can get at git (video tutorials for git beginners)](https://git-gud.mooo.com/#quests)
 
 https://github.com/user-attachments/assets/dddf0546-a4c6-4107-adbf-cb6c50c088e5
 
@@ -22,20 +21,21 @@ Every platform, no account, no price. Just git gud.
 
 | Platform | x64 | ARM64 |
 |----------|-----|-------|
-| 🐧 Linux | [.deb](https://github.com/zeuros/gitgud/releases/download/v2.17.0/GitGud_2.17.0_amd64.deb) · [.rpm](https://github.com/zeuros/gitgud/releases/download/v2.17.0/GitGud-2.17.0-1.x86_64.rpm) · [AppImage](https://github.com/zeuros/gitgud/releases/download/v2.17.0/GitGud_2.17.0_amd64.AppImage) · [Flatpak](https://github.com/zeuros/gitgud/releases/download/v2.17.0/GitGud-2.17.0-Linux-x64.flatpak) | [.deb](https://github.com/zeuros/gitgud/releases/download/v2.17.0/GitGud_2.17.0_arm64.deb) · [.rpm](https://github.com/zeuros/gitgud/releases/download/v2.17.0/GitGud-2.17.0-1.aarch64.rpm) · [AppImage](https://github.com/zeuros/gitgud/releases/download/v2.17.0/GitGud_2.17.0_aarch64.AppImage) |
-| 🪟 Windows | [installer](https://github.com/zeuros/gitgud/releases/download/v2.17.0/GitGud_2.17.0_x64-setup.exe) | [installer](https://github.com/zeuros/gitgud/releases/download/v2.17.0/GitGud_2.17.0_arm64-setup.exe) |
-| 🍎 macOS | [.dmg (Intel)](https://github.com/zeuros/gitgud/releases/download/v2.17.0/GitGud_2.17.0_x64.dmg) | [.dmg (Apple Silicon)](https://github.com/zeuros/gitgud/releases/download/v2.17.0/GitGud_2.17.0_aarch64.dmg) |
+| 🐧 Linux | [.deb](https://github.com/zeuros/gitgud/releases/download/v3.0.0/gitgud_3.0.0_amd64.deb) · [.rpm](https://github.com/zeuros/gitgud/releases/download/v3.0.0/gitgud-3.0.0-1.x86_64.rpm) · [AppImage](https://github.com/zeuros/gitgud/releases/download/v3.0.0/gitgud_3.0.0_x86_64.AppImage) · [Flatpak](https://github.com/zeuros/gitgud/releases/download/v3.0.0/GitGud-3.0.0-Linux-x64.flatpak) | [.deb](https://github.com/zeuros/gitgud/releases/download/v3.0.0/gitgud_3.0.0_arm64.deb) · [.rpm](https://github.com/zeuros/gitgud/releases/download/v3.0.0/gitgud-3.0.0-1.aarch64.rpm) · [AppImage](https://github.com/zeuros/gitgud/releases/download/v3.0.0/gitgud_3.0.0_aarch64.AppImage) |
+| 🪟 Windows | [installer](https://github.com/zeuros/gitgud/releases/download/v3.0.0/gitgud_3.0.0_x64-setup.exe) | [installer](https://github.com/zeuros/gitgud/releases/download/v3.0.0/gitgud_3.0.0_arm64-setup.exe) |
+| 🍎 macOS | [.dmg (Intel)](https://github.com/zeuros/gitgud/releases/download/v3.0.0/GitGud_3.0.0_x64.dmg) | [.dmg (Apple Silicon)](https://github.com/zeuros/gitgud/releases/download/v3.0.0/GitGud_3.0.0_aarch64.dmg) |
 
 ## Spells & miracles
 
 Every spell a git user needs. No mana cost, no subscription, no telemetry.
 
 - 🌿 **Branch map** — branches, merges, stashes and tags at a glance, with author avatars and search
-- ⚡ **Truth seeker** — the Monaco diff editor from VS Code: split, inline and image diffs
+- ⚡ **Truth seeker** — syntax-highlighted split, inline and image diffs, blame and file history
 - 🎯 **Hunk parry** — stage, unstage or discard a hunk, a line or a selection by right-click
 - 🔄 **Rebase & stash** — interactive rebase, drag a branch onto another to merge, rebase or fast-forward, conflict prediction and a three-way merge editor
 - ✨ **Second chance** — undo and redo any git action, fixup, reword, reorder or drop commits
 - 🎒 **Inventory** — push, pull and fetch, tags, worktrees, and several repositories open in tabs
+- 🤖 **Summons** — coding agents in their own worktrees, their sessions and transcripts beside the history
 
 ---
 
@@ -69,6 +69,8 @@ just video        # videos into e2e-output/
 
 ## Built with
 
-[Tauri 2](https://tauri.app) · [Angular](https://angular.dev) · [Monaco Editor](https://microsoft.github.io/monaco-editor/) · [PrimeNG](https://primeng.org)
+[egui](https://www.egui.rs) · [rustext](https://crates.io/crates/rustext-egui) · [cargo-packager](https://github.com/crabnebula-dev/cargo-packager)
+
+GitGud 2.x, the Tauri and Angular app, is at the [v2.17.0 tag](https://github.com/zeuros/gitgud/tree/v2.17.0).
 
 ---
