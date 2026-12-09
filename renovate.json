@@ -30,10 +30,8 @@
   ],
   "packageRules": [
     {
-      "description": "egui moves with its fork: listed in the dashboard, opened as a PR once approved there.",
+      "description": "The egui fork's revisions come in the weekly PR, with a fork note.",
       "matchPackageNames": ["egui", "eframe", "egui_kittest", "/^https://github\\.com/storytold//"],
-      "groupName": "egui fork",
-      "dependencyDashboardApproval": true,
       "prBodyNotes": [
         "⚠️ **Fork update**: read the fork's new commits before merging. The Renovate lockfile workflow commits the matching `Cargo.lock`."
       ]
