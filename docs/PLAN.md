@@ -4,7 +4,7 @@ GitGud moves from Tauri + Angular to a native egui app, on the long-lived `rust`
 
 ## Decisions
 
-- **UI:** egui/eframe on storytold's egui fork, with the same `[patch.crates-io]` revisions as GitCraft. `scripts/check_egui_fork.sh` checks they still match.
+- **UI:** egui/eframe on storytold's egui fork, following its `next` branch, with the latest rustext; Renovate updates both in its weekly PR.
 - **Editors:** rustext (`rustext-egui` with `storytold-egui`, `rustext-diff`, `rustext-syntax` with only the grammars GitGud needs).
 - **Git:** the git CLI through the shell pool for reads and writes, porting the TS parsers. gix comes later (P10), one reader at a time, only where it is both measurably faster and simpler.
 - **Look:** a simple look-alike of today's UI, not pixel-perfect. Same layout; the theme keeps the palette (light and dark), the font, radii and spacing.
@@ -140,7 +140,7 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 ## Risks
 
 - **Immediate-mode cost on large repos:** virtualize every list, cache layouts per revision.
-- **Fork drift:** pinned to GitCraft's revisions, checked in CI.
+- **Fork drift:** `next` can break rustext-egui; rustext's CI checks it against the fork.
 - **Graphics on Windows and macOS:** borrow GitCraft's eframe setup.
 - **Two codebases:** 2.x on main gets fixes only; features added there go into this plan.
 
@@ -151,7 +151,6 @@ To settle before the phase that needs them.
 From P0:
 
 - **CI never ran:** the Windows and macOS jobs are untested until the first push to `rust`. No apt step on Linux (eframe loads its libraries at runtime); add one if tests open real windows.
-- **Fork check:** downloads GitCraft's `Cargo.toml` from `ThyMystifiedSky/GitCraft` on `main`; it fails if that repo is renamed or made private. Pin it another way?
 - **Theme:** follows the system's; `Settings::theme` isn't applied yet. Wire it with the settings dialog (P5)?
 - **Fonts:** Nunito at 400, 600 and 700 only; no CJK or system-font fallback (GitCraft loads them with `fontdb`). Needed for 3.0? Font Awesome's minimize glyph sits low.
 - **Window drag:** with the tabs as the top row, which areas drag the window?

@@ -1,6 +1,6 @@
 ## GitGud
 
-A Git GUI in Rust with egui (storytold's fork, as GitCraft uses), in `crates/`; the plan and its open questions are in `docs/PLAN.md`. Up to 2.17.0 it was a Tauri + Angular app: its sources are at the `v2.17.0` tag, to read with `git show v2.17.0:<path>` when checking how 2.x behaved.
+A Git GUI in Rust with egui (storytold's fork), in `crates/`; the plan and its open questions are in `docs/PLAN.md`. Up to 2.17.0 it was a Tauri + Angular app: its sources are at the `v2.17.0` tag, to read with `git show v2.17.0:<path>` when checking how 2.x behaved.
 
 | Crate | What it holds |
 |---|---|
@@ -15,7 +15,6 @@ A Git GUI in Rust with egui (storytold's fork, as GitCraft uses), in `crates/`; 
 - Builds share one target dir, `<git common dir>/cargo-target`: on this machine `.claude/worktrees/.cargo/config.toml` sets it for every worktree. Elsewhere, `export CARGO_TARGET_DIR="$(git rev-parse --path-format=absolute --git-common-dir)/cargo-target"`.
 - `cargo test -p <crate>`, `cargo clippy -p <crate> --all-targets -- -D warnings`, `cargo fmt`. `--workspace` for the whole check.
 - `cargo run -p gitgud` runs the app.
-- `scripts/check_egui_fork.sh` checks the egui fork revisions match GitCraft's.
 - `cargo test -p gitgud-e2e` runs the e2e scenarios headless (HD, 1280x720). `cargo xtask video|screenshots [name…]` runs them on Xvfb (needs `xdotool`, `ffmpeg`, `import`, AT-SPI) into `e2e-output/`; `cargo xtask quests` and `cargo xtask website` remake the website's videos and screenshots. Scenarios are in `crates/gitgud-e2e/src/scenarios/`, written against `Driver`; widgets are found by accessible label, so give new views one.
 - Releasing: `cargo xtask version x.y.z` (Cargo.toml, Cargo.lock, download links, metainfo release notes), commit, then push the `vx.y.z` tag: `release.yml` builds the installers, `flatpak.yml` updates the Flathub manifest.
 

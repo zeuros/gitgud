@@ -40,20 +40,8 @@ jobs:
       - name: Tests
         run: cargo test ${{ env.PACKAGES }}
 
-  egui-fork:
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Fetch GitCraft's Cargo.toml
-        run: curl -fsSL -o "$RUNNER_TEMP/GitCraft.toml" https://raw.githubusercontent.com/ThyMystifiedSky/GitCraft/main/Cargo.toml
-
-      - name: Check the egui fork patches match GitCraft's
-        run: GITCRAFT_CARGO_TOML="$RUNNER_TEMP/GitCraft.toml" scripts/check_egui_fork.sh
-
   notify:
-    needs: [check, egui-fork]
+    needs: [check]
     if: failure() && github.event_name == 'push'
     runs-on: ubuntu-latest
 
@@ -70,7 +58,7 @@ jobs:
           to: ${{ secrets.MAIL_USERNAME }}
           from: GitGud CI <${{ secrets.MAIL_USERNAME }}>
           body: |
-            CI failed on commit ${{ github.sha }} (checks: ${{ needs.check.result }}, egui fork: ${{ needs.egui-fork.result }}).
+            CI failed on commit ${{ github.sha }} (checks: ${{ needs.check.result }}).
 
             Pushed by: ${{ github.actor }}
             Branch: ${{ github.ref_name }}
