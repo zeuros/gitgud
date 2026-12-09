@@ -29,7 +29,6 @@ use crate::watcher::{Watch, WatchError, WatchEvent, WatchOptions, watch};
 mod load;
 mod watch;
 
-const LOG_COMMIT_COUNT: usize = 1200;
 /// Git's state is watched apart. node_modules is skipped even when git doesn't ignore it: it can exhaust the watch
 /// limit. Generic names (build, dist, cache…) are left to the ignore rules: they may be source folders.
 const WORKING_TREE_IGNORED_DIRS: [&str; 2] = [".git", "node_modules"];
@@ -122,6 +121,7 @@ pub struct Refresher {
     log_loaded_at: HashMap<PathBuf, SystemTime>,
     watched: Option<WatchedWorktree>,
     notices: Vec<Notice>,
+    log_commit_count: usize,
 }
 
 impl Refresher {
@@ -138,7 +138,13 @@ impl Refresher {
             log_loaded_at: HashMap::new(),
             watched: None,
             notices: Vec::new(),
+            log_commit_count: crate::settings::DEFAULT_LOG_COMMIT_COUNT,
         }
+    }
+
+    /// How many commits the next log loads read.
+    pub fn set_log_commit_count(&mut self, log_commit_count: usize) {
+        self.log_commit_count = log_commit_count;
     }
 
     pub fn is_refreshing(&self) -> bool {

@@ -52,8 +52,9 @@ impl Refresher {
         self.log_loaded_at
             .insert(repo.id.clone(), SystemTime::now());
         let remote_tags_in_log = repo.data().remote_tags.clone();
+        let log_commit_count = self.log_commit_count;
         self.spawn_load(repo, Query::LogsAndBranches, generation, move |git| {
-            load_logs_and_branches(git, remote_tags_in_log)
+            load_logs_and_branches(git, remote_tags_in_log, log_commit_count)
                 .map(|loaded| Update::LogsAndBranches(Box::new(loaded)))
         });
     }
@@ -68,6 +69,7 @@ impl Refresher {
         let Some(remote_name) = tag_remote_name(&repo.data().remotes) else {
             return;
         };
+        let log_commit_count = self.log_commit_count;
         self.spawn_load(repo, Query::LogsAndBranches, generation, move |git| {
             // No network, or the remote is gone.
             let remote_tags = remote_tags(git, &remote_name).unwrap_or_default();
@@ -81,7 +83,7 @@ impl Refresher {
             {
                 None
             } else {
-                Some(load_log(git, &stashes, &remote_tags, LOG_COMMIT_COUNT)?)
+                Some(load_log(git, &stashes, &remote_tags, log_commit_count)?)
             };
             Ok(Update::RemoteTags { remote_tags, logs })
         });
@@ -143,10 +145,11 @@ impl Refresher {
 pub(super) fn load_logs_and_branches(
     git: &Git,
     remote_tags_in_log: Vec<Tag>,
+    log_commit_count: usize,
 ) -> gitgud_git::Result<LogsAndBranches> {
     let stashes = stashes(git)?;
     std::thread::scope(|scope| {
-        let logs = scope.spawn(|| load_log(git, &stashes, &remote_tags_in_log, LOG_COMMIT_COUNT));
+        let logs = scope.spawn(|| load_log(git, &stashes, &remote_tags_in_log, log_commit_count));
         let branches = scope.spawn(|| branches(git));
         let detached_head_sha = scope.spawn(|| detached_head_sha(git));
         let tags = scope.spawn(|| tags(git));

@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 pub const DEFAULT_EDITOR_COMMAND: &str = "code -g {file}:{line}";
 pub const DEFAULT_AUTO_FETCH_INTERVAL_SECONDS: u64 = 5 * 60;
+pub const DEFAULT_LOG_COMMIT_COUNT: usize = 2000;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -29,6 +30,8 @@ pub enum Theme {
 pub struct Settings {
     pub zoom_factor: f64,
     pub auto_fetch_interval_seconds: u64,
+    /// How many commits the log loads.
+    pub log_commit_count: usize,
     pub theme: Theme,
     pub git_binary_path: String,
     pub editor_command: String,
@@ -43,6 +46,7 @@ impl Default for Settings {
         Self {
             zoom_factor: 1.0,
             auto_fetch_interval_seconds: DEFAULT_AUTO_FETCH_INTERVAL_SECONDS,
+            log_commit_count: DEFAULT_LOG_COMMIT_COUNT,
             theme: Theme::default(),
             git_binary_path: "git".into(),
             editor_command: DEFAULT_EDITOR_COMMAND.into(),

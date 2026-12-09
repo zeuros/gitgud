@@ -30,6 +30,7 @@ fn missing_fields_take_their_default() {
     let settings = Settings::load_from(&path).unwrap();
     assert_eq!(settings.theme, Theme::Forest);
     assert_eq!(settings.editor_command, DEFAULT_EDITOR_COMMAND);
+    assert_eq!(settings.log_commit_count, DEFAULT_LOG_COMMIT_COUNT);
 }
 
 #[test]

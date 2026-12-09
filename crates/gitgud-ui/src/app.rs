@@ -210,6 +210,8 @@ impl App {
             lfs_check: None,
         };
         ctx.set_zoom_factor(app.settings.zoom_factor as f32);
+        app.refresher
+            .set_log_commit_count(app.settings.log_commit_count);
         app.refresher.refresh(&mut app.repos, Refresh::All);
         app
     }
@@ -408,7 +410,15 @@ impl App {
                 if settings.zoom_factor != self.settings.zoom_factor {
                     ctx.set_zoom_factor(settings.zoom_factor as f32);
                 }
+                let log_commit_count_changed =
+                    settings.log_commit_count != self.settings.log_commit_count;
                 self.settings = *settings;
+                if log_commit_count_changed {
+                    self.refresher
+                        .set_log_commit_count(self.settings.log_commit_count);
+                    self.refresher
+                        .refresh(&mut self.repos, Refresh::LogsAndBranches);
+                }
             }
             UiAction::Git { args, refresh } => self.run_git(ctx, vec![args], refresh, Vec::new()),
             UiAction::GitSteps { steps, refresh } => self.run_git(ctx, steps, refresh, Vec::new()),

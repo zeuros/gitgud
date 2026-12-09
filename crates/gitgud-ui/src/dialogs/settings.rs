@@ -50,6 +50,12 @@ impl SettingsDialog {
         theme_cards::show(ui, &mut draft.theme);
         ui.label("Auto-fetch interval (seconds)");
         ui.add(egui::DragValue::new(&mut draft.auto_fetch_interval_seconds).range(10..=3600));
+        ui.label("Commits shown in the log");
+        ui.add(
+            egui::DragValue::new(&mut draft.log_commit_count)
+                .range(100..=100_000)
+                .speed(10),
+        );
 
         section(ui, "Git");
         ui.horizontal(|ui| {
