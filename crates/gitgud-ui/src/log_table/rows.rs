@@ -249,8 +249,9 @@ fn show_row(
 
     let chips_cell = look.cell(rect, Column::Chips);
     // The stack spills over the rows below, which then own the hover: follow the pointer into last frame's stack too.
-    // It folds while a menu is open, as it is drawn above menus.
+    // It folds while a menu is open, as it is drawn above menus, and under another row's stack, not to be drawn over it.
     let chips_hovered = !egui::Popup::is_any_open(ui.ctx())
+        && !other_row_owns_pointer
         && ui
             .input(|input| input.pointer.hover_pos())
             .is_some_and(|pos| {
