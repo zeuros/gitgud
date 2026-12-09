@@ -1,6 +1,6 @@
 //! File rows, as a list or a tree: a status icon, the folder muted then the file name, and a button shown on hover.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use egui::text::{LayoutJob, TextFormat, TextWrapping};
 use egui::{
@@ -9,7 +9,7 @@ use egui::{
 use gitgud_git::commit::{CommittedFileChange, FileStatus};
 use gitgud_git::status::FileStatusKind;
 
-use super::file_tree::{self, TreeRow};
+use super::file_tree::{Tree, TreeRow, TreeState};
 use crate::theme;
 
 pub const ROW_HEIGHT: f32 = 24.0;
@@ -210,8 +210,8 @@ pub fn file_row(
 #[derive(Default)]
 pub struct FileListView {
     pub is_tree: bool,
-    /// Keyed by the list's `id_salt` and the folder's path.
-    collapsed_folder_keys: HashSet<(String, String)>,
+    /// Keyed by the list's `id_salt`.
+    tree_states: HashMap<String, TreeState>,
 }
 
 /// A file to draw.
@@ -228,9 +228,9 @@ pub struct FilesResponse {
     pub button_clicked: Option<usize>,
     /// The drawn file rows' responses, for their context menus.
     pub rows: Vec<(usize, egui::Response)>,
-    /// The drawn folder rows' responses, with the files under each, for their context menus.
+    /// The folder rows whose context menu opens or is open, with the files under each.
     pub folder_rows: Vec<(Vec<usize>, egui::Response)>,
-    /// The files in display order, whatever the list or tree order of the entries.
+    /// The files in display order, whatever the list or tree order of the entries; filled when a file is clicked.
     pub visible_files: Vec<usize>,
     /// The modifier keys held when a row was clicked.
     pub modifiers: Modifiers,
@@ -304,136 +304,108 @@ fn folder_row(ui: &mut egui::Ui, label: &str, depth: usize, is_collapsed: bool) 
     response.on_hover_text(label)
 }
 
-enum Visible {
-    Folder {
-        label: String,
-        folder_key: (String, String),
-        depth: usize,
-        is_collapsed: bool,
-    },
-    File {
-        index: usize,
-        tree_depth: Option<usize>,
-    },
+/// The files in display order: the tree's shown files, or all of them in the list.
+fn visible_files(tree: Option<&Tree>, entry_count: usize) -> Vec<usize> {
+    match tree {
+        Some(tree) => tree
+            .rows
+            .iter()
+            .filter_map(|row| match row {
+                TreeRow::File { file_index, .. } => Some(*file_index),
+                TreeRow::Folder { .. } => None,
+            })
+            .collect(),
+        None => (0..entry_count).collect(),
+    }
 }
 
 /// The entries as a list, or as a tree with collapsible folders; the arrow keys, while the pointer is over the
-/// list, select the previous or next file.
+/// list, select the file after or before `last_selected_path`.
 pub fn show_files(
     ui: &mut egui::Ui,
     id_salt: &str,
     entries: &[FileEntry],
     view: &mut FileListView,
-    selected_paths: &[&str],
+    selected_paths: &HashSet<&str>,
+    last_selected_path: Option<&str>,
     button: Option<(&str, &str)>,
 ) -> FilesResponse {
-    let visible: Vec<Visible> = if view.is_tree {
+    let tree_state = view.tree_states.entry(id_salt.to_string()).or_default();
+    let tree = if view.is_tree {
         let paths: Vec<&str> = entries.iter().map(|entry| entry.path).collect();
-        let collapsed: HashSet<String> = view
-            .collapsed_folder_keys
-            .iter()
-            .filter(|(salt, _)| salt == id_salt)
-            .map(|(_, folder_path)| folder_path.clone())
-            .collect();
-        file_tree::rows(&paths, &collapsed)
-            .into_iter()
-            .map(|row| match row {
-                TreeRow::Folder {
-                    label,
-                    folder_path,
-                    depth,
-                    is_collapsed,
-                } => Visible::Folder {
-                    label,
-                    folder_key: (id_salt.to_string(), folder_path),
-                    depth,
-                    is_collapsed,
-                },
-                TreeRow::File {
-                    file_index, depth, ..
-                } => Visible::File {
-                    index: file_index,
-                    tree_depth: Some(depth),
-                },
-            })
-            .collect()
+        Some(tree_state.tree(&paths))
     } else {
-        (0..entries.len())
-            .map(|index| Visible::File {
-                index,
-                tree_depth: None,
-            })
-            .collect()
+        None
     };
+    let row_count = tree.map_or(entries.len(), |tree| tree.rows.len());
 
     let mut response = FilesResponse::default();
+    let mut toggled_folder_path = None;
     let area = crate::scrollbars::show_rows(
         ui,
         egui::ScrollArea::vertical()
             .id_salt(id_salt)
             .auto_shrink([false, false]),
         ROW_HEIGHT,
-        visible.len(),
+        row_count,
         |ui, rows| {
-            for row in &visible[rows] {
-                match row {
-                    Visible::Folder {
-                        label,
-                        folder_key,
-                        depth,
-                        is_collapsed,
-                    } => {
+            for row_index in rows {
+                let (index, tree_depth) = match tree.map(|tree| (tree, &tree.rows[row_index])) {
+                    Some((
+                        tree,
+                        TreeRow::Folder {
+                            label,
+                            folder_path,
+                            depth,
+                            is_collapsed,
+                            files_under,
+                        },
+                    )) => {
                         let folder_response = folder_row(ui, label, *depth, *is_collapsed);
-                        if folder_response.clicked()
-                            && !view.collapsed_folder_keys.remove(folder_key)
+                        if folder_response.clicked() {
+                            toggled_folder_path = Some(folder_path.clone());
+                        }
+                        if folder_response.secondary_clicked()
+                            || folder_response.context_menu_opened()
                         {
-                            view.collapsed_folder_keys.insert(folder_key.clone());
+                            let files = tree.file_order[files_under.clone()].to_vec();
+                            response.folder_rows.push((files, folder_response));
                         }
-                        let prefix = format!("{}/", folder_key.1);
-                        let files_under = (0..entries.len())
-                            .filter(|index| entries[*index].path.starts_with(&prefix))
-                            .collect();
-                        response.folder_rows.push((files_under, folder_response));
+                        continue;
                     }
-                    Visible::File { index, tree_depth } => {
-                        let entry = &entries[*index];
-                        let row = file_row(
-                            ui,
-                            entry.path,
-                            entry.old_path,
-                            entry.icon,
-                            selected_paths.contains(&entry.path),
-                            button,
-                            *tree_depth,
-                        );
-                        if row.button_clicked {
-                            response.button_clicked = Some(*index);
-                        }
-                        if row.clicked {
-                            response.clicked = Some(*index);
-                            response.modifiers = ui.input(|input| input.modifiers);
-                        }
-                        response.rows.push((*index, row.response));
-                    }
+                    Some((
+                        _,
+                        TreeRow::File {
+                            file_index, depth, ..
+                        },
+                    )) => (*file_index, Some(*depth)),
+                    None => (row_index, None),
+                };
+                let entry = &entries[index];
+                let row = file_row(
+                    ui,
+                    entry.path,
+                    entry.old_path,
+                    entry.icon,
+                    selected_paths.contains(entry.path),
+                    button,
+                    tree_depth,
+                );
+                if row.button_clicked {
+                    response.button_clicked = Some(index);
                 }
+                if row.clicked {
+                    response.clicked = Some(index);
+                    response.modifiers = ui.input(|input| input.modifiers);
+                }
+                response.rows.push((index, row.response));
             }
         },
     );
 
-    response.visible_files = visible
-        .iter()
-        .filter_map(|row| match row {
-            Visible::File { index, .. } => Some(*index),
-            Visible::Folder { .. } => None,
-        })
-        .collect();
     response.has_keyboard =
         ui.rect_contains_pointer(area.inner_rect) && ui.memory(|memory| memory.focused().is_none());
     if response.clicked.is_none() && response.has_keyboard {
-        let files = &response.visible_files;
-        let current = files
-            .iter()
-            .position(|index| selected_paths.last() == Some(&entries[*index].path));
         let step = ui.input_mut(|input| {
             if input.consume_key(Modifiers::NONE, Key::ArrowDown) {
                 Some(1)
@@ -444,10 +416,20 @@ pub fn show_files(
             }
         });
         if let Some(step) = step {
+            let files = visible_files(tree, entries.len());
+            let current = files
+                .iter()
+                .position(|index| last_selected_path == Some(entries[*index].path));
             response.clicked =
                 next_file_position(current, step, files.len()).map(|position| files[position]);
             response.modifiers = Modifiers::NONE;
         }
+    }
+    if response.clicked.is_some() {
+        response.visible_files = visible_files(tree, entries.len());
+    }
+    if let Some(folder_path) = toggled_folder_path {
+        tree_state.toggle(&folder_path);
     }
     response
 }
@@ -491,7 +473,8 @@ pub fn committed_files<'a>(
         "committed_files",
         &entries,
         view,
-        selected_path.as_slice(),
+        &selected_path.into_iter().collect(),
+        selected_path,
         None,
     );
     for (index, row_response) in &response.rows {

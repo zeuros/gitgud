@@ -134,17 +134,29 @@ fn file_rows(
         .unwrap_or_default();
     // A row inside the selection acts for all of it, another row for itself.
     let targets = |index: usize| -> Vec<&WorkingDirectoryFileChange> {
-        if selected_paths.contains(&files[index].path.as_str()) {
+        if selected_paths.contains(files[index].path.as_str()) {
             let selected = files
                 .iter()
-                .filter(|file| selected_paths.contains(&file.path.as_str()));
+                .filter(|file| selected_paths.contains(file.path.as_str()));
             selected.collect()
         } else {
             vec![&files[index]]
         }
     };
     let id_salt = format!("working_tree_files_{}", list as u8);
-    let response = show_files(ui, &id_salt, &entries, view, &selected_paths, Some(button));
+    let last_selected_path = selection
+        .filter(|selected| selected.list == list)
+        .and_then(|selected| selected.paths.last())
+        .map(String::as_str);
+    let response = show_files(
+        ui,
+        &id_salt,
+        &entries,
+        view,
+        &selected_paths,
+        last_selected_path,
+        Some(button),
+    );
     for (index, row_response) in &response.rows {
         row_menu(FileMenu::Context(row_response), &targets(*index), list);
     }
@@ -156,7 +168,7 @@ fn file_rows(
     if response.has_keyboard && response.clicked.is_none() && !selected_paths.is_empty() {
         let selected: Vec<&WorkingDirectoryFileChange> = files
             .iter()
-            .filter(|file| selected_paths.contains(&file.path.as_str()))
+            .filter(|file| selected_paths.contains(file.path.as_str()))
             .collect();
         row_menu(FileMenu::Shortcuts(ui), &selected, list);
     }

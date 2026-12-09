@@ -1,5 +1,7 @@
 //! Which working tree files are selected: in one list at a time, with ctrl-click and shift-click.
 
+use std::collections::HashSet;
+
 use egui::Modifiers;
 
 use super::FileList;
@@ -30,11 +32,11 @@ impl Selection {
     }
 
     /// The selected paths of `list`.
-    pub fn paths_in(&self, list: FileList) -> Vec<&str> {
+    pub fn paths_in(&self, list: FileList) -> HashSet<&str> {
         if self.list == list {
             self.paths.iter().map(String::as_str).collect()
         } else {
-            Vec::new()
+            HashSet::new()
         }
     }
 }
