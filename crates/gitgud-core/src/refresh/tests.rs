@@ -176,6 +176,8 @@ fn a_commit_made_elsewhere_reloads_the_log() {
     });
 }
 
+// Windows keeps the folder while the watcher and the shells have it open.
+#[cfg(unix)]
 #[test]
 fn a_removed_repo_folder_closes_its_tab_on_refresh() {
     let TestRepo { root, path } = TestRepo::new();
