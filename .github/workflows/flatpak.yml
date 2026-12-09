@@ -1,7 +1,8 @@
 name: Flatpak
 
 # On every tag push: points the Flathub manifest at the tag's sources, then builds that manifest into the .flatpak
-# bundle of the release, as Flathub would build it.
+# bundle of the release, as Flathub would build it. The manifest builds the app from the workspace's Cargo.lock
+# and installs packaging/: the desktop file, the metainfo and the icons.
 #
 # Required secrets / variables:
 #   vars.FLATHUB_MANIFEST_REPO  — e.g. "zeuros/io.github.zeuros.gitgud"
@@ -13,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to build Flatpak for (e.g. v2.4.0)'
+        description: 'Release tag to build Flatpak for (e.g. v3.0.0)'
         required: true
 
 permissions:
@@ -53,14 +54,13 @@ jobs:
           python3 scripts/update-flatpak-manifest.py --url "$URL" --sha256 "$SHA" \
             --manifest "flathub-manifest/${{ env.APP_ID }}.yml"
 
-      # The dependencies the offline build installs, from the tag's lockfiles
-      - name: Regenerate the cargo and npm sources
+      # The crates the offline build compiles, from the tag's lockfile
+      - name: Regenerate the cargo sources
         run: |
-          pip install "git+https://github.com/flatpak/flatpak-builder-tools.git@${FLATPAK_BUILDER_TOOLS}#subdirectory=node" aiohttp tomlkit PyYAML
+          pip install aiohttp tomlkit PyYAML
           curl -fsSL -o flatpak-cargo-generator.py \
             "https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/${FLATPAK_BUILDER_TOOLS}/cargo/flatpak-cargo-generator.py"
-          python3 flatpak-cargo-generator.py src-tauri/Cargo.lock -o flathub-manifest/cargo-sources.json
-          flatpak-node-generator npm package-lock.json -o flathub-manifest/node-sources.json
+          python3 flatpak-cargo-generator.py Cargo.lock -o flathub-manifest/cargo-sources.json
         env:
           FLATPAK_BUILDER_TOOLS: 9d86d336a39b9af38b86f114b6ce5820fe260f91
 
@@ -71,7 +71,7 @@ jobs:
           cd flathub-manifest
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add "${{ env.APP_ID }}.yml" cargo-sources.json node-sources.json
+          git add "${{ env.APP_ID }}.yml" cargo-sources.json
           if ! git diff --cached --quiet; then
             git commit -m "Update to ${TAG#v}"
             git push
@@ -118,7 +118,7 @@ jobs:
 
       - name: Upload to release
         run: |
-          # release.yml creates the release only after its (slower) Tauri build — make sure it exists first
+          # release.yml creates the release only after its (slower) build: make sure it exists first
           gh release view "$TAG" >/dev/null 2>&1 \
             || gh release create "$TAG" --verify-tag --title "$TAG" \
             || gh release view "$TAG" >/dev/null

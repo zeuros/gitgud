@@ -1,5 +1,8 @@
 name: Release
 
+# On a version tag: builds the installers of each platform with cargo-packager (the RPM with cargo-generate-rpm)
+# and attaches them to the tag's release. Run `cargo xtask version x.y.z` and commit it before tagging.
+
 on:
   push:
     tags: ['v*']
@@ -9,77 +12,118 @@ permissions:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE26: 'true'
+  CARGO_PACKAGER_VERSION: 0.11.8
+  CARGO_GENERATE_RPM_VERSION: 0.21.1
 
 jobs:
-  build:
+  package:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-22.04 # oldest supported glibc (2.35): binaries built here run on 22.04+ and newer distros
-            args: '--bundles deb,rpm,appimage'
-          - os: ubuntu-22.04-arm
-            args: '--bundles deb,rpm,appimage'
-          - os: windows-2025
-            args: '--bundles nsis'
-          - os: windows-11-arm
-            args: '--bundles nsis'
-          - os: macos-latest
-            rust-target: x86_64-apple-darwin
-            args: '--target x86_64-apple-darwin --bundles dmg'
-          - os: macos-latest
-            rust-target: aarch64-apple-darwin
-            args: '--target aarch64-apple-darwin --bundles dmg'
+          # Oldest supported glibc (2.35): binaries built here run on 22.04 and newer distros.
+          - runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            formats: deb,appimage
+          - runner: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            formats: deb,appimage
+          - runner: windows-2025
+            target: x86_64-pc-windows-msvc
+            formats: nsis,wix
+          - runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            formats: nsis
+          - runner: macos-15
+            target: aarch64-apple-darwin
+            formats: dmg
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+            formats: dmg
 
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      TARGET: ${{ matrix.target }}
+      FORMATS: ${{ matrix.formats }}
 
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: npm
+      - name: Check the version matches the tag
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if ! grep -qx "version = \"$version\"" Cargo.toml; then
+            echo "::error::Cargo.toml isn't at $version: run cargo xtask version $version and commit it before tagging."
+            exit 1
+          fi
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.rust-target }}
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - name: Install Linux system dependencies
+      - name: Install the AppImage tools' dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            libappindicator3-dev \
-            librsvg2-dev \
-            patchelf \
-            rpm \
-            xdg-utils
+          sudo apt-get install -y patchelf file
 
-      - run: npm ci --legacy-peer-deps
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
 
-      # Stamp package.json / tauri.conf.json / Cargo.toml with the tag version so bundles and appVersion match the release
-      - name: Sync version from tag
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Compile GitGud
         shell: bash
-        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
+        run: cargo build --release --locked -p gitgud --target "$TARGET"
 
-      - run: npm run build:angular
+      - name: Install the packager
+        shell: bash
+        run: cargo install cargo-packager --locked --version "$CARGO_PACKAGER_VERSION"
 
-      - name: Build Tauri
-        run: npx tauri build ${{ matrix.args }}
+      # cargo-packager reuses a cached AppRun but downloads it without group or other execute permission,
+      # which appimagetool requires.
+      - name: Stage the AppImage launcher
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          arch="${TARGET%%-*}"
+          case "$arch" in
+            x86_64) checksum=f30140a43a0a59e46db21bdefdf749b9e9f2c6946e92afabbacf98b8ae73fb4f ;;
+            aarch64) checksum=072f17c0895a85c490282fe5395c5007e5fc75da727e553b3b8fb680feb11578 ;;
+          esac
+          launcher="AppRun-$arch"
+          download="$RUNNER_TEMP/$launcher"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/$launcher" -o "$download"
+          printf '%s  %s\n' "$checksum" "$download" | sha256sum --check
+          install -Dm755 "$download" "${XDG_CACHE_HOME:-$HOME/.cache}/.cargo-packager/AppImage/$launcher"
+
+      - name: Package
+        shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: |
+          out_dir="$PWD/target/$TARGET/release/bundle/packager"
+          mkdir -p "$out_dir"
+          cargo packager --release -p gitgud --target "$TARGET" --formats "$FORMATS" --out-dir "$out_dir"
+
+      - name: Build the RPM
+        if: runner.os == 'Linux'
+        run: |
+          cargo install cargo-generate-rpm --locked --version "$CARGO_GENERATE_RPM_VERSION"
+          # cargo-generate-rpm takes the output for a file name unless the directory exists.
+          rpm_dir="target/$TARGET/release/bundle/rpm"
+          mkdir -p "$rpm_dir"
+          cargo generate-rpm -p crates/gitgud --target "$TARGET" -o "$rpm_dir"
 
       - uses: softprops/action-gh-release@v3
         with:
           files: |
-            src-tauri/target/**/bundle/**/*.deb
-            src-tauri/target/**/bundle/**/*.rpm
-            src-tauri/target/**/bundle/**/*.AppImage
-            src-tauri/target/**/bundle/**/*.exe
-            src-tauri/target/**/bundle/**/*.dmg
+            target/${{ matrix.target }}/release/bundle/*/*.deb
+            target/${{ matrix.target }}/release/bundle/*/*.rpm
+            target/${{ matrix.target }}/release/bundle/*/*.AppImage
+            target/${{ matrix.target }}/release/bundle/*/*-setup.exe
+            target/${{ matrix.target }}/release/bundle/*/*.msi
+            target/${{ matrix.target }}/release/bundle/*/*.dmg
+          fail_on_unmatched_files: true
