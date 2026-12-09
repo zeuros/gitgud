@@ -16,8 +16,6 @@ const INFO_ICON: &str = "\u{f05a}";
 const SUCCESS_ICON: &str = "\u{f058}";
 const WARNING_ICON: &str = "\u{f071}";
 const ERROR_ICON: &str = "\u{f057}";
-const CARET_RIGHT: &str = "\u{f0da}";
-const CARET_DOWN: &str = "\u{f0d7}";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToastKind {
@@ -77,7 +75,6 @@ struct ShownToast {
     id: u64,
     toast: Toast,
     remaining_seconds: f64,
-    is_detail_open: bool,
 }
 
 /// The toasts shown.
@@ -109,7 +106,6 @@ impl Toasts {
             id: self.next_id,
             remaining_seconds: lifetime_seconds(&toast),
             toast,
-            is_detail_open: false,
         });
     }
 
@@ -213,37 +209,19 @@ fn toast_card(ui: &mut egui::Ui, palette: &theme::Palette, shown: &mut ShownToas
             });
         });
         if let Some(detail) = &shown.toast.detail {
-            let caret = if shown.is_detail_open {
-                CARET_DOWN
-            } else {
-                CARET_RIGHT
-            };
-            let toggle = ui.add(
-                egui::Button::new(
-                    RichText::new(format!("{caret} Details"))
-                        .small()
-                        .color(palette.text_muted),
-                )
-                .frame(false),
+            crate::scrollbars::show(
+                ui,
+                egui::ScrollArea::vertical()
+                    .id_salt(("toast_detail", shown.id))
+                    .max_height(DETAIL_MAX_HEIGHT),
+                |ui| {
+                    ui.add(
+                        egui::Label::new(RichText::new(detail).monospace())
+                            .wrap()
+                            .selectable(true),
+                    );
+                },
             );
-            if toggle.clicked() {
-                shown.is_detail_open = !shown.is_detail_open;
-            }
-            if shown.is_detail_open {
-                crate::scrollbars::show(
-                    ui,
-                    egui::ScrollArea::vertical()
-                        .id_salt(("toast_detail", shown.id))
-                        .max_height(DETAIL_MAX_HEIGHT),
-                    |ui| {
-                        ui.add(
-                            egui::Label::new(RichText::new(detail).monospace())
-                                .wrap()
-                                .selectable(true),
-                        );
-                    },
-                );
-            }
         }
     });
     // A colored bar along the left edge.
