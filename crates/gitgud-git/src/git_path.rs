@@ -36,7 +36,12 @@ pub fn git_path(dirs: &GitDirs, name: &str) -> PathBuf {
 
 /// Rebase todo line amending the current commit with the message in `file`, then deleting it.
 pub fn amend_from_file(file: &Path) -> String {
-    let quoted = shell_quote(&file.to_string_lossy());
+    let mut path = file.to_string_lossy().into_owned();
+    // Git's sh on Windows takes forward slashes too, as the todo lines on other platforms have them.
+    if cfg!(windows) {
+        path = path.replace('\\', "/");
+    }
+    let quoted = shell_quote(&path);
     format!("exec git commit --amend -F {quoted} && rm {quoted}")
 }
 
