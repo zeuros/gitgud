@@ -199,7 +199,8 @@ fn strip(ui: &mut Ui, bar: Rect, state: &mut Tabs, view: &mut ViewContext) {
         });
     }
 
-    let font = FontId::new(theme::BODY_SIZE, FontFamily::Proportional);
+    // Measured in the selected tab's semibold, so a tab fits whichever one is selected.
+    let font = FontId::new(theme::BODY_SIZE, FontFamily::Name(fonts::SEMIBOLD.into()));
     let natural_widths: Vec<f32> = labels
         .iter()
         .map(|label| {
