@@ -3,7 +3,8 @@
 
 use egui::emath::easing;
 use egui::{
-    CornerRadius, Id, LayerId, Order, Pos2, Rect, Response, Sense, Shadow, Stroke, Ui, pos2, vec2,
+    Color32, CornerRadius, Id, LayerId, Order, Pos2, Rect, Response, Sense, Shadow, Stroke, Ui,
+    pos2, vec2,
 };
 
 use crate::log_table::graph::{EDGE_WIDTH, lane_color};
@@ -22,6 +23,9 @@ const FALL_S: f64 = 0.6;
 const REST_OPACITY: f32 = 0.25;
 const LANE_OPACITY: f32 = 0.3;
 const FADE_S: f32 = 0.3;
+/// A dot darker than this, e.g. Submarine's deep blue, is mixed with `DARK_DOT_WHITE_SHARE` of white.
+const DARK_DOT_LUMINANCE: f32 = 0.15;
+const DARK_DOT_WHITE_SHARE: f32 = 0.3;
 /// The backdrop's margin around the graph, then how far its edge blurs out.
 const BACKDROP_MARGIN: f32 = 6.0;
 const BACKDROP_BLUR: u8 = 12;
@@ -74,7 +78,7 @@ pub fn show(ui: &Ui, center: Pos2, is_running: bool) -> Option<Response> {
         let left = (center - PULSE_LENGTH / 2.0).max(commit_x(edge) + COMMIT_RADIUS);
         let right = (center + PULSE_LENGTH / 2.0).min(commit_x(edge + 1) - COMMIT_RADIUS);
         if left < right {
-            let color = lane_color(edge + 1, lane_base).gamma_multiply(opacity * fade);
+            let color = dot_color(edge + 1, lane_base).gamma_multiply(opacity * fade);
             painter.line_segment(
                 [pos2(left, y), pos2(right, y)],
                 Stroke::new(EDGE_WIDTH * SCALE, color),
@@ -83,10 +87,22 @@ pub fn show(ui: &Ui, center: Pos2, is_running: bool) -> Option<Response> {
     }
     for index in 0..COMMIT_COUNT {
         let opacity = commit_opacity(time_s, index) * fade;
-        let color = lane_color(index, lane_base).gamma_multiply(opacity);
+        let color = dot_color(index, lane_base).gamma_multiply(opacity);
         painter.circle_filled(pos2(commit_x(index), y), COMMIT_RADIUS, color);
     }
     Some(response)
+}
+
+/// A commit's lane color, lightened a bit when too dark to show on the toolbar.
+fn dot_color(index: usize, lane_base: Color32) -> Color32 {
+    let color = lane_color(index, lane_base);
+    let linear = egui::Rgba::from(color);
+    let luminance = 0.2126 * linear.r() + 0.7152 * linear.g() + 0.0722 * linear.b();
+    if luminance < DARK_DOT_LUMINANCE {
+        color.lerp_to_gamma(Color32::WHITE, DARK_DOT_WHITE_SHARE)
+    } else {
+        color
+    }
 }
 
 /// A commit's opacity: rises to 1 when lit, its step in the cycle, then eases back to rest.
