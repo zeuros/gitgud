@@ -54,10 +54,7 @@ impl Scenario for DiffStaging {
 
         // Commit, then close the diff to see the log.
         app.type_into("Summary", "feat: add filter bar (WIP)");
-        app.type_into(
-            "Description",
-            "Partial implementation: filter view toggle.",
-        );
+        app.type_into("Description", "Partial implementation: filter view toggle.");
         app.click("Commit staged changes");
         app.press("Escape");
         app.wait_until_shows("feat: add filter bar (WIP)");
