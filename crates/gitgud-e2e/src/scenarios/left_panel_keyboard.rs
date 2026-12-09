@@ -27,10 +27,10 @@ fn focused_row(app: &mut impl Driver) -> Option<String> {
 
 fn press_to(app: &mut impl Driver, keys: &str, expected_row: &str) {
     app.press(keys);
-    assert_eq!(
-        focused_row(app).as_deref(),
-        Some(expected_row),
-        "after {keys}"
+    app.wait_for(
+        &format!("`{expected_row}` focused after {keys}"),
+        DEFAULT_WAIT,
+        &mut |app| focused_row(app).as_deref() == Some(expected_row),
     );
 }
 

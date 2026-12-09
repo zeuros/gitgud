@@ -19,7 +19,7 @@ use gitgud_core::repos::{SavedRepo, SavedRepos};
 use gitgud_core::settings::Settings;
 
 use crate::WINDOW_SIZE;
-use crate::driver::Driver;
+use crate::driver::{DEFAULT_WAIT, Driver};
 use crate::scenarios::Scenario;
 
 /// The pause `beat` makes, so a recording can be followed.
@@ -371,17 +371,26 @@ impl Live {
     }
 
     /// The widget named `label`: an exact name first, else the first containing it.
+    /// Retried a while, as the tree lags the frames (rows come back a frame after a view closes).
     fn widget(&self, label: &str) -> Found {
-        let mut widgets = self.walk();
-        let exact = widgets.iter().position(|widget| widget.name == label);
-        let index = exact
-            .or_else(|| {
+        let started = Instant::now();
+        loop {
+            let mut widgets = self.walk();
+            let exact = widgets.iter().position(|widget| widget.name == label);
+            let index = exact.or_else(|| {
                 widgets
                     .iter()
                     .position(|widget| widget.name.contains(label))
-            })
-            .unwrap_or_else(|| panic!("no widget labelled `{label}`"));
-        widgets.swap_remove(index)
+            });
+            if let Some(index) = index {
+                return widgets.swap_remove(index);
+            }
+            assert!(
+                started.elapsed() < DEFAULT_WAIT,
+                "no widget labelled `{label}`"
+            );
+            std::thread::sleep(Duration::from_millis(100));
+        }
     }
 
     fn component<'a>(&'a self, widget: &'a Found) -> ComponentProxy<'a> {

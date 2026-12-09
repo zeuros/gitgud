@@ -56,14 +56,14 @@ impl Scenario for DiffStaging {
         app.type_into("Summary", "feat: add filter bar (WIP)");
         app.type_into(
             "Description",
-            "Partial implementation — filter view toggle.",
+            "Partial implementation: filter view toggle.",
         );
         app.click("Commit staged changes");
         app.press("Escape");
         app.wait_until_shows("feat: add filter bar (WIP)");
         assert_eq!(
             demo.git(&["log", "-1", "--format=%s%n%b"]),
-            "feat: add filter bar (WIP)\nPartial implementation — filter view toggle."
+            "feat: add filter bar (WIP)\nPartial implementation: filter view toggle."
         );
     }
 }
