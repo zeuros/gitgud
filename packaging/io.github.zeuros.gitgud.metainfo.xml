@@ -64,6 +64,19 @@
   </provides>
 
   <releases>
+    <release version="3.0.0" date="2026-12-09">
+      <description>
+        <p>GitGud is rewritten in Rust: a native window, no web view, faster on large repositories.</p>
+        <ul>
+          <li>Faster log, graph and status on large repositories</li>
+          <li>Move a commit up or down, fixup and reword from the commit menu</li>
+          <li>Keyboard shortcuts in every menu, Shift+F10 opens the selected commit's menu</li>
+          <li>Merge and rebase warn of predicted conflicts</li>
+          <li>Coding agents in their own worktrees, with their transcripts</li>
+          <li>The number of commits the log shows is a setting</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.17.0" date="2026-12-04">
       <description>
         <p>Bug fixes and improvements.</p>
