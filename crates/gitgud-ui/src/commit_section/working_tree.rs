@@ -34,28 +34,55 @@ pub enum WorkingTreeAction {
     UnstageAll,
 }
 
-/// The git command an action runs, `None` for a selection.
-pub fn git_args(action: &WorkingTreeAction) -> Option<Vec<String>> {
-    let args: Vec<&str> = match action {
+/// The paths' bytes per git command, under Windows' 32K command line.
+const MAX_PATHS_BYTES_PER_COMMAND: usize = 24_000;
+
+/// `command` followed by the paths, split into as many commands as the command line's length needs.
+pub fn path_steps<'a>(
+    command: &[&str],
+    paths: impl IntoIterator<Item = &'a str>,
+) -> Vec<Vec<String>> {
+    let start = || command.iter().map(|word| word.to_string()).collect();
+    let mut steps: Vec<Vec<String>> = Vec::new();
+    let mut step: Vec<String> = start();
+    let mut step_bytes = 0;
+    for path in paths {
+        if step_bytes > 0 && step_bytes + path.len() > MAX_PATHS_BYTES_PER_COMMAND {
+            steps.push(std::mem::replace(&mut step, start()));
+            step_bytes = 0;
+        }
+        step_bytes += path.len() + 1;
+        step.push(path.to_string());
+    }
+    if step_bytes > 0 {
+        steps.push(step);
+    }
+    steps
+}
+
+/// Every path to unstage: a rename's old path is staged as deleted, both go back.
+pub fn unstaged_paths<'a>(
+    files: impl IntoIterator<Item = &'a WorkingDirectoryFileChange>,
+) -> impl Iterator<Item = &'a str> {
+    files
+        .into_iter()
+        .flat_map(|file| std::iter::once(file.path.as_str()).chain(file.old_path.as_deref()))
+}
+
+/// The git commands an action runs, `None` for a selection.
+pub fn git_steps(action: &WorkingTreeAction) -> Option<Vec<Vec<String>>> {
+    let whole = |args: &[&str]| vec![args.iter().map(|arg| arg.to_string()).collect()];
+    Some(match action {
         WorkingTreeAction::Select { .. } => return None,
         WorkingTreeAction::Stage(paths) => {
-            let mut args = vec!["add", "--"];
-            args.extend(paths.iter().map(String::as_str));
-            args
+            path_steps(&["add", "--"], paths.iter().map(String::as_str))
         }
-        // A rename's old path is staged as deleted: both go back.
         WorkingTreeAction::Unstage(files) => {
-            let mut args = vec!["reset", "-q", "--"];
-            for file in files {
-                args.push(file.path.as_str());
-                args.extend(file.old_path.as_deref());
-            }
-            args
+            path_steps(&["reset", "-q", "--"], unstaged_paths(files))
         }
-        WorkingTreeAction::StageAll => vec!["add", "--all"],
-        WorkingTreeAction::UnstageAll => vec!["reset", "-q", "--", "."],
-    };
-    Some(args.into_iter().map(str::to_string).collect())
+        WorkingTreeAction::StageAll => whole(&["add", "--all"]),
+        WorkingTreeAction::UnstageAll => whole(&["reset", "-q", "--", "."]),
+    })
 }
 
 fn header(

@@ -10,7 +10,7 @@ use gitgud_git::commit::{CommittedFileChange, FileStatus};
 use gitgud_git::permalink::{permalink, remote_web_url};
 use gitgud_git::status::{FileStatusKind, WorkingDirectoryFileChange};
 
-use super::working_tree::FileList;
+use super::working_tree::{FileList, path_steps, unstaged_paths};
 use crate::app::{UiAction, ViewContext};
 use crate::menu;
 use crate::theme;
@@ -164,18 +164,18 @@ fn working_tree_file_items(
         format!("{verb} {} files", files.len())
     };
     if menu::shortcut_button(ui, true, &label, shortcut).clicked() {
-        let mut git_args = if args == "add" {
-            vec!["add", "--"]
+        let steps = if args == "add" {
+            path_steps(&["add", "--"], files.iter().map(|file| file.path.as_str()))
         } else {
-            vec!["reset", "-q", "--"]
+            path_steps(
+                &["reset", "-q", "--"],
+                unstaged_paths(files.iter().copied()),
+            )
         };
-        for file in files {
-            git_args.push(file.path.as_str());
-            if list == FileList::Staged {
-                git_args.extend(file.old_path.as_deref());
-            }
-        }
-        view.git(&git_args, Refresh::Status);
+        view.actions.push(UiAction::GitSteps {
+            steps,
+            refresh: Refresh::Status,
+        });
     }
     if list == FileList::Unstaged && menu::button(ui, "Discard changes…").clicked() {
         let what = if is_single {
@@ -321,30 +321,18 @@ fn file_name(path: &str) -> &str {
 
 /// Restores unstaged files from the index and deletes the untracked ones.
 fn discard_steps(files: &[&WorkingDirectoryFileChange]) -> Vec<Vec<String>> {
-    let (untracked, tracked): (Vec<_>, Vec<_>) = files
+    let (untracked, tracked): (Vec<&WorkingDirectoryFileChange>, Vec<_>) = files
         .iter()
+        .copied()
         .partition(|file| file.kind == FileStatusKind::Untracked);
-    let step = |command: &[&str], files: &[&&WorkingDirectoryFileChange]| {
-        let paths = files.iter().map(|file| file.path.clone());
-        command
-            .iter()
-            .map(|word| word.to_string())
-            .chain(paths)
-            .collect::<Vec<_>>()
-    };
-    let mut steps = Vec::new();
-    if !tracked.is_empty() {
-        steps.push(step(
-            &["checkout", "--"],
-            &tracked.iter().collect::<Vec<_>>(),
-        ));
-    }
-    if !untracked.is_empty() {
-        steps.push(step(
-            &["clean", "-f", "--"],
-            &untracked.iter().collect::<Vec<_>>(),
-        ));
-    }
+    let mut steps = path_steps(
+        &["checkout", "--"],
+        tracked.iter().map(|file| file.path.as_str()),
+    );
+    steps.extend(path_steps(
+        &["clean", "-f", "--"],
+        untracked.iter().map(|file| file.path.as_str()),
+    ));
     steps
 }
 
