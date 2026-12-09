@@ -56,6 +56,26 @@ pub fn stash_menu(response: &egui::Response, stash: &Stash, view: &mut ViewConte
     show_menu(response, stash_entries(stash), view);
 }
 
+/// Opens a branch's menu on a right click, as its row in the left panel does.
+pub fn branch_menu(response: &egui::Response, branch: &Branch, view: &mut ViewContext) {
+    show_confirmation(&response.ctx, view);
+    let Some(repo) = view.repos.current() else {
+        return;
+    };
+    let counts_by_branch_name = super::tracked_counts(&response.ctx);
+    let entries = branch_entries(branch, repo, &counts_by_branch_name);
+    show_menu(response, entries, view);
+}
+
+/// Opens a tag's menu on a right click, as its row in the left panel does.
+pub fn tag_menu(response: &egui::Response, tag: &LocalAndRemoteTag, view: &mut ViewContext) {
+    show_confirmation(&response.ctx, view);
+    let Some(repo) = view.repos.current() else {
+        return;
+    };
+    show_menu(response, tag_entries(tag, repo), view);
+}
+
 fn show_menu(response: &egui::Response, entries: Vec<Entry>, view: &mut ViewContext) {
     let entries = tidy_separators(entries);
     if entries.is_empty() {

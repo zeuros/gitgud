@@ -270,7 +270,7 @@ fn show_row(
         double_click_chip(&response, &row_chips, &chip_rects, repo, view);
     }
 
-    menu::commit_menu(&response, repo, sha, view);
+    row_menu(ui, &response, &row_chips, &chip_rects, repo, sha, view);
     crate::drag_drop::log_row(ui, &response, repo, sha, view);
     if !response.clicked() {
         return None;
@@ -283,6 +283,35 @@ fn show_row(
             shift: modifiers.shift,
         },
     ))
+}
+
+/// The menu of the chip right clicked, a branch's or a tag's, else the commit's; kept while it stays open.
+fn row_menu(
+    ui: &egui::Ui,
+    response: &egui::Response,
+    row_chips: &[chips::Chip],
+    chip_rects: &[Rect],
+    repo: &Repo,
+    sha: &str,
+    view: &mut ViewContext,
+) {
+    let clicked_chip_id = response.id.with("right clicked chip");
+    if response.secondary_clicked() {
+        let chip_index = response
+            .interact_pointer_pos()
+            .and_then(|pointer| chip_rects.iter().position(|rect| rect.contains(pointer)));
+        ui.data_mut(|data| data.insert_temp(clicked_chip_id, chip_index));
+    }
+    let chip_index = ui.data(|data| data.get_temp::<Option<usize>>(clicked_chip_id));
+    match chip_index.flatten().and_then(|index| row_chips.get(index)) {
+        Some(chips::Chip::Branch(pair)) => {
+            if let Some(branch) = pair.local_branch.or(pair.remote_branch) {
+                crate::left_panel::menus::branch_menu(response, branch, view);
+            }
+        }
+        Some(chips::Chip::Tag(tag)) => crate::left_panel::menus::tag_menu(response, tag, view),
+        _ => menu::commit_menu(response, repo, sha, view),
+    }
 }
 
 /// A double click on a branch chip checks the branch out, or switches to the worktree holding it.
