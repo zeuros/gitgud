@@ -504,6 +504,12 @@ impl Driver for Live {
             .collect()
     }
 
+    fn enabled(&mut self, label: &str) -> bool {
+        self.walk()
+            .iter()
+            .any(|widget| widget.name == label && widget.states.contains(State::Enabled))
+    }
+
     fn count(&mut self, label: &str) -> usize {
         self.walk()
             .iter()

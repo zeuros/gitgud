@@ -4,7 +4,7 @@ use gitgud_git::test_repo::TestRepo;
 
 use super::{
     commit_files, git, menu_item, open_merge_editor, open_shop, quest, save_merge_result, shop,
-    wait_for_conflict, wait_for_everything_staged, wait_for_git,
+    stage_all, wait_for_conflict, wait_for_git,
 };
 use crate::driver::{DEFAULT_WAIT, Driver};
 
@@ -93,8 +93,7 @@ fn fixup(repo: &TestRepo, app: &mut impl Driver) {
     app.wait_until_shows("recipes.md");
     app.click("recipes.md");
     app.annotate("recipes.md", "Here it is");
-    app.click("Stage all");
-    wait_for_everything_staged(app, repo);
+    stage_all(app, repo);
 
     menu_item(
         app,
@@ -107,7 +106,7 @@ fn fixup(repo: &TestRepo, app: &mut impl Driver) {
     app.click("Fixup");
     app.wait_for("the fixup to be squashed", DEFAULT_WAIT, &mut |_| {
         git(repo, &["show", "--name-only", "--format=", "HEAD~"]) == "recipes.md\nshop.js"
-            && git(repo, &["status", "--porcelain"]).is_empty()
+            && git(repo, &["--no-optional-locks", "status", "--porcelain"]).is_empty()
     });
     app.beat();
     app.click("feat: sell mana potions");

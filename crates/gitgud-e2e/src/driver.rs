@@ -24,6 +24,8 @@ pub trait Driver: Sized {
     fn selected(&mut self) -> Vec<String>;
     /// How many widgets have exactly the label `label` now.
     fn count(&mut self, label: &str) -> usize;
+    /// Whether the widget `click` would pick for `label` shows and takes clicks now.
+    fn enabled(&mut self, label: &str) -> bool;
     /// Lets the app run (frames, worker threads) until `condition` holds; panics after `timeout`.
     fn wait_for(
         &mut self,
@@ -38,6 +40,14 @@ pub trait Driver: Sized {
 
     fn shows(&mut self, label: &str) -> bool {
         self.count(label) > 0
+    }
+
+    fn wait_until_enabled(&mut self, label: &str) {
+        self.wait_for(
+            &format!("`{label}` to be enabled"),
+            DEFAULT_WAIT,
+            &mut |driver| driver.enabled(label),
+        );
     }
 
     fn wait_until_shows(&mut self, label: &str) {

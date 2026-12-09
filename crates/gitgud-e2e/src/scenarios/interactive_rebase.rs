@@ -31,6 +31,7 @@ impl Scenario for Reword {
         let repos = &self.0;
         let subjects_before = repos.git(&["log", "--format=%s"]);
         let status_before = repos.git(&["status", "--porcelain"]);
+        app.wait_until_shows("feat: add base styles");
 
         reword(app, "feat: add base styles", " for every page");
         reword(app, "feat: add HTML structure", " of the page");

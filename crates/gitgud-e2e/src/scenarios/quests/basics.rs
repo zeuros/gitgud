@@ -6,8 +6,8 @@ use gitgud_git::test_repo::{TestRepo, git_in};
 use tempfile::TempDir;
 
 use super::{
-    commit_everything, commit_files, git, menu_item, open_shop, quest, shop, subject_of,
-    wait_for_branch, wait_for_everything_staged, wait_for_git, write_files,
+    commit_everything, commit_files, git, menu_item, open_shop, quest, shop, stage_all, subject_of,
+    wait_for_branch, wait_for_git, write_files,
 };
 use crate::driver::{DEFAULT_WAIT, Driver};
 use crate::scenarios::Scenario;
@@ -57,8 +57,7 @@ fn first_commit(repo: &TestRepo, app: &mut impl Driver) {
     app.annotate("shop.js", "What changed in shop.js");
 
     app.annotate("Stage all", "Stage: pick what goes\ninto the next commit");
-    app.click("Stage all");
-    wait_for_everything_staged(app, repo);
+    stage_all(app, repo);
     app.annotate(
         "Staged files (2)",
         "The index (staging area)\nholds the next commit",
@@ -203,6 +202,8 @@ impl Scenario for Remote {
             "Fetch",
             "A teammate pushed…\nFetch: download, touch nothing",
         );
+        // Fetch waits for the push's refresh.
+        app.wait_until_enabled("Fetch");
         app.click("Fetch");
         app.wait_until_shows("docs: list the potions");
         assert_eq!(subject_of(repo, "main"), "feat: sell mana potions");
