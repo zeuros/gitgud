@@ -6,6 +6,4 @@ Icon=io.github.zeuros.gitgud
 Type=Application
 Terminal=false
 Categories=Development;RevisionControl;
-StartupWMClass=gitgud
-MimeType=inode/directory;
 Keywords=git;vcs;version control;repository;

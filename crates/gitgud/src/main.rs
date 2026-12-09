@@ -1,4 +1,6 @@
 //! The binary: git's credential helper or sequence editor when git runs it as one, else the app's window.
+// No console window on Windows; git still talks to the credential helper and sequence editor through pipes.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 struct App(gitgud_ui::app::App);
 
@@ -9,6 +11,8 @@ impl eframe::App for App {
 }
 
 use gitgud_git::{credential, sequence_editor};
+
+const APP_ID: &str = "io.github.zeuros.gitgud";
 
 fn main() -> eframe::Result {
     // Git runs this binary as its credential helper and sequence editor.
@@ -26,7 +30,10 @@ fn main() -> eframe::Result {
                 .with_title("GitGud")
                 .with_inner_size([1280.0, 720.0])
                 .with_min_inner_size([480.0, 320.0])
-                .with_decorations(false),
+                .with_decorations(false)
+                .with_icon(window_icon())
+                // Wayland matches the window to its desktop file and icon by this id.
+                .with_app_id(APP_ID),
         ),
         wgpu_options: wgpu_options(),
         ..Default::default()
@@ -39,6 +46,12 @@ fn main() -> eframe::Result {
             Ok(Box::new(App(gitgud_ui::app::App::new(&cc.egui_ctx))))
         }),
     )
+}
+
+/// The icon of the window and the task bar, built into the program.
+fn window_icon() -> egui::IconData {
+    eframe::icon_data::from_png_bytes(include_bytes!("../../../packaging/icons/128x128.png"))
+        .expect("the icon is a valid PNG")
 }
 
 /// No vsync on NVIDIA under Wayland: there FIFO blocks frame acquire forever while the window is hidden.

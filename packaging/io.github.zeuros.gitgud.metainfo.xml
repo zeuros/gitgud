@@ -8,16 +8,16 @@
 
   <description>
     <p>
-      GitGud is a fast, native Git GUI built with Tauri and Angular. It provides an
-      intuitive interface for managing Git repositories with branch visualization, commit
-      history, staging area management, interactive rebase, diff viewer, and more.
+      GitGud is a fast, native Git GUI written in Rust. It shows the history as a branch graph,
+      stages changes line by line, rewrites commits through an interactive rebase, and runs coding agents
+      in their own worktrees.
     </p>
     <ul>
       <li>Visual branch and log graph</li>
-      <li>Side-by-side and inline diff viewer powered by Monaco Editor</li>
+      <li>Side-by-side and inline diff viewer</li>
       <li>Interactive staging and unstaging of changes</li>
       <li>Push, pull, fetch, and remote management</li>
-      <li>Stash, tag, and branch operations</li>
+      <li>Stash, tag, branch and worktree operations</li>
     </ul>
   </description>
 
@@ -37,6 +37,7 @@
   </screenshots>
 
   <launchable type="desktop-id">io.github.zeuros.gitgud.desktop</launchable>
+  <icon type="stock">io.github.zeuros.gitgud</icon>
 
   <url type="homepage">https://github.com/zeuros/gitgud</url>
   <url type="bugtracker">https://github.com/zeuros/gitgud/issues</url>

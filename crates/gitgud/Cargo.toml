@@ -12,5 +12,53 @@ gitgud-ui.workspace = true
 egui.workspace = true
 eframe.workspace = true
 
+[build-dependencies]
+winresource = { version = "0.1.34", default-features = false }
+
 [lints]
 workspace = true
+
+# Installers, built with `cargo packager -p gitgud --release`. Paths are relative to this folder.
+[package.metadata.packager]
+product-name = "GitGud"
+identifier = "io.github.zeuros.gitgud"
+description = "Fast, native Git GUI client"
+long-description = "GitGud is a fast, native Git GUI: a branch graph, line staging, interactive rebase, and coding agents in their own worktrees."
+homepage = "https://github.com/zeuros/gitgud"
+publisher = "zeuros"
+category = "DeveloperTool"
+license-file = "../../LICENSE"
+icons = ["../../packaging/icons/32x32.png", "../../packaging/icons/128x128.png", "../../packaging/icons/256x256.png", "../../packaging/icons/512x512.png", "../../packaging/icons/icon.ico", "../../packaging/icons/icon.icns"]
+binaries = [{ path = "gitgud", main = true }]
+
+[package.metadata.packager.deb]
+depends = ["git"]
+# The packager names the desktop file after the binary: the class ties the window to it (also in the AppImage).
+desktop-template = "../../packaging/deb.desktop"
+
+[package.metadata.packager.macos]
+minimum-system-version = "10.15"
+
+[package.metadata.packager.nsis]
+installer-mode = "currentUser"
+
+# The RPM, built with `cargo generate-rpm -p crates/gitgud` after a release build (the packager makes none).
+# Sources are relative to the workspace root's target folder and this folder.
+[package.metadata.generate-rpm]
+name = "gitgud"
+summary = "Fast, native Git GUI client"
+license = "GPL-3.0-only"
+url = "https://github.com/zeuros/gitgud"
+assets = [
+  { source = "target/release/gitgud", dest = "/usr/bin/gitgud", mode = "755" },
+  { source = "../../packaging/io.github.zeuros.gitgud.desktop", dest = "/usr/share/applications/io.github.zeuros.gitgud.desktop", mode = "644" },
+  { source = "../../packaging/io.github.zeuros.gitgud.metainfo.xml", dest = "/usr/share/metainfo/io.github.zeuros.gitgud.metainfo.xml", mode = "644" },
+  { source = "../../packaging/icons/32x32.png", dest = "/usr/share/icons/hicolor/32x32/apps/io.github.zeuros.gitgud.png", mode = "644" },
+  { source = "../../packaging/icons/128x128.png", dest = "/usr/share/icons/hicolor/128x128/apps/io.github.zeuros.gitgud.png", mode = "644" },
+  { source = "../../packaging/icons/256x256.png", dest = "/usr/share/icons/hicolor/256x256/apps/io.github.zeuros.gitgud.png", mode = "644" },
+  { source = "../../packaging/icons/512x512.png", dest = "/usr/share/icons/hicolor/512x512/apps/io.github.zeuros.gitgud.png", mode = "644" },
+  { source = "../../LICENSE", dest = "/usr/share/licenses/gitgud/LICENSE", mode = "644", doc = true },
+]
+
+[package.metadata.generate-rpm.requires]
+git = "*"
