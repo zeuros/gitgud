@@ -121,6 +121,11 @@ fn file_rows(
     for (index, row_response) in &response.rows {
         row_menu(FileMenu::Context(row_response), &targets(*index), list);
     }
+    for (indexes, folder_response) in &response.folder_rows {
+        let files_under: Vec<&WorkingDirectoryFileChange> =
+            indexes.iter().map(|index| &files[*index]).collect();
+        row_menu(FileMenu::Context(folder_response), &files_under, list);
+    }
     if response.has_keyboard && response.clicked.is_none() && !selected_paths.is_empty() {
         let selected: Vec<&WorkingDirectoryFileChange> = files
             .iter()
