@@ -83,11 +83,16 @@ pub(super) fn tag_entries(tag: &LocalAndRemoteTag, repo: &Repo) -> Vec<Entry> {
 pub(super) fn stash_entries(stash: &Stash) -> Vec<Entry> {
     let stash_ref = stash.stash_ref.as_str();
     vec![
-        item(
+        shortcut_item(
             "Apply stash",
             git(&["stash", "apply", stash_ref], Refresh::All),
+            crate::menu::letter(Key::A),
         ),
-        item("Pop stash", git(&["stash", "pop", stash_ref], Refresh::All)),
+        shortcut_item(
+            "Pop stash",
+            git(&["stash", "pop", stash_ref], Refresh::All),
+            crate::menu::letter(Key::P),
+        ),
         Entry::Separator,
         item(
             "Drop stash",
@@ -101,7 +106,11 @@ pub(super) fn stash_entries(stash: &Stash) -> Vec<Entry> {
             ),
         ),
         Entry::Separator,
-        item("Copy stash SHA", Command::Copy(stash.sha.clone())),
+        shortcut_item(
+            "Copy stash SHA",
+            Command::Copy(stash.sha.clone()),
+            crate::menu::COPY,
+        ),
     ]
 }
 

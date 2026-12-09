@@ -239,6 +239,9 @@ pub fn show(ui: &mut egui::Ui, state: &mut LogTable, view: &mut ViewContext) {
     ) {
         new_selection = Some(selection);
     }
+    if new_selection.is_none() && table_response.has_focus() {
+        menu::selection_shortcuts(ui, repo, view);
+    }
 
     if let Some(selection) = new_selection {
         state.selection_anchor = selection.anchor;

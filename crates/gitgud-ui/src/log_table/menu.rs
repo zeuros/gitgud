@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use egui::Id;
+use egui::{Id, Key};
 use gitgud_core::conflict_prediction::{ConflictPredictions, conflict_warning};
 use gitgud_core::repos::{INDEX_ROW_SHA, Refresh, Repo};
 use gitgud_git::commit::short;
@@ -37,6 +37,25 @@ pub fn commit_menu(response: &egui::Response, repo: &Repo, sha: &str, view: &mut
             commit_items(ui, repo, sha, view);
         }
     });
+}
+
+/// Runs the item of the selection's menu whose shortcut was pressed: the selected commits', or the stash's.
+pub fn selection_shortcuts(ui: &mut egui::Ui, repo: &Repo, view: &mut ViewContext) {
+    let selection = &repo.selected_commit_shas;
+    let [sha] = selection.as_slice() else {
+        if selection.len() > 1 {
+            menu::run_shortcuts(ui, |ui| selection_items(ui, repo, view));
+        }
+        return;
+    };
+    if sha == INDEX_ROW_SHA {
+        return;
+    }
+    if let Some(stash) = repo.stash_shown_at(sha) {
+        crate::left_panel::menus::stash_shortcuts(ui, stash, view);
+        return;
+    }
+    menu::run_shortcuts(ui, |ui| commit_items(ui, repo, sha, view));
 }
 
 fn is_in_multi_selection(repo: &Repo, sha: &str) -> bool {
@@ -136,10 +155,11 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
     }
     ui.separator();
 
-    if menu::button(ui, "Create branch here…").clicked() {
+    if menu::shortcut_button(ui, true, "Create branch here…", Some(menu::letter(Key::B))).clicked()
+    {
         prompt(view, "Create branch", &["checkout", "-b", "{}", sha]);
     }
-    if menu::button(ui, "Create tag here…").clicked() {
+    if menu::shortcut_button(ui, true, "Create tag here…", Some(menu::letter(Key::T))).clicked() {
         prompt(view, "Create tag", &["tag", "{}", sha]);
     }
     if !on_head_history && menu::button(ui, "Cherry-pick commit").clicked() {
@@ -181,7 +201,12 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
 
     if !on_head_history && head_sha.is_some() {
         let label = format!("Rebase {head_name} onto this commit");
-        let conflicts = predicted_conflicts(ui, repo, sha);
+        // Predicting runs git: not for a shortcut that never shows the label.
+        let conflicts = if menu::is_shortcut_pass(ui) {
+            None
+        } else {
+            predicted_conflicts(ui, repo, sha)
+        };
         let warning = conflict_warning(&label, conflicts.as_deref());
         let button = menu::button(
             ui,
@@ -199,14 +224,26 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
     }
     if on_head_history
         && let Some(parent_sha) = parent_sha
-        && menu::button(ui, "Interactive rebase from this commit…").clicked()
+        && menu::shortcut_button(
+            ui,
+            true,
+            "Interactive rebase from this commit…",
+            Some(menu::letter(Key::I)),
+        )
+        .clicked()
     {
         view.open_dialog(Dialog::InteractiveRebase(InteractiveRebase::new(
             parent_sha,
         )));
     }
     if let Some(chain) = squash_chain(repo, sha)
-        && menu::button(ui, "Squash into previous commit…").clicked()
+        && menu::shortcut_button(
+            ui,
+            true,
+            "Squash into previous commit…",
+            Some(menu::letter(Key::S)),
+        )
+        .clicked()
     {
         open_squash(repo, &chain, view);
     }
@@ -239,7 +276,7 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
     }
     ui.separator();
 
-    if menu::button(ui, "Copy commit sha").clicked() {
+    if menu::shortcut_button(ui, true, "Copy commit sha", Some(menu::COPY)).clicked() {
         copy(ui, view, sha.to_string(), "SHA");
     }
     if menu::button(ui, "Copy commit message").clicked() {
@@ -264,9 +301,13 @@ fn selection_items(ui: &mut egui::Ui, repo: &Repo, view: &mut ViewContext) {
     let sha = commits.first().map_or("", |commit| commit.sha.as_str());
 
     if let Some(chain) = squash_chain(repo, sha)
-        && ui
-            .button(format!("Squash {} commits…", chain.len()))
-            .clicked()
+        && menu::shortcut_button(
+            ui,
+            true,
+            format!("Squash {} commits…", chain.len()),
+            Some(menu::letter(Key::S)),
+        )
+        .clicked()
     {
         open_squash(repo, &chain, view);
     }
@@ -279,7 +320,14 @@ fn selection_items(ui: &mut egui::Ui, repo: &Repo, view: &mut ViewContext) {
         args.extend(commits.iter().rev().map(|commit| commit.sha.as_str()));
         run(view, &args, Refresh::All);
     }
-    if menu::button(ui, format!("Copy {count} commit shas")).clicked() {
+    if menu::shortcut_button(
+        ui,
+        true,
+        format!("Copy {count} commit shas"),
+        Some(menu::COPY),
+    )
+    .clicked()
+    {
         let shas: Vec<&str> = commits.iter().map(|commit| commit.sha.as_str()).collect();
         copy(ui, view, shas.join("\n"), "SHAs");
     }

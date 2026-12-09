@@ -146,19 +146,26 @@ pub fn show(ui: &mut Ui, state: &mut LeftPanel, view: &mut ViewContext) {
         state.focused_key = Some(key.clone());
         ui.memory_mut(|memory| memory.request_focus(tree_id));
     }
+    if has_focus
+        && let Some(focused_key) = &state.focused_key
+        && let Some(node) = visible_node(state, focused_key)
+    {
+        menus::row_shortcuts(ui, &node, view);
+    }
     let Some((interaction, key)) = clicked.or(key_interaction) else {
         return;
     };
-    let rows = tree::visible_rows(&state.tree, &state.collapsed_keys);
-    let Some(node) = rows
+    let Some(node) = visible_node(state, &key) else {
+        return;
+    };
+    act(state, view, &node, interaction);
+}
+
+fn visible_node(state: &LeftPanel, key: &str) -> Option<Node> {
+    tree::visible_rows(&state.tree, &state.collapsed_keys)
         .iter()
         .find(|row| row.node.key == key)
         .map(|row| row.node.clone())
-    else {
-        return;
-    };
-    drop(rows);
-    act(state, view, &node, interaction);
 }
 
 /// The filter field; Down moves into the tree.

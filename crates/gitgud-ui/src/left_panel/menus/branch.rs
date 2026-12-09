@@ -122,7 +122,7 @@ pub(super) fn branch_entries(
         Entry::Separator,
         checkout_entry(branch, &pair, other_worktree_path.as_deref()),
         Entry::Separator,
-        item(
+        shortcut_item(
             "Create branch here",
             prompt(
                 "New branch name".into(),
@@ -130,6 +130,7 @@ pub(super) fn branch_entries(
                 &["checkout", "-b", "{}", &branch.tip_sha],
                 Refresh::All,
             ),
+            crate::menu::letter(Key::B),
         ),
         item(
             "Create worktree here",
@@ -140,7 +141,7 @@ pub(super) fn branch_entries(
     ]);
 
     if branch.is_local() {
-        entries.push(item(
+        entries.push(shortcut_item(
             format!("Rename {name}"),
             prompt(
                 format!("New name for {name}"),
@@ -148,15 +149,20 @@ pub(super) fn branch_entries(
                 &["branch", "-m", name, "{}"],
                 Refresh::LogsAndBranches,
             ),
+            crate::menu::RENAME,
         ));
     }
     entries.push(delete_branch_entry(branch, &pair, locked_by));
     entries.extend([
         Entry::Separator,
-        item("Copy branch name", Command::Copy(name.to_string())),
+        shortcut_item(
+            "Copy branch name",
+            Command::Copy(name.to_string()),
+            crate::menu::COPY,
+        ),
         item("Copy commit SHA", Command::Copy(branch.tip_sha.clone())),
         Entry::Separator,
-        item(
+        shortcut_item(
             "Create tag here",
             prompt(
                 "New tag name".into(),
@@ -164,6 +170,7 @@ pub(super) fn branch_entries(
                 &["tag", "{}", &branch.tip_sha],
                 Refresh::LogsAndBranches,
             ),
+            crate::menu::letter(Key::T),
         ),
     ]);
     entries

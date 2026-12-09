@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use egui::{Button, Id, RichText};
+use egui::{Button, Id, Key, KeyboardShortcut, RichText};
 use gitgud_core::agents::LlmSession;
 use gitgud_core::ahead_behind::AheadBehind;
 use gitgud_core::repos::{Action, Refresh, Repo};
@@ -74,6 +74,33 @@ pub fn tag_menu(response: &egui::Response, tag: &LocalAndRemoteTag, view: &mut V
         return;
     };
     show_menu(response, tag_entries(tag, repo), view);
+}
+
+/// Runs the item of the row's menu whose shortcut was pressed.
+pub fn row_shortcuts(ui: &mut egui::Ui, node: &Node, view: &mut ViewContext) {
+    let Some(repo) = view.repos.current() else {
+        return;
+    };
+    let counts_by_branch_name = super::tracked_counts(ui.ctx());
+    let mut chosen = None;
+    crate::menu::run_shortcuts(ui, |ui| {
+        let entries = entries(node, repo, &counts_by_branch_name);
+        draw_entries(ui, &entries, &mut chosen);
+    });
+    if let Some(command) = chosen {
+        run(ui.ctx(), command, view);
+    }
+}
+
+/// Runs the item of the stash's menu whose shortcut was pressed.
+pub fn stash_shortcuts(ui: &mut egui::Ui, stash: &Stash, view: &mut ViewContext) {
+    let mut chosen = None;
+    crate::menu::run_shortcuts(ui, |ui| {
+        draw_entries(ui, &stash_entries(stash), &mut chosen);
+    });
+    if let Some(command) = chosen {
+        run(ui.ctx(), command, view);
+    }
 }
 
 fn show_menu(response: &egui::Response, entries: Vec<Entry>, view: &mut ViewContext) {
@@ -157,6 +184,7 @@ enum Entry {
         command: Command,
         is_enabled: bool,
         tooltip: Option<String>,
+        shortcut: Option<KeyboardShortcut>,
     },
     Submenu(String, Vec<Entry>),
     Separator,
@@ -168,6 +196,18 @@ fn item(label: impl Into<String>, command: Command) -> Entry {
         command,
         is_enabled: true,
         tooltip: None,
+        shortcut: None,
+    }
+}
+
+/// An item also run by `shortcut`.
+fn shortcut_item(label: impl Into<String>, command: Command, shortcut: KeyboardShortcut) -> Entry {
+    Entry::Item {
+        label: label.into(),
+        command,
+        is_enabled: true,
+        tooltip: None,
+        shortcut: Some(shortcut),
     }
 }
 
@@ -177,6 +217,7 @@ fn disabled_item(label: impl Into<String>, tooltip: impl Into<String>) -> Entry 
         command: Command::Steps(Vec::new()),
         is_enabled: false,
         tooltip: Some(tooltip.into()),
+        shortcut: None,
     }
 }
 
