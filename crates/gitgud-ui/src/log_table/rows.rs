@@ -298,7 +298,10 @@ fn row_menu(
     view: &mut ViewContext,
 ) {
     let clicked_chip_id = response.id.with("right clicked chip");
-    if response.secondary_clicked() {
+    let is_first_selected = repo.selected_commit_shas.first().map(String::as_str) == Some(sha);
+    if is_first_selected && super::keyboard_menu::open_if_requested(ui, response) {
+        ui.data_mut(|data| data.insert_temp(clicked_chip_id, None::<usize>));
+    } else if response.secondary_clicked() {
         let chip_index = response
             .interact_pointer_pos()
             .and_then(|pointer| chip_rects.iter().position(|rect| rect.contains(pointer)));

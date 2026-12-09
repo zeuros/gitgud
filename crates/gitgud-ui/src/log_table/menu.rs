@@ -30,7 +30,7 @@ pub fn commit_menu(response: &egui::Response, repo: &Repo, sha: &str, view: &mut
         crate::left_panel::menus::stash_menu(response, stash, view);
         return;
     }
-    response.context_menu(|ui| {
+    super::keyboard_menu::context_menu(response).show(|ui| {
         if is_in_multi_selection(repo, sha) {
             selection_items(ui, repo, view);
         } else {

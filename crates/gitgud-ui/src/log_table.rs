@@ -4,6 +4,7 @@ mod chips;
 mod columns;
 pub(crate) mod graph;
 mod header;
+mod keyboard_menu;
 pub mod menu;
 mod rows;
 mod search;
@@ -239,6 +240,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut LogTable, view: &mut ViewContext) {
     ) {
         new_selection = Some(selection);
     }
+    keyboard_menu::request_on_shortcut(ui, table_response.has_focus());
     if new_selection.is_none() && table_response.has_focus() {
         menu::selection_shortcuts(ui, repo, view);
     }
