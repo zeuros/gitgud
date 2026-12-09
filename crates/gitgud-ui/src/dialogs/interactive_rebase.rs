@@ -194,6 +194,13 @@ fn entry_row(
 ) -> Option<(usize, usize)> {
     let palette = crate::theme::palette(ui);
     let mut moved = None;
+    let commit_summary = summary(&entry.message).to_string();
+    // The arrows and the action read as the commit's, for screen readers and the e2e scenarios.
+    let name = |response: egui::Response, role: egui::Role, label: String| {
+        let enabled = response.enabled();
+        response.widget_info(|| egui::WidgetInfo::labeled(role, enabled, &label));
+        response
+    };
     let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(4, 2));
     let (_, dropped_index) = ui.dnd_drop_zone::<usize, _>(frame, |ui| {
         ui.set_width(ui.available_width());
@@ -203,24 +210,28 @@ fn entry_row(
             })
             .response
             .on_hover_cursor(egui::CursorIcon::Grab);
-            if ui
-                .add_enabled(index > 0, egui::Button::new(ARROW_UP).small())
+            let up = ui.add_enabled(index > 0, egui::Button::new(ARROW_UP).small());
+            if name(up, egui::Role::Button, format!("Move {commit_summary} up"))
                 .on_hover_text("Move up")
                 .clicked()
             {
                 moved = Some((index, index - 1));
             }
-            if ui
-                .add_enabled(
-                    index + 1 < entries_count,
-                    egui::Button::new(ARROW_DOWN).small(),
-                )
-                .on_hover_text("Move down")
-                .clicked()
+            let down = ui.add_enabled(
+                index + 1 < entries_count,
+                egui::Button::new(ARROW_DOWN).small(),
+            );
+            if name(
+                down,
+                egui::Role::Button,
+                format!("Move {commit_summary} down"),
+            )
+            .on_hover_text("Move down")
+            .clicked()
             {
                 moved = Some((index, index + 1));
             }
-            egui::ComboBox::from_id_salt(("rebase_action", &entry.sha))
+            let action = egui::ComboBox::from_id_salt(("rebase_action", &entry.sha))
                 .width(90.0)
                 .selected_text(action_label(entry.action))
                 .show_ui(ui, |ui| {
@@ -228,6 +239,11 @@ fn entry_row(
                         ui.selectable_value(&mut entry.action, action, action_label(action));
                     }
                 });
+            name(
+                action.response,
+                egui::Role::ComboBox,
+                format!("Action of {commit_summary}"),
+            );
             ui.label(RichText::new(short(&entry.sha)).monospace());
             let mut summary_text = RichText::new(summary(&entry.message));
             if entry.action == RebaseAction::Drop {

@@ -56,12 +56,14 @@ pub fn show(ui: &mut egui::Ui, form: &mut RewordForm, view: &mut ViewContext, co
             .hint_text("Summary")
             .desired_width(f32::INFINITY),
     );
+    name_field(ui, &summary, "Summary");
     let description = ui.add(
         egui::TextEdit::multiline(&mut form.message.description)
             .hint_text("Description")
             .desired_rows(6)
             .desired_width(f32::INFINITY),
     );
+    name_field(ui, &description, "Description");
 
     if let Some(job) = &mut form.job {
         if let Some(succeeded) = job.show(ui, view) {
@@ -88,6 +90,12 @@ pub fn show(ui: &mut egui::Ui, form: &mut RewordForm, view: &mut ViewContext, co
     if (clicked || pressed_shortcut) && form.can_reword() {
         start(ui.ctx(), form, view);
     }
+}
+
+/// Names a field for screen readers and the e2e scenarios: its hint only shows while it's empty.
+fn name_field(ui: &egui::Ui, field: &egui::Response, name: &str) {
+    ui.ctx()
+        .accesskit_node_builder(field.id, |node| node.set_label(name));
 }
 
 fn start(ctx: &egui::Context, form: &mut RewordForm, view: &ViewContext) {
