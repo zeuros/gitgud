@@ -29,6 +29,8 @@ pub trait Driver: Sized {
     );
     /// A short pause so a recorded video can be followed.
     fn beat(&mut self);
+    /// Points at the widget labelled `label` with `caption` on a recording, long enough to read it.
+    fn annotate(&mut self, label: &str, caption: &str);
 
     fn shows(&mut self, label: &str) -> bool {
         self.count(label) > 0

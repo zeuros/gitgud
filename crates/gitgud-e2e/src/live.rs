@@ -22,6 +22,10 @@ use crate::driver::Driver;
 /// The pause `beat` makes, so a recording can be followed.
 const BEAT: Duration = Duration::from_millis(700);
 
+/// How long a caption shows: a base, then a little per character.
+const CAPTION_BASE: Duration = Duration::from_millis(1200);
+const CAPTION_PER_CHARACTER: Duration = Duration::from_millis(40);
+
 /// What xdotool types and presses with: slow enough for the app's frames to follow.
 const TYPE_DELAY_MS: &str = "25";
 
@@ -29,6 +33,8 @@ pub struct Live {
     display: String,
     a11y: AccessibilityConnection,
     recorder: Option<(Child, ChildStdin)>,
+    /// The text the recording draws over the window, read again every frame: empty for none.
+    caption_path: PathBuf,
     // Dropped in reverse order of start: the app first, the buses last.
     processes: Vec<Child>,
     _config_dir: tempfile::TempDir,
@@ -61,6 +67,9 @@ impl Live {
             serde_json::to_string(&saved).unwrap(),
         )
         .unwrap();
+
+        let caption_path = config_dir.path().join("caption.txt");
+        std::fs::write(&caption_path, "").unwrap();
 
         let mut processes = Vec::new();
         let (session_address, session_bus) = start_session_bus();
@@ -126,6 +135,7 @@ impl Live {
             display,
             a11y,
             recorder: None,
+            caption_path,
             processes,
             _config_dir: config_dir,
         };
@@ -161,6 +171,7 @@ impl Live {
                 &format!("{}x{}", WINDOW_SIZE[0], WINDOW_SIZE[1]),
             ])
             .args(["-i", &self.display])
+            .args(["-vf", &caption_filter(&self.caption_path)])
             .args([
                 "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
             ])
@@ -190,6 +201,13 @@ impl Live {
             .status()
             .expect("import (ImageMagick) runs");
         assert!(status.success(), "the screenshot failed");
+    }
+
+    /// Shows `caption` on the recording, empty to hide it; written whole, as ffmpeg reads it every frame.
+    fn set_caption(&self, caption: &str) {
+        let next_path = self.caption_path.with_extension("next");
+        std::fs::write(&next_path, caption).unwrap();
+        std::fs::rename(&next_path, &self.caption_path).unwrap();
     }
 
     fn xdotool(&self, args: &[&str]) {
@@ -425,6 +443,26 @@ impl Driver for Live {
     fn beat(&mut self) {
         std::thread::sleep(BEAT);
     }
+
+    fn annotate(&mut self, label: &str, caption: &str) {
+        self.move_to(label);
+        if self.recorder.is_none() {
+            return;
+        }
+        self.set_caption(caption);
+        std::thread::sleep(CAPTION_BASE + CAPTION_PER_CHARACTER * caption.chars().count() as u32);
+        self.set_caption("");
+        self.beat();
+    }
+}
+
+/// ffmpeg's filter drawing the caption file as a subtitle.
+fn caption_filter(caption_path: &Path) -> String {
+    format!(
+        "drawtext=textfile='{}':reload=1:font=Sans:fontsize=28:fontcolor=white:box=1:boxcolor=black@0.75:\
+         boxborderw=18:line_spacing=8:text_align=C:x=(w-text_w)/2:y=h-text_h-56",
+        caption_path.display()
+    )
 }
 
 /// `ctrl+shift+ArrowDown` as xdotool names it.

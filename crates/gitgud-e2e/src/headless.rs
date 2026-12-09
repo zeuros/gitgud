@@ -219,6 +219,10 @@ impl Driver for Headless {
     fn beat(&mut self) {
         self.settle();
     }
+
+    fn annotate(&mut self, label: &str, _caption: &str) {
+        self.reveal(label);
+    }
 }
 
 /// `ctrl+shift+p` → modifiers and key; `ctrl` is the platform's command key.
