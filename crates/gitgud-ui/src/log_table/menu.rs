@@ -18,6 +18,9 @@ use crate::dialogs::prompt::Prompt;
 use crate::dialogs::squash::Squash;
 use crate::menu;
 
+/// The key the reset hard confirmation is skipped under.
+const RESET_HARD_KEY: &str = "reset-hard";
+
 /// Opens the row's menu on a right click; `sha` is the row's commit, or the working tree's row.
 pub fn commit_menu(response: &egui::Response, repo: &Repo, sha: &str, view: &mut ViewContext) {
     if sha == INDEX_ROW_SHA {
@@ -168,7 +171,7 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
                         button_label: "Reset hard".into(),
                         steps: vec![["reset", "--hard", sha].map(String::from).to_vec()],
                         refresh: Refresh::All,
-                        dont_ask_again_key: None,
+                        dont_ask_again_key: Some(RESET_HARD_KEY),
                     },
                 );
             }
