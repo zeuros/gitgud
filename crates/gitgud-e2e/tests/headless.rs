@@ -41,4 +41,5 @@ headless_tests! {
     interactive_rebase_drop: InteractiveRebaseDrop,
     drop_commit_conflict: DropCommitConflict,
     interactive_rebase_conflict_abort: InteractiveRebaseConflictAbort,
+    worktrees: Worktrees,
 }

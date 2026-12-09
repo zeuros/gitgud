@@ -13,6 +13,7 @@ mod push;
 mod rebase_conflict;
 mod search_merge;
 mod stash_menu;
+mod worktrees;
 
 /// A repository to open and what to do with it.
 pub trait Scenario: Sized {
@@ -111,13 +112,17 @@ macro_rules! with_scenario {
                 $callback::<InteractiveRebaseConflictAbort>($($argument),*);
                 true
             }
+            Worktrees::NAME => {
+                $callback::<Worktrees>($($argument),*);
+                true
+            }
             _ => false,
         }
     }};
 }
 
 /// Every scenario's name.
-pub const NAMES: [&str; 20] = [
+pub const NAMES: [&str; 21] = [
     GitOps::NAME,
     DiffStaging::NAME,
     Push::NAME,
@@ -138,6 +143,7 @@ pub const NAMES: [&str; 20] = [
     InteractiveRebaseDrop::NAME,
     DropCommitConflict::NAME,
     InteractiveRebaseConflictAbort::NAME,
+    Worktrees::NAME,
 ];
 
 pub use diff_staging::DiffStaging;
@@ -152,3 +158,4 @@ pub use push::Push;
 pub use rebase_conflict::{RebaseConflictAbort, RebaseConflictResolve};
 pub use search_merge::{LogSearch, MergeEditor};
 pub use stash_menu::StashMenu;
+pub use worktrees::Worktrees;
