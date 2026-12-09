@@ -32,15 +32,16 @@ pub fn head_badge(ui: &mut Ui, repo: &Repo) {
             |name| name.to_string_lossy(),
         );
         let icon = Icon::Hollow(palette.chrome);
-        chip(
+        let response = chip(
             ui,
             icon,
             &worktree_name,
             12.0,
             Color32::TRANSPARENT,
             Stroke::new(1.0, palette.primary),
-        )
-        .on_hover_text(format!("Linked worktree {}", worktree_path.display()));
+        );
+        name(&response, format!("Linked worktree {worktree_name}"));
+        response.on_hover_text(format!("Linked worktree {}", worktree_path.display()));
     }
     let head = match (repo.head_branch(), repo.head_sha()) {
         (Some(branch), _) => branch.name.clone(),
@@ -48,7 +49,13 @@ pub fn head_badge(ui: &mut Ui, repo: &Repo) {
         (None, None) => "No commits yet".to_string(),
     };
     let fill = palette.primary.gamma_multiply(0.18);
-    chip(ui, Icon::Branch, &head, 13.0, fill, Stroke::NONE);
+    let response = chip(ui, Icon::Branch, &head, 13.0, fill, Stroke::NONE);
+    name(&response, format!("On {head}"));
+}
+
+/// What a screen reader says of a chip.
+fn name(response: &Response, label: String) {
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &label));
 }
 
 enum Icon {

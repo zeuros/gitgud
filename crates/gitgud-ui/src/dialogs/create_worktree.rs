@@ -48,7 +48,7 @@ impl CreateWorktree {
             }
         }
 
-        ui.label("Reference to check out");
+        let start_point_label = ui.label("Reference to check out");
         let mut picked_start_point = None;
         egui::ComboBox::from_id_salt("worktree_start_point")
             .width(ui.available_width())
@@ -71,23 +71,27 @@ impl CreateWorktree {
                         picked_start_point = Some(branch.name.clone());
                     }
                 }
-            });
+            })
+            .response
+            .labelled_by(start_point_label.id);
         if let Some(start_point) = picked_start_point {
             self.select_start_point(&main_worktree_path, &start_point, branches);
         }
 
-        ui.label("Worktree branch to create");
-        let branch_edit = ui.add(
-            egui::TextEdit::singleline(&mut self.branch_name)
-                .hint_text("new-branch-name")
-                .desired_width(f32::INFINITY),
-        );
+        let branch_label = ui.label("Worktree branch to create");
+        let branch_edit = ui
+            .add(
+                egui::TextEdit::singleline(&mut self.branch_name)
+                    .hint_text("new-branch-name")
+                    .desired_width(f32::INFINITY),
+            )
+            .labelled_by(branch_label.id);
         if branch_edit.changed() && !self.branch_name.trim().is_empty() {
             self.worktree_path =
                 default_worktree_path(&main_worktree_path, self.branch_name.trim());
         }
 
-        ui.label("Working directory");
+        let folder_label = ui.label("Working directory");
         ui.horizontal(|ui| {
             let browse = ui.add_enabled(
                 self.picking_folder.is_none(),
@@ -97,7 +101,8 @@ impl CreateWorktree {
                 egui::TextEdit::singleline(&mut self.worktree_path)
                     .hint_text("/path/to/worktree")
                     .desired_width(ui.available_width() - browse.rect.width()),
-            );
+            )
+            .labelled_by(folder_label.id);
             if browse.clicked() {
                 self.picking_folder = Some(Task::spawn(ui.ctx(), || {
                     rfd::FileDialog::new()
