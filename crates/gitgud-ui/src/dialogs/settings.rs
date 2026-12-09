@@ -35,7 +35,18 @@ pub struct SettingsDialog {
 }
 
 impl SettingsDialog {
+    /// At most 80% of the window high, scrolling past it.
     pub fn show(&mut self, ui: &mut egui::Ui, view: &mut ViewContext) -> bool {
+        let max_height = ui.ctx().content_rect().height() * 0.8 - ui.min_rect().height();
+        egui::ScrollArea::vertical()
+            .max_height(max_height)
+            .min_scrolled_height(max_height)
+            .auto_shrink([false, true])
+            .show(ui, |ui| self.fields(ui, view))
+            .inner
+    }
+
+    fn fields(&mut self, ui: &mut egui::Ui, view: &mut ViewContext) -> bool {
         let repo_git = view.repos.current().map(|repo| repo.git());
         if self.draft.is_none() {
             self.load(view.settings, repo_git.as_ref());
