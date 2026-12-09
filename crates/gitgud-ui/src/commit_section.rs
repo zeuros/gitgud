@@ -26,6 +26,7 @@ use crate::loader::Loader;
 use crate::theme;
 use commit_details::DetailsAction;
 use commit_form::CommitReadiness;
+use file_list::FileMenu;
 use working_tree::WorkingTreeAction;
 
 /// The file whose diff is shown.
@@ -231,8 +232,11 @@ fn show_working_tree(
         state.working_selection = None;
     }
     let mut form = commit_form::FormResponse::default();
-    let mut row_menu = |response: &egui::Response, files: &[&_], list| {
-        menus::working_tree_file_menu(response, repo, files, list, view);
+    let mut row_menu = |menu: FileMenu, files: &[&_], list| match menu {
+        FileMenu::Context(response) => {
+            menus::working_tree_file_menu(response, repo, files, list, view);
+        }
+        FileMenu::Shortcuts(ui) => menus::working_tree_file_shortcuts(ui, repo, files, list, view),
     };
     let actions = working_tree::show(
         ui,
@@ -372,7 +376,14 @@ fn show_changed_files(
                 &change_set.files,
                 &mut state.file_list_view,
                 selected_path.as_deref(),
-                |response, file| menus::committed_file_menu(response, repo, file, view),
+                |menu, file| match menu {
+                    FileMenu::Context(response) => {
+                        menus::committed_file_menu(response, repo, file, view);
+                    }
+                    FileMenu::Shortcuts(ui) => {
+                        menus::committed_file_shortcuts(ui, repo, file, view)
+                    }
+                },
             )
             .cloned()
         }

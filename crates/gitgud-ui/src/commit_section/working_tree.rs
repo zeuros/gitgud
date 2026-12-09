@@ -4,7 +4,9 @@ use egui::RichText;
 use gitgud_git::status::{WorkDirStatus, WorkingDirectoryFileChange};
 
 pub mod selection;
-use super::file_list::{FileEntry, FileListView, show_files, view_toggle, working_tree_icon};
+use super::file_list::{
+    FileEntry, FileListView, FileMenu, show_files, view_toggle, working_tree_icon,
+};
 use crate::splitter::{self, Side};
 use crate::theme;
 use selection::{Click, Selection};
@@ -117,7 +119,14 @@ fn file_rows(
     let id_salt = format!("working_tree_files_{}", list as u8);
     let response = show_files(ui, &id_salt, &entries, view, &selected_paths, Some(button));
     for (index, row_response) in &response.rows {
-        row_menu(row_response, &targets(*index), list);
+        row_menu(FileMenu::Context(row_response), &targets(*index), list);
+    }
+    if response.has_keyboard && response.clicked.is_none() && !selected_paths.is_empty() {
+        let selected: Vec<&WorkingDirectoryFileChange> = files
+            .iter()
+            .filter(|file| selected_paths.contains(&file.path.as_str()))
+            .collect();
+        row_menu(FileMenu::Shortcuts(ui), &selected, list);
     }
     if let Some(index) = response.button_clicked {
         let targets = targets(index);
@@ -148,8 +157,8 @@ fn file_rows(
     }
 }
 
-/// Draws a file row's context menu from its response; it acts on the files given.
-pub type RowMenu<'a> = dyn FnMut(&egui::Response, &[&WorkingDirectoryFileChange], FileList) + 'a;
+/// Draws a file row's context menu, or runs its shortcuts; it acts on the files given.
+pub type RowMenu<'a> = dyn FnMut(FileMenu, &[&WorkingDirectoryFileChange], FileList) + 'a;
 
 fn panel_frame() -> egui::Frame {
     egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 4))

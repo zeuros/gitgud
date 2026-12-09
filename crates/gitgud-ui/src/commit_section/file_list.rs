@@ -232,6 +232,14 @@ pub struct FilesResponse {
     pub visible_files: Vec<usize>,
     /// The modifier keys held when a row was clicked.
     pub modifiers: Modifiers,
+    /// The list takes the keys: the pointer is over it and no widget has the focus.
+    pub has_keyboard: bool,
+}
+
+/// Where a file menu's items run from: a row's context menu, or the keys pressed over the list.
+pub enum FileMenu<'a> {
+    Context(&'a egui::Response),
+    Shortcuts(&'a mut egui::Ui),
 }
 
 /// A small button switching between the list and the tree.
@@ -411,10 +419,9 @@ pub fn show_files(
             Visible::Folder { .. } => None,
         })
         .collect();
-    if response.clicked.is_none()
-        && ui.rect_contains_pointer(area.inner_rect)
-        && ui.memory(|memory| memory.focused().is_none())
-    {
+    response.has_keyboard =
+        ui.rect_contains_pointer(area.inner_rect) && ui.memory(|memory| memory.focused().is_none());
+    if response.clicked.is_none() && response.has_keyboard {
         let files = &response.visible_files;
         let current = files
             .iter()
@@ -450,13 +457,13 @@ fn next_file_position(current: Option<usize>, step: isize, count: usize) -> Opti
 }
 
 /// The files a commit changed, `selected_path` highlighted; returns the clicked file.
-/// `row_menu` gets each drawn row's response.
+/// `row_menu` gets each drawn row's response, and the keys for the selected file.
 pub fn committed_files<'a>(
     ui: &mut egui::Ui,
     files: &'a [CommittedFileChange],
     view: &mut FileListView,
     selected_path: Option<&str>,
-    mut row_menu: impl FnMut(&egui::Response, &CommittedFileChange),
+    mut row_menu: impl FnMut(FileMenu, &CommittedFileChange),
 ) -> Option<&'a CommittedFileChange> {
     let entries: Vec<FileEntry> = files
         .iter()
@@ -480,7 +487,15 @@ pub fn committed_files<'a>(
         None,
     );
     for (index, row_response) in &response.rows {
-        row_menu(row_response, &files[*index]);
+        row_menu(FileMenu::Context(row_response), &files[*index]);
+    }
+    if response.has_keyboard
+        && response.clicked.is_none()
+        && let Some(file) = files
+            .iter()
+            .find(|file| Some(file.path.as_str()) == selected_path)
+    {
+        row_menu(FileMenu::Shortcuts(ui), file);
     }
     response.clicked.map(|index| &files[index])
 }
