@@ -53,13 +53,11 @@ pub fn parse_log(output: &str) -> Vec<Commit> {
     if fields.last() == Some(&"") {
         fields.pop();
     }
-    fields
-        .chunks_exact(LOG_FIELD_COUNT)
-        .filter_map(parse_commit)
-        .collect()
+    let (records, _) = fields.as_chunks::<LOG_FIELD_COUNT>();
+    records.iter().filter_map(parse_commit).collect()
 }
 
-fn parse_commit(fields: &[&str]) -> Option<Commit> {
+fn parse_commit(fields: &[&str; LOG_FIELD_COUNT]) -> Option<Commit> {
     let &[
         sha,
         short_sha,
@@ -71,10 +69,7 @@ fn parse_commit(fields: &[&str]) -> Option<Commit> {
         committer,
         parents,
         trailers,
-    ] = fields
-    else {
-        return None;
-    };
+    ] = fields;
     // Tag names may hold commas: split refs on ", " and keep the `tag: ` ones.
     let tags = branches
         .split(", ")

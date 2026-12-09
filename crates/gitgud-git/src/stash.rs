@@ -47,8 +47,9 @@ pub fn parse_stashes(output: &str) -> Result<Vec<Stash>> {
     if !fields.len().is_multiple_of(FIELD_COUNT) {
         return Err(Error::Parse(format!("stash list: {output:?}")));
     }
-    fields
-        .chunks_exact(FIELD_COUNT)
+    let (records, _) = fields.as_chunks::<FIELD_COUNT>();
+    records
+        .iter()
         .map(|record| {
             Ok(Stash {
                 sha: record[0].to_string(),
