@@ -21,7 +21,7 @@ use gitgud_git::status::WorkDirStatus;
 pub use commit_form::CommitMessage;
 pub use working_tree::FileList;
 
-use crate::app::ViewContext;
+use crate::app::{UiAction, ViewContext};
 use crate::loader::Loader;
 use crate::theme;
 use commit_details::DetailsAction;
@@ -283,8 +283,11 @@ fn show_working_tree(
                 });
             }
             action => {
-                if let Some(args) = working_tree::git_args(&action) {
-                    run_git(view, &args, Refresh::Status);
+                if let Some(steps) = working_tree::git_steps(&action) {
+                    view.actions.push(UiAction::GitSteps {
+                        steps,
+                        refresh: Refresh::Status,
+                    });
                 }
             }
         }
