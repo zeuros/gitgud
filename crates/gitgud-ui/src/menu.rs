@@ -1,16 +1,15 @@
 //! Context menu rows as 2.x's: an icon column, padded labels, uppercase group headers.
 
-use egui::containers::menu::{MenuState, SubMenu, SubMenuButton};
-use egui::{Align2, FontId, Rect, Response, Sense, TextStyle, Ui, pos2, vec2};
+use egui::containers::menu::SubMenu;
+use egui::{KeyboardShortcut, Response, Ui};
 
 use crate::{fonts, theme};
 
-const ROW_HEIGHT: f32 = 26.0;
-const PADDING_X: f32 = 12.0;
-const ICON_WIDTH: f32 = 16.0;
-const ICON_GAP: f32 = 8.0;
-const ICON_SIZE: f32 = 13.0;
-const ARROW_WIDTH: f32 = 14.0;
+mod keys;
+mod row;
+
+pub use keys::{COPY, COPY_FULL_PATH, RENAME, is_shortcut_pass, letter, run_shortcuts};
+use row::{PADDING_X, RowLook, row};
 
 /// An item's text color, as 2.x's menu item classes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -25,79 +24,32 @@ pub enum Tone {
 
 /// A clickable row: `icon`, a Font Awesome glyph or "", then `label`. Fills the menu's width.
 pub fn item(ui: &mut Ui, icon: &str, label: &str, enabled: bool, tone: Tone) -> Response {
-    row(ui, icon, label, enabled, tone, false)
+    let look = RowLook {
+        icon,
+        enabled,
+        tone,
+        shortcut: None,
+        opens_submenu: false,
+    };
+    row(ui, label, look)
 }
 
 /// A row opening a submenu of `content` on hover, with the label's icon and an arrow.
 pub fn submenu<R>(ui: &mut Ui, label: impl AsRef<str>, content: impl FnOnce(&mut Ui) -> R) {
     let label = label.as_ref();
-    let response = row(ui, icon_for(label), label, true, tone_for(label), true);
+    if is_shortcut_pass(ui) {
+        content(ui);
+        return;
+    }
+    let look = RowLook {
+        icon: icon_for(label),
+        enabled: true,
+        tone: tone_for(label),
+        shortcut: None,
+        opens_submenu: true,
+    };
+    let response = row(ui, label, look);
     SubMenu::new().show(ui, &response, content);
-}
-
-fn row(ui: &mut Ui, icon: &str, label: &str, enabled: bool, tone: Tone, opens: bool) -> Response {
-    let font = TextStyle::Button.resolve(ui.style());
-    let label_left = PADDING_X + ICON_WIDTH + ICON_GAP;
-    let label_width = ui.fonts_mut(|fonts| {
-        fonts
-            .layout_no_wrap(label.into(), font.clone(), Default::default())
-            .size()
-            .x
-    });
-    let sense = if enabled {
-        Sense::click()
-    } else {
-        Sense::hover()
-    };
-    let arrow_width = if opens { ARROW_WIDTH } else { 0.0 };
-    let desired = vec2(
-        label_left + label_width + arrow_width + PADDING_X,
-        ROW_HEIGHT,
-    );
-    let response = ui.allocate_response(desired, sense);
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::MenuItem, enabled, label));
-    let rect = response.rect;
-    if !ui.is_rect_visible(rect) {
-        return response;
-    }
-    let palette = theme::palette(ui);
-    let painter = ui.painter();
-    let is_open = opens
-        && MenuState::from_ui(ui, |state, _| {
-            state.open_item == Some(SubMenu::id_from_widget_id(response.id))
-        });
-    if enabled && (response.hovered() || is_open) {
-        // Over the item spacing too, so neighbor rows' highlights touch.
-        let gap = ui.spacing().item_spacing.y / 2.0;
-        painter.rect_filled(rect.expand2(vec2(0.0, gap)), 4.0, palette.row_hover);
-    }
-    let color = match tone {
-        _ if !enabled => palette.text_muted,
-        Tone::Normal => palette.text_strong,
-        Tone::Warning => palette.warning,
-        Tone::Danger => palette.danger,
-    };
-    let icon_center = pos2(rect.left() + PADDING_X + ICON_WIDTH / 2.0, rect.center().y);
-    painter.text(
-        icon_center,
-        Align2::CENTER_CENTER,
-        icon,
-        FontId::proportional(ICON_SIZE),
-        color,
-    );
-    let label_pos = pos2(rect.left() + label_left, rect.center().y);
-    painter.text(label_pos, Align2::LEFT_CENTER, label, font, color);
-    if opens {
-        let arrow = Rect::from_center_size(
-            pos2(
-                rect.right() - PADDING_X - ARROW_WIDTH / 2.0,
-                rect.center().y,
-            ),
-            vec2(ARROW_WIDTH, ARROW_WIDTH),
-        );
-        painter.add(SubMenuButton::arrow_shape(arrow, color));
-    }
-    response
 }
 
 /// A group's title: small, uppercase, muted, with an optional icon.
@@ -129,12 +81,29 @@ pub fn separator(ui: &mut Ui) {
 
 /// An item whose icon and color follow from its label, as 2.x's menus.
 pub fn button(ui: &mut Ui, label: impl AsRef<str>) -> Response {
-    button_enabled(ui, true, label)
+    shortcut_button(ui, true, label, None)
 }
 
 pub fn button_enabled(ui: &mut Ui, enabled: bool, label: impl AsRef<str>) -> Response {
+    shortcut_button(ui, enabled, label, None)
+}
+
+/// An item also run by `shortcut`, which it shows; see [`run_shortcuts`].
+pub fn shortcut_button(
+    ui: &mut Ui,
+    enabled: bool,
+    label: impl AsRef<str>,
+    shortcut: Option<KeyboardShortcut>,
+) -> Response {
     let label = label.as_ref();
-    item(ui, icon_for(label), label, enabled, tone_for(label))
+    let look = RowLook {
+        icon: icon_for(label),
+        enabled,
+        tone: tone_for(label),
+        shortcut,
+        opens_submenu: false,
+    };
+    row(ui, label, look)
 }
 
 /// 2.x's icon for an item, from the verb its label starts with.
