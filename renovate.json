@@ -1,7 +1,13 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", ":dependencyDashboard", "group:all"],
-  "schedule": ["before 6am on monday"],
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    "group:all"
+  ],
+  "schedule": [
+    "before 6am on monday"
+  ],
   "timezone": "Europe/Paris",
   "prConcurrentLimit": 1,
   "commitMessagePrefix": "⬆️ chore(deps):",
@@ -10,7 +16,9 @@
     {
       "customType": "regex",
       "description": "The egui fork's revisions in [patch.crates-io], following its next branch.",
-      "managerFilePatterns": ["/^Cargo\\.toml$/"],
+      "managerFilePatterns": [
+        "/^Cargo\\.toml$/"
+      ],
       "matchStrings": [
         "(?<depName>[a-z_-]+) = \\{ git = \"(?<packageName>https://github\\.com/storytold/egui\\.git)\", rev = \"(?<currentDigest>[0-9a-f]{40})\" \\}"
       ],
@@ -20,7 +28,9 @@
     {
       "customType": "regex",
       "description": "The winit fork's revision in [patch.crates-io], following its craft/0.30.13 branch.",
-      "managerFilePatterns": ["/^Cargo\\.toml$/"],
+      "managerFilePatterns": [
+        "/^Cargo\\.toml$/"
+      ],
       "matchStrings": [
         "(?<depName>winit) = \\{ git = \"(?<packageName>https://github\\.com/storytold/winit\\.git)\", rev = \"(?<currentDigest>[0-9a-f]{40})\" \\}"
       ],
@@ -30,8 +40,32 @@
   ],
   "packageRules": [
     {
+      "description": "egui comes from the fork's [patch.crates-io]: a crates.io bump would bypass it, so only the fork's revisions update.",
+      "matchManagers": [
+        "cargo"
+      ],
+      "matchPackageNames": [
+        "egui",
+        "eframe",
+        "egui_kittest",
+        "egui-winit",
+        "egui-wgpu",
+        "egui_glow",
+        "epaint",
+        "emath",
+        "ecolor",
+        "winit"
+      ],
+      "enabled": false
+    },
+    {
       "description": "The egui fork's revisions come in the weekly PR, with a fork note.",
-      "matchPackageNames": ["egui", "eframe", "egui_kittest", "/^https://github\\.com/storytold//"],
+      "matchPackageNames": [
+        "egui",
+        "eframe",
+        "egui_kittest",
+        "/^https://github\\.com/storytold//"
+      ],
       "prBodyNotes": [
         "⚠️ **Fork update**: read the fork's new commits before merging. The Renovate lockfile workflow commits the matching `Cargo.lock`."
       ]

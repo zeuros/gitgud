@@ -39,7 +39,7 @@ lto = "fat"
 codegen-units = 1
 strip = "debuginfo"
 
-# storytold's egui fork, at its latest patched branch (craft/0.37-pin).
+# storytold's egui fork, at the head of its next branch (Renovate follows it).
 [patch.crates-io]
 ecolor = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
 emath = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
