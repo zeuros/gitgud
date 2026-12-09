@@ -23,7 +23,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Git { args, stderr, .. } => {
-                write!(f, "git {}: {}", args.join(" "), stderr.trim())
+                write!(f, "git {}: {}", shown_args(args), stderr.trim())
             }
             Error::Io(error) => write!(f, "{error}"),
             Error::Parse(message) => write!(f, "unexpected git output: {message}"),
@@ -42,3 +42,17 @@ impl From<std::io::Error> for Error {
         Error::Io(error)
     }
 }
+
+/// The arguments shown in an error: the first ones, then how many more.
+const SHOWN_ARGS_COUNT: usize = 8;
+
+fn shown_args(args: &[String]) -> String {
+    let shown = args[..args.len().min(SHOWN_ARGS_COUNT)].join(" ");
+    match args.len().saturating_sub(SHOWN_ARGS_COUNT) {
+        0 => shown,
+        more => format!("{shown} … ({more} more)"),
+    }
+}
+
+#[cfg(test)]
+mod tests;
