@@ -206,7 +206,11 @@ fn show_row(
         .map_or(0, |graph_row| graph_row.lane);
     // From the commit's node rightwards, as in 2.x.
     let highlight_left = look.cell(rect, Column::Graph).left() + graph::lane_x(lane);
-    let highlight = Rect::from_x_y_ranges(highlight_left..=rect.right(), rect.y_range());
+    // The node's outer edge: its ring's stroke straddles the radius.
+    let highlight_half_height = graph::NODE_RADIUS + graph::EDGE_WIDTH / 2.0;
+    let highlight_y_range =
+        rect.center().y - highlight_half_height..=rect.center().y + highlight_half_height;
+    let highlight = Rect::from_x_y_ranges(highlight_left..=rect.right(), highlight_y_range);
     let stack_id = ui.make_persistent_id(("chips_stack", sha));
     let stack_rect: Option<Rect> = ui.data(|data| data.get_temp(stack_id)).flatten();
     let pointer_in_own_stack = stack_rect.is_some_and(|stack| {
