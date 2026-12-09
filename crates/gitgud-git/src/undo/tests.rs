@@ -26,6 +26,7 @@ impl Fixture {
         !try_git_in(&self.repo.path, args, &[]).status.success()
     }
 
+    #[cfg(unix)]
     fn git_with(&self, args: &[&str], extra_env: &[(&str, &str)]) {
         let output = try_git_in(&self.repo.path, args, extra_env);
         assert!(
