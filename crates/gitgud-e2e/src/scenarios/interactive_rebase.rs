@@ -1,5 +1,5 @@
 //! Port of `e2e/interactive-rebase.spec.ts` and `e2e/interactive-rebase-actions.spec.ts`: rewording, dropping,
-//! squashing and the interactive rebase dialog, without and with a conflict.
+//! moving, squashing, fixups and the interactive rebase dialog, without and with a conflict.
 
 use std::path::Path;
 
@@ -291,6 +291,112 @@ impl Scenario for InteractiveRebaseConflictAbort {
         assert_eq!(
             subjects(repo),
             "feat: four\nfeat: three\nfeat: two\nfeat: one\nchore: init"
+        );
+    }
+}
+
+pub struct MoveCommitDown(TestRepo);
+
+impl Scenario for MoveCommitDown {
+    const NAME: &'static str = "move-commit-down";
+
+    fn create() -> Self {
+        Self(actions_repo())
+    }
+
+    fn repo_path(&self) -> &Path {
+        &self.0.path
+    }
+
+    fn run(&self, app: &mut impl Driver) {
+        let repo = &self.0;
+        commit_menu(app, "feat: three", "Move commit down");
+        wait_for_subjects(
+            app,
+            repo,
+            &[
+                "feat: four",
+                "feat: two",
+                "feat: three",
+                "feat: one",
+                "chore: init",
+            ],
+        );
+        expect_no_rebase_left(app, repo);
+    }
+}
+
+/// Stages `contents` in `file_name` behind the app's back, then fixes up `subject` with it from its menu.
+fn fixup(app: &mut impl Driver, repo: &TestRepo, file_name: &str, contents: &str, subject: &str) {
+    repo.write(file_name, contents);
+    repo.run(&["add", file_name]);
+    app.wait_until_shows("WIP");
+    app.wait_for("the staged change", DEFAULT_WAIT, &mut |app| {
+        app.right_click(subject);
+        let shown = app.shows("Fixup with the staged changes…");
+        if !shown {
+            app.press("Escape");
+        }
+        shown
+    });
+    app.click("Fixup with the staged changes…");
+    app.wait_until_shows("Fixup");
+    app.beat();
+    app.click("Fixup");
+}
+
+pub struct FixupCommit(TestRepo);
+
+impl Scenario for FixupCommit {
+    const NAME: &'static str = "fixup-commit";
+
+    fn create() -> Self {
+        Self(actions_repo())
+    }
+
+    fn repo_path(&self) -> &Path {
+        &self.0.path
+    }
+
+    fn run(&self, app: &mut impl Driver) {
+        let repo = &self.0;
+        fixup(app, repo, "b.txt", "b2\n", "feat: three");
+        app.wait_for("the fixup in \"feat: three\"", DEFAULT_WAIT, &mut |_| {
+            file_at(repo, "HEAD~1", "b.txt") == "b2"
+        });
+        assert_eq!(
+            subjects(repo),
+            "feat: four\nfeat: three\nfeat: two\nfeat: one\nchore: init"
+        );
+        assert_eq!(repo.run(&["status", "--porcelain"]), "");
+        expect_no_rebase_left(app, repo);
+    }
+}
+
+/// Fixes up a commit with a change a later one conflicts with, then aborts: the fixup commit stays.
+pub struct FixupConflictAbort(TestRepo);
+
+impl Scenario for FixupConflictAbort {
+    const NAME: &'static str = "fixup-conflict-abort";
+
+    fn create() -> Self {
+        Self(actions_repo())
+    }
+
+    fn repo_path(&self) -> &Path {
+        &self.0.path
+    }
+
+    fn run(&self, app: &mut impl Driver) {
+        let repo = &self.0;
+        fixup(app, repo, "a.txt", "a3\n", "feat: one");
+        wait_for_rebase_conflict(app, repo);
+
+        app.click(ABORT);
+        expect_no_rebase_left(app, repo);
+        assert_eq!(
+            subjects(repo),
+            "fixup! feat: one\nfeat: four\nfeat: three\nfeat: two\nfeat: one\nchore: init"
         );
     }
 }

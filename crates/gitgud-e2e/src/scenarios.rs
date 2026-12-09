@@ -10,6 +10,7 @@ mod git_ops;
 mod interactive_rebase;
 mod left_panel_keyboard;
 mod log_table;
+mod menu_shortcuts;
 mod push;
 pub mod quests;
 mod rebase_conflict;
@@ -81,6 +82,10 @@ registry! {
         InteractiveRebaseDrop,
         DropCommitConflict,
         InteractiveRebaseConflictAbort,
+        MoveCommitDown,
+        FixupCommit,
+        FixupConflictAbort,
+        MenuShortcuts,
         Worktrees,
         Demo,
     ],
@@ -108,11 +113,12 @@ pub use demo::Demo;
 pub use diff_staging::DiffStaging;
 pub use git_ops::GitOps;
 pub use interactive_rebase::{
-    DropCommit, DropCommitConflict, InteractiveRebaseConflictAbort, InteractiveRebaseDrop, Reword,
-    SquashCommit,
+    DropCommit, DropCommitConflict, FixupCommit, FixupConflictAbort,
+    InteractiveRebaseConflictAbort, InteractiveRebaseDrop, MoveCommitDown, Reword, SquashCommit,
 };
 pub use left_panel_keyboard::LeftPanelKeyboard;
 pub use log_table::{LogJump, LogKeyboard, LogMenu, LogSelectAll, LogSelection};
+pub use menu_shortcuts::MenuShortcuts;
 pub use push::Push;
 pub use rebase_conflict::{RebaseConflictAbort, RebaseConflictResolve};
 pub use search_merge::{LogSearch, MergeEditor};
