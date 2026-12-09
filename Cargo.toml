@@ -16,7 +16,7 @@ gitgud-core = { path = "crates/gitgud-core" }
 gitgud-ui = { path = "crates/gitgud-ui" }
 gitgud-e2e = { path = "crates/gitgud-e2e" }
 egui = "0.37"
-eframe = { version = "0.37", default-features = false, features = ["wgpu", "default_fonts", "system_fonts", "x11", "wayland", "accesskit"] }
+eframe = { version = "0.37", default-features = false, features = ["wgpu", "clipboard", "default_fonts", "system_fonts", "x11", "wayland", "accesskit"] }
 # Keep every rustext crate on the same version.
 rustext-egui = { version = "0.2.1", features = ["storytold-egui"] }
 rustext-core = "0.2.1"
