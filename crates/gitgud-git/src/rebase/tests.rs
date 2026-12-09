@@ -96,6 +96,16 @@ fn ignores_a_commit_whose_message_mentions_a_squashed_sha() {
 }
 
 #[test]
+fn swaps_the_lines_picking_two_commits() {
+    let actions = strings(&["pick aaaaaaa A", "pick bbbbbbb B", "pick ccccccc C"]);
+    assert_eq!(
+        swap_actions(&actions, "ccccccc123", "aaaaaaa123"),
+        strings(&["pick ccccccc C", "pick bbbbbbb B", "pick aaaaaaa A"])
+    );
+    assert_eq!(swap_actions(&actions, "ccccccc123", "ddddddd123"), actions);
+}
+
+#[test]
 fn rewords_by_amending_after_the_picked_commit() {
     let actions = strings(&["pick aaaaaaa First", "pick bbbbbbb Second"]);
     assert_eq!(

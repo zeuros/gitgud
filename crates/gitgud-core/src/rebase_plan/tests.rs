@@ -73,6 +73,31 @@ fn squashes_staged_changes_into_a_past_commit() {
 }
 
 #[test]
+fn swaps_a_commit_with_its_parent() {
+    let repo = TestRepo::new();
+    let b = repo.commit("b", "b", "add b");
+    let c = repo.commit("c", "c", "add c");
+    repo.commit("d", "d", "add d");
+    let editor = repo.sequence_editor();
+
+    swap_commits(&repo.git(), &editor, &c, &b).unwrap();
+
+    assert_eq!(subjects(&repo), "add d\nadd b\nadd c\nadd a");
+}
+
+#[test]
+fn swaps_a_commit_with_the_root_commit() {
+    let repo = TestRepo::new();
+    let root = repo.head();
+    let b = repo.commit("b", "b", "add b");
+    let editor = repo.sequence_editor();
+
+    swap_commits(&repo.git(), &editor, &b, &root).unwrap();
+
+    assert_eq!(subjects(&repo), "add a\nadd b");
+}
+
+#[test]
 fn rebases_as_the_entries_say() {
     let repo = TestRepo::new();
     let base = repo.head();

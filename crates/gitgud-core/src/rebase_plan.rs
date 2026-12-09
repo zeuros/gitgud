@@ -9,7 +9,8 @@ use gitgud_git::interactive_rebase::{
     RebaseEntry, build_rebase_todo, invalid_rebase_reason, write_reword_messages,
 };
 use gitgud_git::rebase::{
-    self, rebase_in_progress, reword_commit_actions, squash_actions, write_commit_message,
+    self, rebase_in_progress, reword_commit_actions, squash_actions, swap_actions,
+    write_commit_message,
 };
 use gitgud_git::{Git, Result, sequence_editor, shell_pool};
 
@@ -75,6 +76,14 @@ pub fn fixup(git: &Git, history: &CommandHistory, sequence_editor: &str, sha: &s
     git_action(git, history, &["commit", "--fixup", sha])?;
     let base = parent_or_root(git, sha)?;
     rebase_and_edit_actions(git, sequence_editor, &base, true, |todo| todo)
+}
+
+/// Exchanges `sha` and its parent `parent_sha` in the history.
+pub fn swap_commits(git: &Git, sequence_editor: &str, sha: &str, parent_sha: &str) -> Result<()> {
+    let base = parent_or_root(git, parent_sha)?;
+    rebase_and_edit_actions(git, sequence_editor, &base, false, |todo| {
+        swap_actions(&todo, sha, parent_sha)
+    })
 }
 
 /// Rebases HEAD's commits onto `base` (all of HEAD's history without one) as `entries` (newest first, from

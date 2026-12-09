@@ -86,6 +86,17 @@ pub fn squashable_chain(
     Some(chain)
 }
 
+/// Exchanges the lines picking `sha` and `other_sha`; unchanged unless both are there.
+pub fn swap_actions(actions: &[String], sha: &str, other_sha: &str) -> Vec<String> {
+    let mut actions = actions.to_vec();
+    let line = actions.iter().position(|action| acts_on(action, sha));
+    let other_line = actions.iter().position(|action| acts_on(action, other_sha));
+    if let (Some(line), Some(other_line)) = (line, other_line) {
+        actions.swap(line, other_line);
+    }
+    actions
+}
+
 /// Whether a todo line picks `sha`: todo lines hold abbreviated shas.
 fn acts_on(action: &str, sha: &str) -> bool {
     action
