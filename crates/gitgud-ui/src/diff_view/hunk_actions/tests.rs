@@ -49,6 +49,7 @@ fn discarding_an_added_blank_line_removes_only_that_line() {
     let dir = tempfile::tempdir().unwrap();
     let git = gitgud_git::Git::new(dir.path());
     git.run(&["init", "-q"]).unwrap();
+    git.run(&["config", "core.autocrlf", "false"]).unwrap();
     std::fs::write(dir.path().join("f.rs"), index_text).unwrap();
     git.run(&["add", "f.rs"]).unwrap();
     std::fs::write(dir.path().join("f.rs"), working_text).unwrap();
