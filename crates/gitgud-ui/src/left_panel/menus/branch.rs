@@ -82,7 +82,11 @@ pub(super) fn tracking_pair(branch: &Branch, repo: &Repo) -> TrackingPair {
     }
 }
 
-pub(super) fn branch_entries(branch: &Branch, repo: &Repo) -> Vec<Entry> {
+pub(super) fn branch_entries(
+    branch: &Branch,
+    repo: &Repo,
+    counts_by_branch_name: &HashMap<String, AheadBehind>,
+) -> Vec<Entry> {
     let name = branch.name.as_str();
     let head = repo
         .head_branch()
@@ -96,59 +100,11 @@ pub(super) fn branch_entries(branch: &Branch, repo: &Repo) -> Vec<Entry> {
         pair.has_local_branch && head_branch.name == pair.local_branch_name
     });
 
-    let pull_label = format!(
-        "Pull {}/{} (fast-forward)",
-        pair.remote_name, pair.remote_branch_name
-    );
-    let pull = match &locked_by {
-        Some(reason) => disabled_item(pull_label, reason.clone()),
-        None if is_head => item(
-            pull_label,
-            git(
-                &[
-                    "pull",
-                    "--ff-only",
-                    &pair.remote_name,
-                    &pair.remote_branch_name,
-                ],
-                Refresh::All,
-            ),
-        ),
-        None => item(
-            pull_label,
-            git(
-                &[
-                    "fetch",
-                    &pair.remote_name,
-                    &format!("{}:{}", pair.remote_branch_name, pair.local_branch_name),
-                ],
-                Refresh::LogsAndBranches,
-            ),
-        ),
-    };
-    let mut entries = vec![pull];
-    if branch.is_local() {
-        let refspec = format!("{name}:{}", pair.remote_branch_name);
-        let push = match &branch.upstream {
-            Some(_) => git(
-                &["push", &pair.remote_name, &refspec],
-                Refresh::LogsAndBranches,
-            ),
-            None => git(
-                &["push", "--set-upstream", &pair.remote_name, &refspec],
-                Refresh::LogsAndBranches,
-            ),
-        };
-        entries.push(item(
-            format!("Push to {}/{}", pair.remote_name, pair.remote_branch_name),
-            push,
-        ));
-        entries.push(item(
-            "Set upstream",
-            Command::Open(DialogRequest::SetUpstream(name.to_string())),
-        ));
-    }
-
+    let counts = pair
+        .has_local_branch
+        .then(|| counts_by_branch_name.get(&pair.local_branch_name).copied())
+        .flatten();
+    let mut entries = pull_and_push_entries(branch, &pair, is_head, locked_by.clone(), counts);
     entries.extend([
         Entry::Separator,
         item(
@@ -211,6 +167,129 @@ pub(super) fn branch_entries(branch: &Branch, repo: &Repo) -> Vec<Entry> {
         ),
     ]);
     entries
+}
+
+/// Pull and push, saying how many commits they move and disabled when there's none; a branch without upstream
+/// can only be pushed, and a diverged one is pulled by a rebase or a merge.
+fn pull_and_push_entries(
+    branch: &Branch,
+    pair: &TrackingPair,
+    is_head: bool,
+    locked_by: Option<String>,
+    counts: Option<AheadBehind>,
+) -> Vec<Entry> {
+    let (remote_name, remote_branch_name) = (&pair.remote_name, &pair.remote_branch_name);
+    let local_branch_name = pair.local_branch_name.as_str();
+    let upstream = format!("{remote_name}/{remote_branch_name}");
+    let has_no_upstream = branch.is_local() && branch.upstream.is_none();
+
+    let fast_forward = if is_head {
+        git(
+            &["pull", "--ff-only", remote_name, remote_branch_name],
+            Refresh::All,
+        )
+    } else {
+        git(
+            &[
+                "fetch",
+                remote_name,
+                &format!("{remote_branch_name}:{local_branch_name}"),
+            ],
+            Refresh::LogsAndBranches,
+        )
+    };
+    let pull = match (&locked_by, counts) {
+        _ if has_no_upstream => {
+            disabled_item("Pull", format!("{local_branch_name} has no upstream"))
+        }
+        (Some(reason), _) => disabled_item(format!("Pull {upstream}"), reason.clone()),
+        (None, None) => item(format!("Pull {upstream} (fast-forward)"), fast_forward),
+        (None, Some(counts)) if counts.behind == 0 => disabled_item(
+            format!("Pull ({local_branch_name} up to date)"),
+            format!("{upstream} has no commit {local_branch_name} lacks"),
+        ),
+        (None, Some(counts)) if counts.ahead == 0 => item(
+            format!("Pull {} from {upstream}", commit_count(counts.behind)),
+            fast_forward,
+        ),
+        (None, Some(counts)) => {
+            let merge = git(&["merge", &upstream], Refresh::All);
+            let merge = if is_head {
+                merge
+            } else {
+                Command::Steps(vec![
+                    git(&["checkout", local_branch_name], Refresh::All),
+                    merge,
+                ])
+            };
+            Entry::Submenu(
+                format!(
+                    "Pull {} from {upstream} (diverged)",
+                    commit_count(counts.behind)
+                ),
+                vec![
+                    item(
+                        format!(
+                            "Rebase {} of {local_branch_name} onto {upstream}",
+                            commit_count(counts.ahead)
+                        ),
+                        git(
+                            &["rebase", "--autostash", &upstream, local_branch_name],
+                            Refresh::All,
+                        ),
+                    ),
+                    item(format!("Merge {upstream} into {local_branch_name}"), merge),
+                ],
+            )
+        }
+    };
+    let mut entries = vec![pull];
+    if !branch.is_local() {
+        return entries;
+    }
+
+    let refspec = format!("{local_branch_name}:{remote_branch_name}");
+    // Rejected unless it's a fast-forward: the behind remote dialog then offers to pull or force push.
+    let push = git(&["push", remote_name, &refspec], Refresh::LogsAndBranches);
+    entries.push(match counts {
+        _ if has_no_upstream => item(
+            format!("Push to {upstream}"),
+            git(
+                &["push", "--set-upstream", remote_name, &refspec],
+                Refresh::LogsAndBranches,
+            ),
+        ),
+        None => item(format!("Push to {upstream}"), push),
+        Some(counts) if counts.ahead > 0 => item(
+            format!("Push {} to {upstream}", commit_count(counts.ahead)),
+            push,
+        ),
+        Some(counts) if counts.behind > 0 => item(
+            format!(
+                "Force push to {upstream} (drops {})",
+                commit_count(counts.behind)
+            ),
+            push,
+        ),
+        Some(_) => disabled_item(
+            format!("Push ({upstream} up to date)"),
+            format!("{local_branch_name} has no commit {upstream} lacks"),
+        ),
+    });
+    entries.push(item(
+        "Set upstream",
+        Command::Open(DialogRequest::SetUpstream(local_branch_name.to_string())),
+    ));
+    entries
+}
+
+/// "1 commit", "3 commits".
+fn commit_count(count: u32) -> String {
+    if count == 1 {
+        "1 commit".into()
+    } else {
+        format!("{count} commits")
+    }
 }
 
 /// Checks out the local branch, switching to the worktree holding it; a remote branch without a local one gets a

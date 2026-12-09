@@ -1,10 +1,12 @@
 //! The left panel's context menus: branches, remotes, tags, stashes, worktrees and agents.
 //! Each menu is built as data from the row's item, then drawn; destructive commands ask first in a modal.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use egui::{Button, Id, RichText};
 use gitgud_core::agents::LlmSession;
+use gitgud_core::ahead_behind::AheadBehind;
 use gitgud_core::repos::{Action, Refresh, Repo};
 use gitgud_git::branch::{Branch, local_branch_of, parse_remote};
 use gitgud_git::permalink::remote_web_url;
@@ -43,7 +45,8 @@ pub fn row_menu(response: &egui::Response, node: &Node, view: &mut ViewContext) 
     let Some(repo) = view.repos.current() else {
         return;
     };
-    let entries = entries(node, repo);
+    let counts_by_branch_name = super::tracked_counts(&response.ctx);
+    let entries = entries(node, repo, &counts_by_branch_name);
     show_menu(response, entries, view);
 }
 
@@ -182,11 +185,17 @@ fn confirm(title: String, message: &str, choices: Vec<(&str, Command)>) -> Comma
 }
 
 /// The row's menu entries.
-fn entries(node: &Node, repo: &Repo) -> Vec<Entry> {
+fn entries(
+    node: &Node,
+    repo: &Repo,
+    counts_by_branch_name: &HashMap<String, AheadBehind>,
+) -> Vec<Entry> {
     match &node.item {
         Item::Section(section) => section_entries(*section, repo),
         Item::Remote => remote_entries(&node.label, repo),
-        Item::LocalBranch(branch) | Item::RemoteBranch(branch) => branch_entries(branch, repo),
+        Item::LocalBranch(branch) | Item::RemoteBranch(branch) => {
+            branch_entries(branch, repo, counts_by_branch_name)
+        }
         Item::Tag(tag) => tag_entries(tag, repo),
         Item::Stash(stash) => stash_entries(stash),
         Item::Worktree(worktree) | Item::AgentWorktree(worktree) => {

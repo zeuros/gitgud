@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
@@ -27,8 +28,17 @@ enum Loaded {
     },
 }
 
+/// Where the counts are kept for the menus, the log's included.
+const COUNTS_ID: &str = "tracked branch counts";
+
+/// How far each local branch with an upstream is from it, as the left panel last read.
+pub fn tracked_counts(ctx: &egui::Context) -> Arc<HashMap<String, AheadBehind>> {
+    ctx.data(|data| data.get_temp(egui::Id::NULL.with(COUNTS_ID)))
+        .unwrap_or_default()
+}
+
 pub struct Background {
-    counts_by_branch_name: HashMap<String, AheadBehind>,
+    counts_by_branch_name: Arc<HashMap<String, AheadBehind>>,
     requested_counts_for: Option<RepoRevision>,
 
     sessions: Vec<LlmSession>,
@@ -47,7 +57,7 @@ impl Default for Background {
     fn default() -> Self {
         let (sender, receiver) = channel();
         Self {
-            counts_by_branch_name: HashMap::new(),
+            counts_by_branch_name: Arc::default(),
             requested_counts_for: None,
             sessions: Vec::new(),
             subagents: Vec::new(),
@@ -88,6 +98,8 @@ impl Background {
         while let Ok(loaded) = self.receiver.try_recv() {
             self.receive(loaded);
         }
+        let counts = Arc::clone(&self.counts_by_branch_name);
+        ctx.data_mut(|data| data.insert_temp(egui::Id::NULL.with(COUNTS_ID), counts));
 
         let repo_revision = (repo.cwd().to_path_buf(), repo.revision());
         if self.requested_counts_for.as_ref() != Some(&repo_revision) {
@@ -96,7 +108,7 @@ impl Background {
                 .as_ref()
                 .is_some_and(|(cwd, _)| *cwd != repo_revision.0)
             {
-                self.counts_by_branch_name.clear();
+                self.counts_by_branch_name = Arc::default();
             }
             self.requested_counts_for = Some(repo_revision.clone());
             let git = repo.git();
@@ -147,7 +159,7 @@ impl Background {
                 counts_by_branch_name,
             } => {
                 if self.requested_counts_for.as_ref() == Some(&loaded_for) {
-                    self.counts_by_branch_name = counts_by_branch_name;
+                    self.counts_by_branch_name = Arc::new(counts_by_branch_name);
                 }
             }
             Loaded::Agents {

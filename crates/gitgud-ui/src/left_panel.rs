@@ -3,6 +3,7 @@
 //! to a worktree. The arrows move through the rows, and collapse or expand them.
 
 mod background;
+pub use background::tracked_counts;
 pub mod menus;
 pub mod tree;
 
