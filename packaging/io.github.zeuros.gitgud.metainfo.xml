@@ -23,15 +23,15 @@
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/zeuros/gitgud/main/docs/img/flathub-1-log.png</image>
+      <image>https://raw.githubusercontent.com/zeuros/gitgud/main/docs/img/website-log.png</image>
       <caption>Browse the history with its branch graph</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/zeuros/gitgud/main/docs/img/flathub-2-diff.png</image>
+      <image>https://raw.githubusercontent.com/zeuros/gitgud/main/docs/img/website-diff.png</image>
       <caption>Review the changes of a commit</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/zeuros/gitgud/main/docs/img/flathub-3-changes.png</image>
+      <image>https://raw.githubusercontent.com/zeuros/gitgud/main/docs/img/website-changes.png</image>
       <caption>Stage the changes of the working directory</caption>
     </screenshot>
   </screenshots>
