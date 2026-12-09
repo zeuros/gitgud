@@ -6548,8 +6548,3 @@ dependencies = [
  "syn 3.0.10",
  "winnow",
 ]
-
-[[patch.unused]]
-name = "egui_extras"
-version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf#bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf"
