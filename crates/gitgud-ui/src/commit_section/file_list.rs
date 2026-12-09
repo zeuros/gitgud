@@ -228,6 +228,8 @@ pub struct FilesResponse {
     pub button_clicked: Option<usize>,
     /// The drawn file rows' responses, for their context menus.
     pub rows: Vec<(usize, egui::Response)>,
+    /// The drawn folder rows' responses, with the files under each, for their context menus.
+    pub folder_rows: Vec<(Vec<usize>, egui::Response)>,
     /// The files in display order, whatever the list or tree order of the entries.
     pub visible_files: Vec<usize>,
     /// The modifier keys held when a row was clicked.
@@ -257,7 +259,7 @@ pub fn view_toggle(ui: &mut egui::Ui, view: &mut FileListView) {
     }
 }
 
-fn folder_row(ui: &mut egui::Ui, label: &str, depth: usize, is_collapsed: bool) -> bool {
+fn folder_row(ui: &mut egui::Ui, label: &str, depth: usize, is_collapsed: bool) -> egui::Response {
     let palette = theme::palette(ui);
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::click());
@@ -299,7 +301,7 @@ fn folder_row(ui: &mut egui::Ui, label: &str, depth: usize, is_collapsed: bool) 
         font,
         palette.text_muted,
     );
-    response.on_hover_text(label).clicked()
+    response.on_hover_text(label)
 }
 
 enum Visible {
@@ -381,11 +383,17 @@ pub fn show_files(
                         depth,
                         is_collapsed,
                     } => {
-                        if folder_row(ui, label, *depth, *is_collapsed)
+                        let folder_response = folder_row(ui, label, *depth, *is_collapsed);
+                        if folder_response.clicked()
                             && !view.collapsed_folder_keys.remove(folder_key)
                         {
                             view.collapsed_folder_keys.insert(folder_key.clone());
                         }
+                        let prefix = format!("{}/", folder_key.1);
+                        let files_under = (0..entries.len())
+                            .filter(|index| entries[*index].path.starts_with(&prefix))
+                            .collect();
+                        response.folder_rows.push((files_under, folder_response));
                     }
                     Visible::File { index, tree_depth } => {
                         let entry = &entries[*index];
