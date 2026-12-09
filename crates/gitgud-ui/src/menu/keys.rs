@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use egui::containers::menu::{MenuState, SubMenu};
+use egui::containers::menu::MenuState;
 use egui::{Event, Id, Key, KeyboardShortcut, Modifiers, Ui, UiBuilder};
 
 pub const COPY: KeyboardShortcut = command(Key::C);
@@ -71,7 +71,7 @@ pub fn is_shortcut_pass(ui: &Ui) -> bool {
 fn is_shortcut_pressed(ui: &Ui) -> bool {
     let ctx = ui.ctx();
     let is_free = ui.memory(|memory| memory.allows_interaction(ui.layer_id()))
-        && !ctx.egui_wants_keyboard_input()
+        && !ctx.text_edit_focused()
         && !egui::Popup::is_any_open(ctx);
     is_free
         && ui.input(|input| {
@@ -214,13 +214,6 @@ pub fn take_typed_letter(ui: &Ui, letter: char) -> bool {
                 .map(|position| input.events.remove(position))
                 .is_some()
         })
-}
-
-/// Opens the submenu of the row `response`.
-pub fn open_submenu(ui: &Ui, response: &egui::Response) {
-    MenuState::from_ui(ui, |state, _| {
-        state.open_item = Some(SubMenu::id_from_widget_id(response.id));
-    });
 }
 
 #[cfg(test)]

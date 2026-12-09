@@ -73,13 +73,10 @@ pub(super) fn row(ui: &mut Ui, label: &str, look: RowLook) -> Response {
         mnemonic.is_some_and(|mnemonic| keys::take_typed_letter(ui, mnemonic.letter))
     };
     if look.enabled && is_typed {
-        if look.opens_submenu {
-            keys::open_submenu(ui, &response);
-        } else {
-            response.flags.insert(Flags::FAKE_PRIMARY_CLICKED);
-            if !is_shortcut_pass {
-                ui.close();
-            }
+        // A click not by the pointer: a submenu opens as from the keyboard, kept open whatever the pointer hovers.
+        response.flags.insert(Flags::FAKE_PRIMARY_CLICKED);
+        if !look.opens_submenu && !is_shortcut_pass {
+            ui.close();
         }
     }
 
