@@ -234,11 +234,11 @@ pub fn show(ui: &mut egui::Ui, state: &mut AgentView, view: &mut ViewContext) {
                         .color(palette.text_muted),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui
-                        .add(egui::Button::new(fonts::CLOSE).frame(false))
-                        .on_hover_text("Close")
-                        .clicked()
-                    {
+                    let close = ui.add(egui::Button::new(fonts::CLOSE).frame(false));
+                    close.widget_info(|| {
+                        egui::WidgetInfo::labeled(egui::Role::Button, true, "Close the agent view")
+                    });
+                    if close.on_hover_text("Close").clicked() {
                         is_closed = true;
                     }
                     if let (Some(id), Some(true)) = (opened.agent.pty_id, pty_is_running)

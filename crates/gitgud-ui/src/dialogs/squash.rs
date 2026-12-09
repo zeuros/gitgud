@@ -4,6 +4,7 @@ use gitgud_core::rebase_plan;
 use gitgud_core::repos::Action;
 use gitgud_git::commit::Commit;
 
+use super::form::name_field;
 use super::git_job::{GitJob, filled_button};
 use crate::app::ViewContext;
 
@@ -50,12 +51,14 @@ impl Squash {
         if ui.memory(|memory| memory.focused().is_none()) {
             summary_response.request_focus();
         }
-        ui.add(
+        name_field(ui, &summary_response, "Summary");
+        let description_response = ui.add(
             egui::TextEdit::multiline(&mut self.description)
                 .hint_text("Description")
                 .desired_rows(8)
                 .desired_width(f32::INFINITY),
         );
+        name_field(ui, &description_response, "Description");
 
         let can_squash = !self.summary.trim().is_empty();
         let mut confirmed = can_squash

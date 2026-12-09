@@ -6,6 +6,7 @@ use gitgud_git::commit::Commit;
 
 use super::commit_form::CommitMessage;
 use crate::app::ViewContext;
+use crate::dialogs::form::name_field;
 use crate::dialogs::git_job::{GitJob, filled_button};
 use crate::theme;
 
@@ -90,12 +91,6 @@ pub fn show(ui: &mut egui::Ui, form: &mut RewordForm, view: &mut ViewContext, co
     if (clicked || pressed_shortcut) && form.can_reword() {
         start(ui.ctx(), form, view);
     }
-}
-
-/// Names a field for screen readers and the e2e scenarios: its hint only shows while it's empty.
-fn name_field(ui: &egui::Ui, field: &egui::Response, name: &str) {
-    ui.ctx()
-        .accesskit_node_builder(field.id, |node| node.set_label(name));
 }
 
 fn start(ctx: &egui::Context, form: &mut RewordForm, view: &ViewContext) {

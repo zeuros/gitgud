@@ -40,6 +40,12 @@ pub fn footer(ui: &mut egui::Ui, submit_label: &str, can_submit: bool) -> Footer
     clicked
 }
 
+/// Names a field for screen readers and the e2e scenarios: its hint only shows while it's empty.
+pub fn name_field(ui: &egui::Ui, field: &egui::Response, name: &str) {
+    ui.ctx()
+        .accesskit_node_builder(field.id, |node| node.set_label(name));
+}
+
 pub fn error_label(ui: &mut egui::Ui, error: &str) {
     ui.colored_label(ui.visuals().error_fg_color, error);
 }

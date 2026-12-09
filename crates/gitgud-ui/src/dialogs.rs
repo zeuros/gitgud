@@ -7,7 +7,7 @@ pub mod create_worktree;
 pub mod diverged_branch;
 pub mod edit_remote;
 pub mod fixup;
-mod form;
+pub mod form;
 pub mod git_job;
 pub mod init_repo;
 pub mod interactive_rebase;
