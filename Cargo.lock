@@ -177,6 +177,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "alloc-no-stdlib"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c2fb6cfd47bf496ff64095c20eaba0c201404ee38714d4142fcfa1dc334fcc7a"
+
+[[package]]
+name = "alloc-stdlib"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b5c1865780388bfa186411ab5f247819487fc4864c6e9c3106611fa347586e1"
+dependencies = [
+ "alloc-no-stdlib",
+]
+
+[[package]]
 name = "allocator-api2"
 version = "0.2.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -657,6 +672,27 @@ dependencies = [
  "futures-io",
  "futures-lite",
  "piper",
+]
+
+[[package]]
+name = "brotli"
+version = "9.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8aa80dae1bf2461007e6b64308edc7c59b1aca84e5b0fc59dc0a22606d897a86"
+dependencies = [
+ "alloc-no-stdlib",
+ "alloc-stdlib",
+ "brotli-decompressor",
+]
+
+[[package]]
+name = "brotli-decompressor"
+version = "6.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "968e28b51837a735d00f25c8d10cca6ab376cec4813a65bb8eab1bbce97502c2"
+dependencies = [
+ "alloc-no-stdlib",
+ "alloc-stdlib",
 ]
 
 [[package]]
@@ -1163,7 +1199,7 @@ checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
 [[package]]
 name = "ecolor"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=62857d6f400d3cea47499beed15df2c0d4548493#62857d6f400d3cea47499beed15df2c0d4548493"
+source = "git+https://github.com/storytold/egui.git?rev=bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf#bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf"
 dependencies = [
  "bytemuck",
  "emath",
@@ -1172,7 +1208,7 @@ dependencies = [
 [[package]]
 name = "eframe"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=62857d6f400d3cea47499beed15df2c0d4548493#62857d6f400d3cea47499beed15df2c0d4548493"
+source = "git+https://github.com/storytold/egui.git?rev=bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf#bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -1208,7 +1244,7 @@ dependencies = [
 [[package]]
 name = "egui"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=62857d6f400d3cea47499beed15df2c0d4548493#62857d6f400d3cea47499beed15df2c0d4548493"
+source = "git+https://github.com/storytold/egui.git?rev=bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf#bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf"
 dependencies = [
  "accesskit",
  "ahash",
@@ -1227,7 +1263,7 @@ dependencies = [
 [[package]]
 name = "egui-wgpu"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=62857d6f400d3cea47499beed15df2c0d4548493#62857d6f400d3cea47499beed15df2c0d4548493"
+source = "git+https://github.com/storytold/egui.git?rev=bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf#bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -1246,7 +1282,7 @@ dependencies = [
 [[package]]
 name = "egui-winit"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=62857d6f400d3cea47499beed15df2c0d4548493#62857d6f400d3cea47499beed15df2c0d4548493"
+source = "git+https://github.com/storytold/egui.git?rev=bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf#bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf"
 dependencies = [
  "accesskit_winit",
  "arboard",
@@ -1272,7 +1308,7 @@ dependencies = [
 [[package]]
 name = "egui_glow"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=62857d6f400d3cea47499beed15df2c0d4548493#62857d6f400d3cea47499beed15df2c0d4548493"
+source = "git+https://github.com/storytold/egui.git?rev=bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf#bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf"
 dependencies = [
  "bytemuck",
  "egui",
@@ -1298,7 +1334,7 @@ dependencies = [
 [[package]]
 name = "egui_system_font_provider"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=62857d6f400d3cea47499beed15df2c0d4548493#62857d6f400d3cea47499beed15df2c0d4548493"
+source = "git+https://github.com/storytold/egui.git?rev=bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf#bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf"
 dependencies = [
  "epaint",
  "fontique 0.11.1",
@@ -1318,7 +1354,7 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 [[package]]
 name = "emath"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=62857d6f400d3cea47499beed15df2c0d4548493#62857d6f400d3cea47499beed15df2c0d4548493"
+source = "git+https://github.com/storytold/egui.git?rev=bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf#bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf"
 dependencies = [
  "bytemuck",
 ]
@@ -1353,7 +1389,7 @@ dependencies = [
 [[package]]
 name = "epaint"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=62857d6f400d3cea47499beed15df2c0d4548493#62857d6f400d3cea47499beed15df2c0d4548493"
+source = "git+https://github.com/storytold/egui.git?rev=bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf#bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -1379,7 +1415,11 @@ dependencies = [
 [[package]]
 name = "epaint_default_fonts"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=62857d6f400d3cea47499beed15df2c0d4548493#62857d6f400d3cea47499beed15df2c0d4548493"
+source = "git+https://github.com/storytold/egui.git?rev=bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf#bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf"
+dependencies = [
+ "brotli",
+ "brotli-decompressor",
+]
 
 [[package]]
 name = "equivalent"
@@ -3995,9 +4035,9 @@ dependencies = [
 
 [[package]]
 name = "rustext-core"
-version = "0.2.2"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "326af8d553abd1b5ef8ca6bf5fb2db9d2ee1e22e2cc45cf903163258ae6f8276"
+checksum = "2e575808233545b74a7bbff2cfc803986f1a06377aefa6f4bf9105c210b41fbd"
 dependencies = [
  "nucleo-matcher",
  "regex",
@@ -4009,9 +4049,9 @@ dependencies = [
 
 [[package]]
 name = "rustext-diff"
-version = "0.2.2"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9dc974ef4f197b1a1d879433867780ff5999b0853398fd8adadd9423e359b2ab"
+checksum = "b8d0149be7a94871d5821c970035f5f4e18df55d799f289d2da76b94f2721fc9"
 dependencies = [
  "imara-diff",
  "rustext-core",
@@ -4019,9 +4059,9 @@ dependencies = [
 
 [[package]]
 name = "rustext-egui"
-version = "0.2.2"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7cf1768ddace1ee769214839ec26de7fadf723d479b6442e02426fe4d8d6f29e"
+checksum = "b1f7a27adc4c520379eee39ffedbc325b53cf4b720452500e2721921d31d4a82"
 dependencies = [
  "egui",
  "rustext-core",
@@ -4031,9 +4071,9 @@ dependencies = [
 
 [[package]]
 name = "rustext-syntax"
-version = "0.2.2"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f0c57ac7dc02b37ea17b4f44e83ea5adb665144f4d9f865b9c4b51f89bc5044"
+checksum = "9093a4d2b9c8f564ef4c6f89394b70688d64d6d8eecdb757540b7497b83f9ea3"
 dependencies = [
  "rustext-core",
  "syntect",
@@ -4061,9 +4101,9 @@ dependencies = [
 
 [[package]]
 name = "rustext-workspace"
-version = "0.2.2"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d9daa0f0d59699ea6ec413ca8063b7cac7b314c872c84e49f9f490f71aa628ee"
+checksum = "36e7bbfef6452624838f2b54556760c1921b2e33b2ec0053935759bfbb7fdea6"
 dependencies = [
  "ignore",
  "nucleo-matcher",
@@ -6512,4 +6552,4 @@ dependencies = [
 [[patch.unused]]
 name = "egui_extras"
 version = "0.37.0"
-source = "git+https://github.com/storytold/egui.git?rev=62857d6f400d3cea47499beed15df2c0d4548493#62857d6f400d3cea47499beed15df2c0d4548493"
+source = "git+https://github.com/storytold/egui.git?rev=bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf#bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf"

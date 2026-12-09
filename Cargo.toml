@@ -16,10 +16,10 @@ gitgud-e2e = { path = "crates/gitgud-e2e" }
 egui = "0.37"
 eframe = { version = "0.37", default-features = false, features = ["wgpu", "clipboard", "default_fonts", "system_fonts", "x11", "wayland", "accesskit", "links"] }
 # Keep every rustext crate on the same version.
-rustext-egui = { version = "0.2.2", features = ["storytold-egui"] }
-rustext-core = "0.2.2"
-rustext-diff = "0.2.2"
-rustext-syntax = "0.2.2"
+rustext-egui = { version = "0.4.0", features = ["storytold-egui"] }
+rustext-core = "0.4.0"
+rustext-diff = "0.4.0"
+rustext-syntax = "0.4.0"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -41,14 +41,14 @@ strip = "debuginfo"
 
 # storytold's egui fork, at its latest patched branch (craft/0.37-pin).
 [patch.crates-io]
-ecolor = { git = "https://github.com/storytold/egui.git", rev = "62857d6f400d3cea47499beed15df2c0d4548493" }
-emath = { git = "https://github.com/storytold/egui.git", rev = "62857d6f400d3cea47499beed15df2c0d4548493" }
-epaint = { git = "https://github.com/storytold/egui.git", rev = "62857d6f400d3cea47499beed15df2c0d4548493" }
-epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "62857d6f400d3cea47499beed15df2c0d4548493" }
-egui = { git = "https://github.com/storytold/egui.git", rev = "62857d6f400d3cea47499beed15df2c0d4548493" }
-egui-winit = { git = "https://github.com/storytold/egui.git", rev = "62857d6f400d3cea47499beed15df2c0d4548493" }
-egui-wgpu = { git = "https://github.com/storytold/egui.git", rev = "62857d6f400d3cea47499beed15df2c0d4548493" }
-egui_glow = { git = "https://github.com/storytold/egui.git", rev = "62857d6f400d3cea47499beed15df2c0d4548493" }
-egui_extras = { git = "https://github.com/storytold/egui.git", rev = "62857d6f400d3cea47499beed15df2c0d4548493" }
-eframe = { git = "https://github.com/storytold/egui.git", rev = "62857d6f400d3cea47499beed15df2c0d4548493" }
+ecolor = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
+emath = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
+epaint = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
+epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
+egui = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
+egui-winit = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
+egui-wgpu = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
+egui_glow = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
+egui_extras = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
+eframe = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
 winit = { git = "https://github.com/storytold/winit.git", rev = "3fd7ae64762f82a73b78bd24f453f82c4291067d" }
