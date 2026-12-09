@@ -68,10 +68,19 @@ impl Headless {
         }
     }
 
-    /// The widget named `label`: an exact name first, else the first one containing it, else the empty
-    /// text field with `label` as its hint.
+    /// The widget named `label`: an exact name first, a control before text (a dialog's title and its button),
+    /// else the first one containing it, else the empty text field with `label` as its hint.
     fn widget<'a>(&'a self, label: &'a str) -> egui_kittest::Node<'a> {
-        let exact = self.harness.query_all_by_label(label).next();
+        let is_text = |node: &egui_kittest::Node<'_>| {
+            matches!(
+                node.accesskit_node().role(),
+                egui::accesskit::Role::Label | egui::accesskit::Role::TextRun
+            )
+        };
+        let exact = self
+            .harness
+            .query_all_by_label(label)
+            .min_by_key(|node| is_text(node));
         let found = exact
             .or_else(|| {
                 self.harness
@@ -150,9 +159,22 @@ impl Driver for Headless {
 
     fn double_click(&mut self, label: &str) {
         self.reveal(label);
-        self.widget(label).click();
-        self.harness.run_steps(1);
-        self.widget(label).click();
+        // In one frame: the harness runs a frame per queued event, a quarter second each, past egui's double
+        // click delay.
+        let center = self.widget(label).rect().center();
+        let press = |pressed| egui::Event::PointerButton {
+            pos: center,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        self.harness.input_mut().events.extend([
+            egui::Event::PointerMoved(center),
+            press(true),
+            press(false),
+            press(true),
+            press(false),
+        ]);
         self.settle();
     }
 

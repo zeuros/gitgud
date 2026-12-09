@@ -28,14 +28,15 @@ impl Scenario for GitOps {
         app.wait_until_shows("docs: update README");
         assert_eq!(app.count("WIP"), 1);
 
-        // Branch navigation.
-        app.double_click("dark-mode");
-        app.wait_for("the checkout", DEFAULT_WAIT, &mut |app| {
-            app.shows("feat: theme toggle with localStorage persistence")
-        });
+        // Branch navigation: a branch's row selects its commit.
+        app.click("dark-mode");
+        assert!(
+            app.selected()
+                .contains(&"feat: theme toggle with localStorage persistence".to_owned())
+        );
         app.beat();
-        app.double_click("main");
-        app.wait_until_shows("docs: update README");
+        app.click("main");
+        assert!(app.selected().contains(&"docs: update README".to_owned()));
 
         // Stash takes the WIP row away, pop brings it back.
         app.click(STASH);

@@ -29,6 +29,10 @@ fn drop_stash(app: &mut impl Driver, scenario: &StashMenu, label: &str, expected
     app.wait_for(&format!("{label} dropped"), DEFAULT_WAIT, &mut |_| {
         scenario.stash_subjects() == expected
     });
+    // The log and the stash list refresh apart: a stash row's menu needs both.
+    app.wait_for(&format!("{label} gone"), DEFAULT_WAIT, &mut |app| {
+        !app.shows(label)
+    });
 }
 
 impl Scenario for StashMenu {
@@ -54,7 +58,10 @@ impl Scenario for StashMenu {
     }
 
     fn run(&self, app: &mut impl Driver) {
-        app.wait_until_shows("On main: stash-a");
+        // Listed in the left panel and the log, which load apart.
+        app.wait_for("the stashes listed twice", DEFAULT_WAIT, &mut |app| {
+            app.count("On main: stash-b") == 2
+        });
 
         // From the left panel, which lists before the log: stash@{1}.
         drop_stash(
@@ -65,6 +72,9 @@ impl Scenario for StashMenu {
         );
 
         // From the log, the Stashes section collapsed so only the log row is left.
+        app.wait_for("the stash list refreshed", DEFAULT_WAIT, &mut |app| {
+            app.count("On main: stash-a") == 2
+        });
         app.click("Stashes");
         app.wait_for("the stashes to collapse", DEFAULT_WAIT, &mut |app| {
             app.count("On main: stash-a") == 1
