@@ -24,8 +24,8 @@ pub(super) fn show_header(
             palette.text_muted,
         );
         left += width;
-        if index + 1 == COLUMNS.len() {
-            break;
+        if !columns::is_resizable_edge(index) {
+            continue;
         }
 
         let handle_rect = Rect::from_center_size(

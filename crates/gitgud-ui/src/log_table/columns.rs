@@ -38,7 +38,7 @@ impl Column {
             Column::Graph => 80.0,
             Column::Message => 150.0,
             Column::Author => 110.0,
-            Column::Date => 130.0,
+            Column::Date => 150.0,
             Column::Sha => 70.0,
         }
     }
@@ -53,6 +53,12 @@ impl Column {
             Column::Date | Column::Sha => 0.0,
         }
     }
+}
+
+/// Whether the edge after column `index` can be dragged: not next to a fixed column, which keeps its width.
+pub fn is_resizable_edge(index: usize) -> bool {
+    let is_fixed = |column: Column| column.default_share() == 0.0;
+    index + 1 < COLUMNS.len() && !is_fixed(COLUMNS[index]) && !is_fixed(COLUMNS[index + 1])
 }
 
 pub fn default_shares() -> Vec<f32> {
