@@ -241,11 +241,13 @@ fn show_row(
 
     let chips_cell = look.cell(rect, Column::Chips);
     // The stack spills over the rows below, which then own the hover: follow the pointer into last frame's stack too.
-    let chips_hovered = ui
-        .input(|input| input.pointer.hover_pos())
-        .is_some_and(|pos| {
-            chips_cell.contains(pos) || stack_rect.is_some_and(|stack| stack.contains(pos))
-        });
+    // It folds while a menu is open, as it is drawn above menus.
+    let chips_hovered = !egui::Popup::is_any_open(ui.ctx())
+        && ui
+            .input(|input| input.pointer.hover_pos())
+            .is_some_and(|pos| {
+                chips_cell.contains(pos) || stack_rect.is_some_and(|stack| stack.contains(pos))
+            });
     let row_chips = if sha == INDEX_ROW_SHA {
         Vec::new()
     } else {
