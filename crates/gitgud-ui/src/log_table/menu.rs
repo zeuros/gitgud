@@ -1,9 +1,6 @@
 //! A commit's context menu in the log.
 
-use std::sync::{Arc, Mutex};
-
-use egui::{Id, Key};
-use gitgud_core::conflict_prediction::{ConflictPredictions, conflict_warning};
+use egui::Key;
 use gitgud_core::repos::{INDEX_ROW_SHA, Refresh, Repo};
 use gitgud_git::commit::short;
 use gitgud_git::log::is_ancestor;
@@ -118,21 +115,6 @@ fn open_squash(repo: &Repo, chain: &[String], view: &mut ViewContext) {
     view.open_dialog(Dialog::Squash(Squash::new(commits)));
 }
 
-/// The conflicts merging `theirs` into HEAD would make, predicted once per pair and kept for the session.
-fn predicted_conflicts(ui: &egui::Ui, repo: &Repo, theirs: &str) -> Option<Vec<String>> {
-    let head_sha = repo.head_sha()?;
-    let predictions = ui.data_mut(|data| {
-        data.get_temp_mut_or_default::<Arc<Mutex<ConflictPredictions>>>(Id::unique(
-            "log-menu-conflict-predictions",
-        ))
-        .clone()
-    });
-    let mut predictions = predictions.lock().ok()?;
-    predictions
-        .predict(&repo.git(), head_sha, theirs)
-        .map(<[String]>::to_vec)
-}
-
 fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContext) {
     let Some(commit) = repo.commit(sha) else {
         return;
@@ -202,13 +184,7 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
 
     if !on_head_history && head_sha.is_some() {
         let label = format!("Rebase {head_name} onto this commit");
-        // Predicting runs git: not for a shortcut that never shows the label.
-        let conflicts = if menu::is_shortcut_pass(ui) {
-            None
-        } else {
-            predicted_conflicts(ui, repo, sha)
-        };
-        let warning = conflict_warning(&label, conflicts.as_deref());
+        let warning = menu::predicted_conflict_warning(ui, repo, &label, sha);
         let button = menu::button(
             ui,
             warning

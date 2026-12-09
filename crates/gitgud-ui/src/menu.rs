@@ -1,7 +1,11 @@
 //! Context menu rows as 2.x's: an icon column, padded labels, uppercase group headers.
 
+use std::sync::{Arc, Mutex};
+
 use egui::containers::menu::SubMenu;
-use egui::{KeyboardShortcut, Response, Ui};
+use egui::{Id, KeyboardShortcut, Response, Ui};
+use gitgud_core::conflict_prediction::{ConflictPredictions, ConflictWarning, conflict_warning};
+use gitgud_core::repos::Repo;
 
 use crate::{fonts, theme};
 
@@ -173,6 +177,28 @@ pub fn icon_for(label: &str) -> &'static str {
     } else {
         ""
     }
+}
+
+/// `label` and its tooltip when merging `theirs` into HEAD would conflict, predicted once per pair for the session.
+/// Predicting runs git: not on a shortcut pass, which never shows the label.
+pub fn predicted_conflict_warning(
+    ui: &Ui,
+    repo: &Repo,
+    label: &str,
+    theirs: &str,
+) -> Option<ConflictWarning> {
+    if is_shortcut_pass(ui) {
+        return None;
+    }
+    let head_sha = repo.head_sha()?;
+    let predictions = ui.data_mut(|data| {
+        data.get_temp_mut_or_default::<Arc<Mutex<ConflictPredictions>>>(Id::unique(
+            "menu-conflict-predictions",
+        ))
+        .clone()
+    });
+    let mut predictions = predictions.lock().ok()?;
+    conflict_warning(label, predictions.predict(&repo.git(), head_sha, theirs))
 }
 
 /// Red for an item destroying work, the warning color for one predicted to conflict.

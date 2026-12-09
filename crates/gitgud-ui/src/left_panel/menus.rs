@@ -85,7 +85,7 @@ pub fn row_shortcuts(ui: &mut egui::Ui, node: &Node, view: &mut ViewContext) {
     let mut chosen = None;
     crate::menu::run_shortcuts(ui, |ui| {
         let entries = entries(node, repo, &counts_by_branch_name);
-        draw_entries(ui, &entries, &mut chosen);
+        draw_entries(ui, &entries, None, &mut chosen);
     });
     if let Some(command) = chosen {
         run(ui.ctx(), command, view);
@@ -96,7 +96,7 @@ pub fn row_shortcuts(ui: &mut egui::Ui, node: &Node, view: &mut ViewContext) {
 pub fn stash_shortcuts(ui: &mut egui::Ui, stash: &Stash, view: &mut ViewContext) {
     let mut chosen = None;
     crate::menu::run_shortcuts(ui, |ui| {
-        draw_entries(ui, &stash_entries(stash), &mut chosen);
+        draw_entries(ui, &stash_entries(stash), None, &mut chosen);
     });
     if let Some(command) = chosen {
         run(ui.ctx(), command, view);
@@ -109,7 +109,8 @@ fn show_menu(response: &egui::Response, entries: Vec<Entry>, view: &mut ViewCont
         return;
     }
     let mut chosen = None;
-    response.context_menu(|ui| draw_entries(ui, &entries, &mut chosen));
+    let repo = view.repos.current();
+    response.context_menu(|ui| draw_entries(ui, &entries, repo, &mut chosen));
     if let Some(command) = chosen {
         run(&response.ctx, command, view);
     }
@@ -185,6 +186,8 @@ enum Entry {
         is_enabled: bool,
         tooltip: Option<String>,
         shortcut: Option<KeyboardShortcut>,
+        /// The commit the item merges into HEAD (or rebases it onto): its label warns of their conflicts.
+        merged_sha: Option<String>,
     },
     Submenu(String, Vec<Entry>),
     Separator,
@@ -197,6 +200,19 @@ fn item(label: impl Into<String>, command: Command) -> Entry {
         is_enabled: true,
         tooltip: None,
         shortcut: None,
+        merged_sha: None,
+    }
+}
+
+/// An item merging `merged_sha` into HEAD, or rebasing HEAD onto it.
+fn merge_item(label: String, command: Command, merged_sha: &str) -> Entry {
+    Entry::Item {
+        label,
+        command,
+        is_enabled: true,
+        tooltip: None,
+        shortcut: None,
+        merged_sha: Some(merged_sha.to_string()),
     }
 }
 
@@ -208,6 +224,7 @@ fn shortcut_item(label: impl Into<String>, command: Command, shortcut: KeyboardS
         is_enabled: true,
         tooltip: None,
         shortcut: Some(shortcut),
+        merged_sha: None,
     }
 }
 
@@ -218,6 +235,7 @@ fn disabled_item(label: impl Into<String>, tooltip: impl Into<String>) -> Entry 
         is_enabled: false,
         tooltip: Some(tooltip.into()),
         shortcut: None,
+        merged_sha: None,
     }
 }
 

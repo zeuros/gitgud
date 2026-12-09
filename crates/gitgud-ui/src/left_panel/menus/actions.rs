@@ -22,12 +22,18 @@ pub(super) fn tidy_separators(entries: Vec<Entry>) -> Vec<Entry> {
     tidy
 }
 
-pub(super) fn draw_entries(ui: &mut egui::Ui, entries: &[Entry], chosen: &mut Option<Command>) {
+/// Draws `entries`; with `repo`, the merge items' labels warn of the conflicts they would make.
+pub(super) fn draw_entries(
+    ui: &mut egui::Ui,
+    entries: &[Entry],
+    repo: Option<&Repo>,
+    chosen: &mut Option<Command>,
+) {
     for entry in entries {
         match entry {
             Entry::Separator => crate::menu::separator(ui),
             Entry::Submenu(label, entries) => {
-                crate::menu::submenu(ui, label, |ui| draw_entries(ui, entries, chosen));
+                crate::menu::submenu(ui, label, |ui| draw_entries(ui, entries, repo, chosen));
             }
             Entry::Item {
                 label,
@@ -35,10 +41,21 @@ pub(super) fn draw_entries(ui: &mut egui::Ui, entries: &[Entry], chosen: &mut Op
                 is_enabled,
                 tooltip,
                 shortcut,
+                merged_sha,
             } => {
-                let mut response = crate::menu::shortcut_button(ui, *is_enabled, label, *shortcut);
+                let warning = merged_sha.as_deref().zip(repo).and_then(|(sha, repo)| {
+                    crate::menu::predicted_conflict_warning(ui, repo, label, sha)
+                });
+                let shown_label = warning
+                    .as_ref()
+                    .map_or(label.as_str(), |warning| &warning.label);
+                let mut response =
+                    crate::menu::shortcut_button(ui, *is_enabled, shown_label, *shortcut);
                 if let Some(tooltip) = tooltip {
                     response = response.on_disabled_hover_text(tooltip);
+                }
+                if let Some(warning) = &warning {
+                    response = response.on_hover_text(&warning.tooltip);
                 }
                 if response.clicked() {
                     *chosen = Some(command.clone());

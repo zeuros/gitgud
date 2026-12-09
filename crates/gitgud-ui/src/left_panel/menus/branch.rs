@@ -107,13 +107,15 @@ pub(super) fn branch_entries(
     let mut entries = pull_and_push_entries(branch, &pair, is_head, locked_by.clone(), counts);
     entries.extend([
         Entry::Separator,
-        item(
+        merge_item(
             format!("Merge {name} into {head}"),
             git(&["merge", name], Refresh::All),
+            &branch.tip_sha,
         ),
-        item(
+        merge_item(
             format!("Rebase {head} onto {name}"),
             git(&["rebase", name], Refresh::All),
+            &branch.tip_sha,
         ),
         item(
             format!("Interactive rebase {head} onto {name}"),
