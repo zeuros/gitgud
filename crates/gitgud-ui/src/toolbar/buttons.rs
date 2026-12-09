@@ -9,7 +9,7 @@ use gitgud_git::remote::Remote;
 
 use super::facts::Facts;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ToolbarAction {
     Push,
     Pull,
@@ -139,6 +139,19 @@ pub fn git_command(action: ToolbarAction, repo: &Repo) -> Option<(Vec<String>, R
         | ToolbarAction::AbortStashApply => return None,
     };
     Some(command)
+}
+
+/// The button a git command started elsewhere, e.g. a force push from a dialog, animates.
+pub fn action_of_command(args: &[String]) -> Option<ToolbarAction> {
+    let words: Vec<&str> = args.iter().map(String::as_str).take(2).collect();
+    match words.as_slice() {
+        ["push", ..] => Some(ToolbarAction::Push),
+        ["pull", ..] => Some(ToolbarAction::Pull),
+        ["fetch", ..] => Some(ToolbarAction::Fetch),
+        ["stash", "push"] => Some(ToolbarAction::Stash),
+        ["stash", "pop"] => Some(ToolbarAction::Pop),
+        _ => None,
+    }
 }
 
 /// The action still running at the start of a frame: a git command until the app has nothing left to run or

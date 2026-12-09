@@ -1,6 +1,7 @@
 //! The toolbar above a repository: the checked out branch, push, pull, stash, pop, fetch, undo and redo,
 //! the operation stopped in progress, the command history, settings, zoom, the update and issue report buttons.
 
+mod animated_icon;
 mod badges;
 mod buttons;
 mod facts;
@@ -11,7 +12,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, SystemTime};
 
-use egui::{Align, Button, Layout, Margin, Rect, Response, RichText, Spinner, Ui, UiBuilder, vec2};
+use egui::{Align, Layout, Margin, Rect, Response, RichText, Ui, UiBuilder, vec2};
 use gitgud_core::repos::{Refresh, Repo};
 
 use crate::app::{UiAction, ViewContext};
@@ -26,8 +27,8 @@ use crate::toasts::Toast;
 use crate::{fonts, theme, titlebar};
 use badges::{count_bubble, head_badge};
 use buttons::{
-    SHORTCUTS, ToolbarAction, abort_stash_apply_steps, ago, git_command, is_enabled,
-    operation_actions, shortcut_of, still_running,
+    SHORTCUTS, ToolbarAction, abort_stash_apply_steps, action_of_command, ago, git_command,
+    is_enabled, operation_actions, shortcut_of, still_running,
 };
 use facts::{Facts, FactsLoader};
 
@@ -108,10 +109,20 @@ pub fn show(ui: &mut Ui, state: &mut Toolbar, view: &mut ViewContext) {
             // Centered in the window, unless that would cover the head badge.
             let left = (bar.center().x - state.buttons_width / 2.0).max(head_badge_right + GAP);
             let rect = Rect::from_x_y_ranges(left..=window_buttons_left - GAP, bar.y_range());
+            let moving_actions: Vec<ToolbarAction> = state
+                .running
+                .into_iter()
+                .chain(
+                    view.running_git_commands
+                        .iter()
+                        .filter_map(|args| action_of_command(args)),
+                )
+                .collect();
             let buttons = Buttons {
                 repo,
                 facts: &facts,
                 running: state.running,
+                moving_actions: &moving_actions,
             };
             let response =
                 ui.scope_builder(row(rect, Layout::left_to_right(Align::Center)), |ui| {
@@ -205,19 +216,22 @@ struct Buttons<'a> {
     repo: &'a Repo,
     facts: &'a Facts,
     running: Option<ToolbarAction>,
+    /// The actions whose icon moves: the one clicked and those started from elsewhere.
+    moving_actions: &'a [ToolbarAction],
 }
 
 impl Buttons<'_> {
     /// Draws the buttons; returns the one clicked.
     fn show(&self, ui: &mut Ui) -> Option<ToolbarAction> {
         let mut clicked = None;
-        let mut button = |ui: &mut Ui, action: ToolbarAction, text: String, tooltip: String| {
-            let response = self.button(ui, action, text, tooltip);
-            if response.clicked() {
-                clicked = Some(action);
-            }
-            response
-        };
+        let mut button =
+            |ui: &mut Ui, action: ToolbarAction, icon: &str, label: String, tooltip: String| {
+                let response = self.button(ui, action, icon, label, tooltip);
+                if response.clicked() {
+                    clicked = Some(action);
+                }
+                response
+            };
 
         if let Some(operation) = self.repo.data().operation_in_progress {
             ui.label(
@@ -231,7 +245,7 @@ impl Buttons<'_> {
                     _ => (fonts::CLOSE, "Abort"),
                 };
                 let tooltip = format!("{label} the {}", operation.label().to_lowercase());
-                button(ui, action, format!("{icon}  {label}"), tooltip);
+                button(ui, action, icon, label.into(), tooltip);
             }
             ui.separator();
         } else if is_enabled(
@@ -244,7 +258,8 @@ impl Buttons<'_> {
             button(
                 ui,
                 ToolbarAction::AbortStashApply,
-                format!("{}  Abort", fonts::CLOSE),
+                fonts::CLOSE,
+                "Abort".into(),
                 "Restore the conflicted files to HEAD; the stash is kept".into(),
             );
             ui.separator();
@@ -254,14 +269,16 @@ impl Buttons<'_> {
         let push = button(
             ui,
             ToolbarAction::Push,
-            format!("{ARROW_UP}  Push"),
+            ARROW_UP,
+            "Push".into(),
             self.push_tooltip(),
         );
         count_bubble(ui, &push, counts.ahead);
         let pull = button(
             ui,
             ToolbarAction::Pull,
-            format!("{ARROW_DOWN}  Pull"),
+            ARROW_DOWN,
+            "Pull".into(),
             self.pull_tooltip(),
         );
         count_bubble(ui, &pull, counts.behind);
@@ -269,13 +286,15 @@ impl Buttons<'_> {
         button(
             ui,
             ToolbarAction::Stash,
-            format!("{}  Stash", fonts::STASH),
+            fonts::STASH,
+            "Stash".into(),
             "Stash all changes, untracked files included".into(),
         );
         button(
             ui,
             ToolbarAction::Pop,
-            format!("{INBOX}  Pop"),
+            INBOX,
+            "Pop".into(),
             "Pop the latest stash".into(),
         );
         ui.separator();
@@ -286,11 +305,8 @@ impl Buttons<'_> {
         button(
             ui,
             ToolbarAction::Fetch,
-            format!(
-                "{}  Fetch{}",
-                fonts::REFRESH,
-                fetched_ago.unwrap_or_default()
-            ),
+            fonts::REFRESH,
+            format!("Fetch{}", fetched_ago.unwrap_or_default()),
             "Fetch".into(),
         );
         ui.separator();
@@ -298,37 +314,41 @@ impl Buttons<'_> {
         button(
             ui,
             ToolbarAction::Undo,
-            HISTORY.into(),
+            HISTORY,
+            String::new(),
             undo.undo_label.clone().unwrap_or("Nothing to undo".into()),
         );
         button(
             ui,
             ToolbarAction::Redo,
-            REPEAT.into(),
+            REPEAT,
+            String::new(),
             undo.redo_label.clone().unwrap_or("Nothing to redo".into()),
         );
         clicked
     }
 
-    /// A button with a spinner while its action runs; the tooltip names the shortcut.
+    /// A button whose icon moves while its action runs; the tooltip names the shortcut.
     fn button(
         &self,
         ui: &mut Ui,
         action: ToolbarAction,
-        text: String,
+        icon: &str,
+        label: String,
         tooltip: String,
     ) -> Response {
         let enabled = is_enabled(action, self.repo, self.facts, self.running);
-        if self.running == Some(action) {
-            ui.add(Spinner::new().size(14.0));
-        }
         let tooltip = match shortcut_of(action) {
             Some(shortcut) => format!("{tooltip} ({})", ui.ctx().format_shortcut(&shortcut)),
             None => tooltip,
         };
-        ui.add_enabled(enabled, Button::new(text))
-            .on_hover_text(&tooltip)
-            .on_disabled_hover_text(&tooltip)
+        ui.add_enabled_ui(enabled, |ui| {
+            let is_moving = self.moving_actions.contains(&action);
+            animated_icon::button(ui, action, icon, label, is_moving)
+        })
+        .inner
+        .on_hover_text(&tooltip)
+        .on_disabled_hover_text(&tooltip)
     }
 
     fn push_tooltip(&self) -> String {

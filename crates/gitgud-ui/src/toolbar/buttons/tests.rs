@@ -348,3 +348,27 @@ fn tells_how_long_ago() {
     assert_eq!(ago(Duration::from_secs(7200)), "2h ago");
     assert_eq!(ago(Duration::from_secs(3 * 86400)), "3d ago");
 }
+
+#[test]
+fn a_git_command_started_elsewhere_moves_its_button() {
+    let action = |args: &[&str]| {
+        action_of_command(&args.iter().map(|arg| arg.to_string()).collect::<Vec<_>>())
+    };
+    assert_eq!(
+        action(&["push", "--force-with-lease", "origin", "main:main"]),
+        Some(ToolbarAction::Push)
+    );
+    assert_eq!(
+        action(&["pull", "--ff-only", "origin", "main"]),
+        Some(ToolbarAction::Pull)
+    );
+    assert_eq!(
+        action(&["fetch", "origin", "main:main"]),
+        Some(ToolbarAction::Fetch)
+    );
+    assert_eq!(action(&["stash", "push", "-u"]), Some(ToolbarAction::Stash));
+    assert_eq!(action(&["stash", "pop"]), Some(ToolbarAction::Pop));
+    assert_eq!(action(&["stash", "drop"]), None);
+    assert_eq!(action(&["rebase", "origin/main"]), None);
+    assert_eq!(action(&[]), None);
+}

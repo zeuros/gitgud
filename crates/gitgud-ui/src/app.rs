@@ -55,6 +55,8 @@ pub struct ViewContext<'a> {
     /// Where git actions, undo and redo record their steps.
     pub history: &'a Arc<CommandHistory>,
     pub is_refreshing: bool,
+    /// Each running git action's first step, whichever view started it.
+    pub running_git_commands: &'a [Vec<String>],
     pub actions: &'a mut Vec<UiAction>,
     pub toasts: &'a mut Toasts,
     /// The PTY sessions: agents and terminals started from GitGud.
@@ -123,6 +125,8 @@ pub struct Views {
 }
 
 struct GitActionEnded {
+    /// The first step's arguments, as listed in `running_git_commands`.
+    command: Vec<String>,
     args: Vec<String>,
     refresh: Refresh,
     error: Option<String>,
@@ -141,7 +145,8 @@ pub struct App {
     ptys: Arc<PtySessions>,
 
     auto_fetcher: AutoFetcher,
-    git_actions_running: usize,
+    /// Each running git action's first step.
+    running_git_commands: Vec<Vec<String>>,
     git_action_sender: Sender<GitActionEnded>,
     git_action_receiver: Receiver<GitActionEnded>,
     was_focused: bool,
@@ -197,7 +202,7 @@ impl App {
             views,
             toasts: Toasts::default(),
             ptys: Arc::new(PtySessions::new(move || pty_repaint_ctx.request_repaint())),
-            git_actions_running: 0,
+            running_git_commands: Vec::new(),
             git_action_sender,
             git_action_receiver,
             auto_fetcher: AutoFetcher::default(),
@@ -221,7 +226,8 @@ impl App {
             repos: &self.repos,
             settings: &self.settings,
             history: &self.history,
-            is_refreshing: self.refresher.is_refreshing() || self.git_actions_running > 0,
+            is_refreshing: self.refresher.is_refreshing() || !self.running_git_commands.is_empty(),
+            running_git_commands: &self.running_git_commands,
             actions: &mut actions,
             toasts: &mut self.toasts,
             ptys: &self.ptys,
@@ -323,7 +329,13 @@ impl App {
         self.was_focused = focused;
 
         while let Ok(ended) = self.git_action_receiver.try_recv() {
-            self.git_actions_running -= 1;
+            if let Some(index) = self
+                .running_git_commands
+                .iter()
+                .position(|command| *command == ended.command)
+            {
+                self.running_git_commands.remove(index);
+            }
             if let Some(error) = ended.error {
                 if let Some(dialog) = dialogs::on_git_failed(&ended.args, &ended.refresh, &error) {
                     self.views.dialogs.open = Some(dialog);
@@ -418,9 +430,11 @@ impl App {
         let history = Arc::clone(&self.history);
         let sender = self.git_action_sender.clone();
         let repaint_ctx = ctx.clone();
-        self.git_actions_running += 1;
+        let command = steps.first().cloned().unwrap_or_default();
+        self.running_git_commands.push(command.clone());
         std::thread::spawn(move || {
             let mut ended = GitActionEnded {
+                command,
                 args: Vec::new(),
                 refresh,
                 error: None,
