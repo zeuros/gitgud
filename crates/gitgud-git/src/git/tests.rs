@@ -45,7 +45,13 @@ fn passes_env_and_input() {
         .unwrap();
     assert_eq!(sha.trim().len(), 40);
     let name = git
-        .run_with_env(&["var", "GIT_AUTHOR_IDENT"], &[("GIT_AUTHOR_NAME", "Ada")])
+        .run_with_env(
+            &["var", "GIT_AUTHOR_IDENT"],
+            &[
+                ("GIT_AUTHOR_NAME", "Ada"),
+                ("GIT_AUTHOR_EMAIL", "ada@example.com"),
+            ],
+        )
         .unwrap();
     assert!(name.starts_with("Ada <"), "{name}");
 }

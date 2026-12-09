@@ -41,6 +41,7 @@ fn git_repo() -> (tempfile::TempDir, Git) {
     let dir = tempfile::tempdir().unwrap();
     let git = Git::new(dir.path());
     git.run(&["init", "-q"]).unwrap();
+    git.run(&["config", "core.autocrlf", "false"]).unwrap();
     let file = dir.path().join("file.txt");
     std::fs::write(&file, file_text(&["a", "b", "c", "d", "e"])).unwrap();
     git.run(&["add", "file.txt"]).unwrap();
