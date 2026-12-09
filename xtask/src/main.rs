@@ -1,6 +1,9 @@
 //! Repository tasks: `cargo xtask video [name…]` and `cargo xtask screenshots [name…]` run the e2e scenarios on a
 //! real window under Xvfb and keep what they recorded in `e2e-output/` (`--out <dir>` to change it);
-//! `cargo xtask quests [name…]` records the website's quest videos into `docs/quests/`.
+//! `cargo xtask quests [name…]` records the website's quest videos into `docs/quests/`;
+//! `cargo xtask version x.y.z` stamps a release's version.
+
+mod version;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -11,7 +14,8 @@ use gitgud_e2e::live::{Live, app_binary};
 use gitgud_e2e::scenarios::{NAMES, QUEST_NAMES, Scenario, ScenarioRunner, run_named};
 
 const USAGE: &str = "usage: cargo xtask <video|screenshots|quests> [--out <dir>] [scenario…]\n\
-scenarios: every one when none is named";
+scenarios: every one when none is named\n\
+       cargo xtask version x.y.z";
 
 /// The quests' display: 1920x1080, the HD window zoomed.
 const QUEST_SCALE: f32 = 1.5;
@@ -27,6 +31,14 @@ fn main() {
         std::process::exit(2);
     }
     let task = arguments.remove(0);
+    if task == "version" {
+        let [version] = arguments.as_slice() else {
+            eprintln!("{USAGE}");
+            std::process::exit(2);
+        };
+        version::run(version);
+        return;
+    }
     let (all_names, default_out_dir) = match task.as_str() {
         "video" | "screenshots" => (NAMES, "e2e-output"),
         "quests" => (QUEST_NAMES, "docs/quests"),
