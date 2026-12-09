@@ -4,6 +4,7 @@ use std::path::Path;
 
 use crate::driver::Driver;
 
+mod demo;
 mod diff_staging;
 mod git_ops;
 mod interactive_rebase;
@@ -116,13 +117,17 @@ macro_rules! with_scenario {
                 $callback::<Worktrees>($($argument),*);
                 true
             }
+            Demo::NAME => {
+                $callback::<Demo>($($argument),*);
+                true
+            }
             _ => false,
         }
     }};
 }
 
 /// Every scenario's name.
-pub const NAMES: [&str; 21] = [
+pub const NAMES: [&str; 22] = [
     GitOps::NAME,
     DiffStaging::NAME,
     Push::NAME,
@@ -144,8 +149,10 @@ pub const NAMES: [&str; 21] = [
     DropCommitConflict::NAME,
     InteractiveRebaseConflictAbort::NAME,
     Worktrees::NAME,
+    Demo::NAME,
 ];
 
+pub use demo::Demo;
 pub use diff_staging::DiffStaging;
 pub use git_ops::GitOps;
 pub use interactive_rebase::{

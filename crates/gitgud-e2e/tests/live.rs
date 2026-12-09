@@ -44,4 +44,5 @@ live_tests! {
     drop_commit_conflict: DropCommitConflict,
     interactive_rebase_conflict_abort: InteractiveRebaseConflictAbort,
     worktrees: Worktrees,
+    demo: Demo,
 }
