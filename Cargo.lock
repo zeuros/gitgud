@@ -1710,6 +1710,7 @@ dependencies = [
  "gitgud-core",
  "gitgud-git",
  "gitgud-ui",
+ "serde",
  "serde_json",
  "tempfile",
 ]
@@ -5996,6 +5997,7 @@ name = "xtask"
 version = "3.0.0-dev"
 dependencies = [
  "gitgud-e2e",
+ "tempfile",
 ]
 
 [[package]]

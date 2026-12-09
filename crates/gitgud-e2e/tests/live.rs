@@ -6,17 +6,17 @@ use gitgud_e2e::scenarios::Scenario;
 
 fn run_live<S: Scenario>() {
     let scenario = S::create();
-    let mut app = Live::launch(&app_binary(), scenario.repo_path());
+    let mut app = Live::launch(&app_binary(), &scenario, 1.0);
     scenario.run(&mut app);
 }
 
 macro_rules! live_tests {
-    ($($test:ident: $scenario:ident),* $(,)?) => {
+    ($($test:ident: $($scenario:ident)::+),* $(,)?) => {
         $(
             #[test]
             #[ignore = "needs Xvfb, AT-SPI and xdotool"]
             fn $test() {
-                run_live::<gitgud_e2e::scenarios::$scenario>();
+                run_live::<gitgud_e2e::scenarios::$($scenario)::+>();
             }
         )*
     };

@@ -2,6 +2,7 @@
 
 pub mod demo_repo;
 pub mod driver;
+pub mod fake_claude;
 pub mod headless;
 pub mod live;
 pub mod scenarios;

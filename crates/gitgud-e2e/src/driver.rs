@@ -12,8 +12,12 @@ pub trait Driver: Sized {
     fn click_with(&mut self, keys: &str, label: &str);
     fn double_click(&mut self, label: &str);
     fn right_click(&mut self, label: &str);
+    /// Drags the widget labelled `from` onto the one labelled `to`, in steps a viewer can follow.
+    fn drag(&mut self, from: &str, to: &str);
     /// Focuses the field labelled `label`, then types `text`.
     fn type_into(&mut self, label: &str, text: &str);
+    /// Types `text` where the keyboard focus is.
+    fn type_text(&mut self, text: &str);
     /// A key with its modifiers, as `ctrl+shift+p` or `Escape`.
     fn press(&mut self, keys: &str);
     /// The labels of the selected rows now, in display order.

@@ -10,11 +10,11 @@ fn run_headless<S: Scenario>() {
 }
 
 macro_rules! headless_tests {
-    ($($test:ident: $scenario:ident),* $(,)?) => {
+    ($($test:ident: $($scenario:ident)::+),* $(,)?) => {
         $(
             #[test]
             fn $test() {
-                run_headless::<gitgud_e2e::scenarios::$scenario>();
+                run_headless::<gitgud_e2e::scenarios::$($scenario)::+>();
             }
         )*
     };

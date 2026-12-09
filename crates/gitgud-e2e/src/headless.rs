@@ -13,6 +13,9 @@ use gitgud_ui::app::App;
 
 use crate::driver::Driver;
 
+/// The pointer moves a drag makes between its ends.
+const DRAG_STEPS: usize = 8;
+
 /// The config dir is process-wide: one headless app at a time.
 static APP_LOCK: Mutex<()> = Mutex::new(());
 
@@ -184,11 +187,44 @@ impl Driver for Headless {
         self.settle();
     }
 
+    fn drag(&mut self, from: &str, to: &str) {
+        self.reveal(from);
+        let start = self.widget(from).rect().center();
+        let end = self.widget(to).rect().center();
+        let mut pointer = |event| {
+            self.harness.input_mut().events.push(event);
+            self.harness.run_steps(1);
+        };
+        let button = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        pointer(egui::Event::PointerMoved(start));
+        pointer(button(start, true));
+        for step in 1..=DRAG_STEPS {
+            pointer(egui::Event::PointerMoved(
+                start.lerp(end, step as f32 / DRAG_STEPS as f32),
+            ));
+        }
+        pointer(button(end, false));
+        self.settle();
+    }
+
     fn type_into(&mut self, label: &str, text: &str) {
         self.reveal(label);
         let field = self.widget(label);
         field.focus();
         field.type_text(text);
+        self.settle();
+    }
+
+    fn type_text(&mut self, text: &str) {
+        self.harness
+            .input_mut()
+            .events
+            .push(egui::Event::Text(text.to_owned()));
         self.settle();
     }
 

@@ -24,133 +24,68 @@ pub trait Scenario: Sized {
     fn create() -> Self;
     /// The repository the app opens.
     fn repo_path(&self) -> &Path;
+    /// The Claude config dir the fake Claude plays its tasks from, for scenarios with agents.
+    fn claude_config_dir(&self) -> Option<&Path> {
+        None
+    }
     fn run(&self, app: &mut impl Driver);
 }
 
-/// Runs `$callback::<Scenario>(args)` for the scenario called `$name`; false when there is none.
-#[macro_export]
-macro_rules! with_scenario {
-    ($name:expr, $callback:ident($($argument:expr),*)) => {{
-        use $crate::scenarios::{Scenario as _, *};
-        match $name {
-            GitOps::NAME => {
-                $callback::<GitOps>($($argument),*);
-                true
-            }
-            DiffStaging::NAME => {
-                $callback::<DiffStaging>($($argument),*);
-                true
-            }
-            Push::NAME => {
-                $callback::<Push>($($argument),*);
-                true
-            }
-            RebaseConflictResolve::NAME => {
-                $callback::<RebaseConflictResolve>($($argument),*);
-                true
-            }
-            RebaseConflictAbort::NAME => {
-                $callback::<RebaseConflictAbort>($($argument),*);
-                true
-            }
-            LogSelection::NAME => {
-                $callback::<LogSelection>($($argument),*);
-                true
-            }
-            LogKeyboard::NAME => {
-                $callback::<LogKeyboard>($($argument),*);
-                true
-            }
-            LogJump::NAME => {
-                $callback::<LogJump>($($argument),*);
-                true
-            }
-            LogSelectAll::NAME => {
-                $callback::<LogSelectAll>($($argument),*);
-                true
-            }
-            LogMenu::NAME => {
-                $callback::<LogMenu>($($argument),*);
-                true
-            }
-            StashMenu::NAME => {
-                $callback::<StashMenu>($($argument),*);
-                true
-            }
-            LeftPanelKeyboard::NAME => {
-                $callback::<LeftPanelKeyboard>($($argument),*);
-                true
-            }
-            LogSearch::NAME => {
-                $callback::<LogSearch>($($argument),*);
-                true
-            }
-            MergeEditor::NAME => {
-                $callback::<MergeEditor>($($argument),*);
-                true
-            }
-            Reword::NAME => {
-                $callback::<Reword>($($argument),*);
-                true
-            }
-            DropCommit::NAME => {
-                $callback::<DropCommit>($($argument),*);
-                true
-            }
-            SquashCommit::NAME => {
-                $callback::<SquashCommit>($($argument),*);
-                true
-            }
-            InteractiveRebaseDrop::NAME => {
-                $callback::<InteractiveRebaseDrop>($($argument),*);
-                true
-            }
-            DropCommitConflict::NAME => {
-                $callback::<DropCommitConflict>($($argument),*);
-                true
-            }
-            InteractiveRebaseConflictAbort::NAME => {
-                $callback::<InteractiveRebaseConflictAbort>($($argument),*);
-                true
-            }
-            Worktrees::NAME => {
-                $callback::<Worktrees>($($argument),*);
-                true
-            }
-            Demo::NAME => {
-                $callback::<Demo>($($argument),*);
-                true
-            }
-            _ => false,
-        }
-    }};
+/// What runs a scenario picked by name: `run_named` calls `run::<TheScenario>()`.
+pub trait ScenarioRunner {
+    fn run<S: Scenario>(&mut self);
 }
 
-/// Every scenario's name.
-pub const NAMES: [&str; 22] = [
-    GitOps::NAME,
-    DiffStaging::NAME,
-    Push::NAME,
-    RebaseConflictResolve::NAME,
-    RebaseConflictAbort::NAME,
-    LogSelection::NAME,
-    LogKeyboard::NAME,
-    LogJump::NAME,
-    LogSelectAll::NAME,
-    LogMenu::NAME,
-    StashMenu::NAME,
-    LeftPanelKeyboard::NAME,
-    LogSearch::NAME,
-    MergeEditor::NAME,
-    Reword::NAME,
-    DropCommit::NAME,
-    SquashCommit::NAME,
-    InteractiveRebaseDrop::NAME,
-    DropCommitConflict::NAME,
-    InteractiveRebaseConflictAbort::NAME,
-    Worktrees::NAME,
-    Demo::NAME,
-];
+macro_rules! registry {
+    (scenarios: [$($scenario:ty,)*], quests: [$($quest:ty,)*] $(,)?) => {
+        /// Every scenario's name, quests aside.
+        pub const NAMES: &[&str] = &[$(<$scenario>::NAME),*];
+        /// The quests' names: the videos of the website's quests.
+        pub const QUEST_NAMES: &[&str] = &[$(<$quest>::NAME),*];
+
+        /// Runs the scenario or quest called `name` with `runner`; false when there is none.
+        pub fn run_named(name: &str, runner: &mut impl ScenarioRunner) -> bool {
+            $(if name == <$scenario>::NAME {
+                runner.run::<$scenario>();
+                return true;
+            })*
+            $(if name == <$quest>::NAME {
+                runner.run::<$quest>();
+                return true;
+            })*
+            false
+        }
+    };
+}
+
+registry! {
+    scenarios: [
+        GitOps,
+        DiffStaging,
+        Push,
+        RebaseConflictResolve,
+        RebaseConflictAbort,
+        LogSelection,
+        LogKeyboard,
+        LogJump,
+        LogSelectAll,
+        LogMenu,
+        StashMenu,
+        LeftPanelKeyboard,
+        LogSearch,
+        MergeEditor,
+        Reword,
+        DropCommit,
+        SquashCommit,
+        InteractiveRebaseDrop,
+        DropCommitConflict,
+        InteractiveRebaseConflictAbort,
+        Worktrees,
+        Demo,
+    ],
+    quests: [
+    ],
+}
 
 pub use demo::Demo;
 pub use diff_staging::DiffStaging;

@@ -14,10 +14,13 @@ use atspi::proxy::component::ComponentProxy;
 use atspi::zbus::{self, names::BusName};
 use atspi::{CoordType, ScrollType, State};
 use futures_lite::future::block_on;
+use gitgud_core::layout::{Layout, WindowGeometry};
 use gitgud_core::repos::{SavedRepo, SavedRepos};
+use gitgud_core::settings::Settings;
 
 use crate::WINDOW_SIZE;
 use crate::driver::Driver;
+use crate::scenarios::Scenario;
 
 /// The pause `beat` makes, so a recording can be followed.
 const BEAT: Duration = Duration::from_millis(700);
@@ -26,18 +29,40 @@ const BEAT: Duration = Duration::from_millis(700);
 const CAPTION_BASE: Duration = Duration::from_millis(1200);
 const CAPTION_PER_CHARACTER: Duration = Duration::from_millis(40);
 
+/// The pointer moves a drag makes between its ends, and the pause after each.
+const DRAG_STEPS: usize = 24;
+const DRAG_STEP_PAUSE: Duration = Duration::from_millis(40);
+
 /// What xdotool types and presses with: slow enough for the app's frames to follow.
 const TYPE_DELAY_MS: &str = "25";
 
 pub struct Live {
     display: String,
+    /// The display's pixels per point of the scenarios' window.
+    scale: f32,
     a11y: AccessibilityConnection,
     recorder: Option<(Child, ChildStdin)>,
     /// The text the recording draws over the window, read again every frame: empty for none.
     caption_path: PathBuf,
-    // Dropped in reverse order of start: the app first, the buses last.
-    processes: Vec<Child>,
+    // Held for its drop.
+    _processes: Processes,
     _config_dir: tempfile::TempDir,
+}
+
+/// Killed on drop in reverse order of start, the app first, the buses last: also when launching panics.
+struct Processes(Vec<Child>);
+
+impl Drop for Processes {
+    fn drop(&mut self) {
+        for process in self.0.iter_mut().rev() {
+            let _ = Command::new("kill")
+                .args(["-KILL", "--", &format!("-{}", process.id())])
+                .stderr(Stdio::null())
+                .status();
+            let _ = process.kill();
+            let _ = process.wait();
+        }
+    }
 }
 
 /// A widget found in the accessibility tree.
@@ -48,11 +73,33 @@ struct Found {
 }
 
 impl Live {
-    /// Starts the buses, the display and `app_binary` with `repo_path` open.
-    pub fn launch(app_binary: &Path, repo_path: &Path) -> Self {
+    /// Starts the buses, the display and `app_binary` with the scenario's repository open, zoomed by `scale` on a
+    /// display as many times bigger: the same layout, sharper.
+    pub fn launch(app_binary: &Path, scenario: &impl Scenario, scale: f32) -> Self {
+        let repo_path = scenario.repo_path();
         let config_dir = tempfile::tempdir().unwrap();
         let gitgud_config = config_dir.path().join("gitgud");
         std::fs::create_dir_all(&gitgud_config).unwrap();
+        let screen_size = screen_size(scale);
+        let write_json = |file_name: &str, json: String| {
+            std::fs::write(gitgud_config.join(file_name), json).unwrap();
+        };
+        if scale != 1.0 {
+            let settings = Settings {
+                zoom_factor: f64::from(scale),
+                ..Settings::default()
+            };
+            write_json("settings.json", serde_json::to_string(&settings).unwrap());
+            let layout = Layout {
+                window: Some(WindowGeometry {
+                    inner_size: screen_size.map(|pixels| pixels as f32),
+                    outer_position: Some([0.0, 0.0]),
+                    maximized: false,
+                }),
+                ..Layout::default()
+            };
+            write_json("layout.json", serde_json::to_string(&layout).unwrap());
+        }
         let saved = SavedRepos {
             repos: vec![SavedRepo {
                 id: repo_path.to_path_buf(),
@@ -62,20 +109,16 @@ impl Live {
             selected_repo_id: Some(repo_path.to_path_buf()),
             ..SavedRepos::default()
         };
-        std::fs::write(
-            gitgud_config.join("repos.json"),
-            serde_json::to_string(&saved).unwrap(),
-        )
-        .unwrap();
+        write_json("repos.json", serde_json::to_string(&saved).unwrap());
 
         let caption_path = config_dir.path().join("caption.txt");
         std::fs::write(&caption_path, "").unwrap();
 
-        let mut processes = Vec::new();
+        let mut processes = Processes(Vec::new());
         let (session_address, session_bus) = start_session_bus();
-        processes.push(session_bus);
-        let (display, xvfb) = start_display();
-        processes.push(xvfb);
+        processes.0.push(session_bus);
+        let (display, xvfb) = start_display(screen_size);
+        processes.0.push(xvfb);
         let on_session = |command: &mut Command| {
             command
                 .env("DBUS_SESSION_BUS_ADDRESS", &session_address)
@@ -89,7 +132,9 @@ impl Live {
         on_session(&mut launcher);
         // Its own process group, so dropping can take the dbus-broker it starts down with it.
         launcher.process_group(0);
-        processes.push(launcher.spawn().expect("at-spi-bus-launcher starts"));
+        processes
+            .0
+            .push(launcher.spawn().expect("at-spi-bus-launcher starts"));
         wait_until("the accessibility bus", || {
             gdbus(
                 &session_address,
@@ -111,7 +156,9 @@ impl Live {
         .expect("the accessibility bus accepts being enabled");
         let mut registry = Command::new("/usr/libexec/at-spi2-registryd");
         on_session(&mut registry);
-        processes.push(registry.spawn().expect("at-spi2-registryd starts"));
+        processes
+            .0
+            .push(registry.spawn().expect("at-spi2-registryd starts"));
 
         let a11y_address = gdbus(
             &session_address,
@@ -119,6 +166,19 @@ impl Live {
         )
         .and_then(|output| output.split('\'').nth(1).map(str::to_owned))
         .expect("the accessibility bus has an address");
+        // Connecting before the registry owns its name makes the bus activate one through systemd, which fails.
+        wait_until("the accessibility registry", || {
+            gdbus(
+                &a11y_address,
+                &[
+                    "org.freedesktop.DBus",
+                    "/org/freedesktop/DBus",
+                    "org.freedesktop.DBus.NameHasOwner",
+                    "org.a11y.atspi.Registry",
+                ],
+            )
+            .is_some_and(|output| output.contains("true"))
+        });
         let a11y = block_on(AccessibilityConnection::from_address(
             a11y_address.parse::<zbus::Address>().unwrap(),
         ))
@@ -129,14 +189,26 @@ impl Live {
         app.env("XDG_CONFIG_HOME", config_dir.path())
             .env("LIBGL_ALWAYS_SOFTWARE", "1")
             .env_remove("WAYLAND_DISPLAY");
-        processes.push(app.spawn().expect("the app starts"));
+        if let Some(claude_config_dir) = scenario.claude_config_dir() {
+            // The fake Claude, first on PATH under Claude's name.
+            let bin_dir = config_dir.path().join("bin");
+            std::fs::create_dir_all(&bin_dir).unwrap();
+            std::os::unix::fs::symlink(sibling_binary("fake-claude"), bin_dir.join("claude"))
+                .unwrap();
+            let path = std::env::var_os("PATH").unwrap_or_default();
+            let paths = std::iter::once(bin_dir).chain(std::env::split_paths(&path));
+            app.env("PATH", std::env::join_paths(paths).unwrap())
+                .env("CLAUDE_CONFIG_DIR", claude_config_dir);
+        }
+        processes.0.push(app.spawn().expect("the app starts"));
 
         let mut live = Self {
             display,
+            scale,
             a11y,
             recorder: None,
             caption_path,
-            processes,
+            _processes: processes,
             _config_dir: config_dir,
         };
         live.wait_for("the app's window", Duration::from_secs(30), &mut |live| {
@@ -166,12 +238,9 @@ impl Live {
                 "-framerate",
                 "30",
             ])
-            .args([
-                "-video_size",
-                &format!("{}x{}", WINDOW_SIZE[0], WINDOW_SIZE[1]),
-            ])
+            .args(["-video_size", &size_text(screen_size(self.scale))])
             .args(["-i", &self.display])
-            .args(["-vf", &caption_filter(&self.caption_path)])
+            .args(["-vf", &caption_filter(&self.caption_path, self.scale)])
             .args([
                 "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
             ])
@@ -350,14 +419,6 @@ impl Live {
 impl Drop for Live {
     fn drop(&mut self) {
         self.stop_recording();
-        for process in self.processes.iter_mut().rev() {
-            let _ = Command::new("kill")
-                .args(["-KILL", "--", &format!("-{}", process.id())])
-                .stderr(Stdio::null())
-                .status();
-            let _ = process.kill();
-            let _ = process.wait();
-        }
     }
 }
 
@@ -389,8 +450,31 @@ impl Driver for Live {
         std::thread::sleep(Duration::from_millis(150));
     }
 
+    fn drag(&mut self, from: &str, to: &str) {
+        let start = self.center_of(from);
+        let end = self.center_of(to);
+        let move_to = |live: &Self, (x, y): (i32, i32)| {
+            live.xdotool(&["mousemove", &x.to_string(), &y.to_string()]);
+        };
+        move_to(self, start);
+        self.xdotool(&["mousedown", "1"]);
+        for step in 1..=DRAG_STEPS {
+            let progress = step as f32 / DRAG_STEPS as f32;
+            let along = |from: i32, to: i32| from + ((to - from) as f32 * progress).round() as i32;
+            move_to(self, (along(start.0, end.0), along(start.1, end.1)));
+            std::thread::sleep(DRAG_STEP_PAUSE);
+        }
+        std::thread::sleep(BEAT);
+        self.xdotool(&["mouseup", "1"]);
+        std::thread::sleep(Duration::from_millis(150));
+    }
+
     fn type_into(&mut self, label: &str, text: &str) {
         self.click(label);
+        self.type_text(text);
+    }
+
+    fn type_text(&mut self, text: &str) {
         self.xdotool(&["type", "--delay", TYPE_DELAY_MS, "--", text]);
     }
 
@@ -456,13 +540,27 @@ impl Driver for Live {
     }
 }
 
-/// ffmpeg's filter drawing the caption file as a subtitle.
-fn caption_filter(caption_path: &Path) -> String {
+/// ffmpeg's filter drawing the caption file as a subtitle, its sizes in points times `scale`.
+fn caption_filter(caption_path: &Path, scale: f32) -> String {
+    let pixels = |points: f32| (points * scale).round();
     format!(
-        "drawtext=textfile='{}':reload=1:font=Sans:fontsize=28:fontcolor=white:box=1:boxcolor=black@0.75:\
-         boxborderw=18:line_spacing=8:text_align=C:x=(w-text_w)/2:y=h-text_h-56",
-        caption_path.display()
+        "drawtext=textfile='{}':reload=1:font=Sans:fontsize={}:fontcolor=white:box=1:boxcolor=black@0.75:\
+         boxborderw={}:line_spacing={}:text_align=C:x=(w-text_w)/2:y=h-text_h-{}",
+        caption_path.display(),
+        pixels(28.0),
+        pixels(18.0),
+        pixels(8.0),
+        pixels(56.0),
     )
+}
+
+/// The display's size in pixels: the window's, times `scale`.
+fn screen_size(scale: f32) -> [u32; 2] {
+    WINDOW_SIZE.map(|points| (points * scale).round() as u32)
+}
+
+fn size_text([width, height]: [u32; 2]) -> String {
+    format!("{width}x{height}")
 }
 
 /// `ctrl+shift+ArrowDown` as xdotool names it.
@@ -494,9 +592,9 @@ fn start_session_bus() -> (String, Child) {
     (address.trim().to_owned(), bus)
 }
 
-/// An Xvfb display of the window's size; its name (`:99`) and process.
-fn start_display() -> (String, Child) {
-    let size = format!("{}x{}", WINDOW_SIZE[0], WINDOW_SIZE[1]);
+/// An Xvfb display of `screen_size`; its name (`:99`) and process.
+fn start_display(screen_size: [u32; 2]) -> (String, Child) {
+    let size = size_text(screen_size);
     // `GITGUD_E2E_WATCH` nests the display in a window on the desktop, to watch the run.
     if std::env::var_os("GITGUD_E2E_WATCH").is_some() {
         // Xephyr ignores `-displayfd`, so it gets the first free number from 90.
@@ -564,11 +662,18 @@ fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
 
 /// The app binary a scenario runs, next to the test or tool running now (built by `cargo build -p gitgud`).
 pub fn app_binary() -> PathBuf {
+    sibling_binary("gitgud")
+}
+
+/// The binary `name` of the target dir the test or tool running now is in.
+fn sibling_binary(name: &str) -> PathBuf {
     let executable = std::env::current_exe().unwrap();
     executable
         .ancestors()
         .skip(1)
-        .map(|dir| dir.join("gitgud"))
+        .map(|dir| dir.join(name))
         .find(|candidate| candidate.is_file())
-        .expect("target/debug/gitgud: build it with `cargo build -p gitgud`")
+        .unwrap_or_else(|| {
+            panic!("target/debug/{name}: build it with `cargo build -p gitgud -p gitgud-e2e`")
+        })
 }
