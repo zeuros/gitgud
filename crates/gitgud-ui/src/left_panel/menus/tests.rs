@@ -156,6 +156,22 @@ fn deleting_a_local_branch_asks_offering_to_force() {
 }
 
 #[test]
+fn deleting_an_unmerged_branch_only_offers_to_force() {
+    let mut repo = repo();
+    repo.update_data(|data| data.branches[1].tip_sha = "unmerged".into());
+    let feature = branch_entries(&repo.data().branches[1], &repo, &HashMap::new());
+    let Command::Confirm(confirmation) = command_of(&feature, "Delete feature") else {
+        panic!("no confirmation");
+    };
+    let choice_labels: Vec<&str> = confirmation
+        .choices
+        .iter()
+        .map(|(label, _)| label.as_str())
+        .collect();
+    assert_eq!(choice_labels, ["Force delete"]);
+}
+
+#[test]
 fn removing_the_current_worktree_leaves_it_first() {
     let mut repo = repo();
     repo.active_worktree_path = Some("/repo-wt".into());

@@ -1,6 +1,7 @@
 //! The context menus of branches and remotes.
 
 use super::*;
+use gitgud_git::log::is_ancestor;
 
 /// Origin, else the first remote.
 pub(super) fn default_remote(repo: &Repo) -> Option<&str> {
@@ -154,7 +155,8 @@ pub(super) fn branch_entries(
             crate::menu::RENAME,
         ));
     }
-    entries.push(delete_branch_entry(branch, &pair, locked_by));
+    let is_merged = is_merged_for_delete(branch, repo);
+    entries.push(delete_branch_entry(branch, &pair, locked_by, is_merged));
     entries.extend([
         Entry::Separator,
         shortcut_item(
@@ -342,10 +344,27 @@ pub(super) fn reset_entry(head: &str, target: &str) -> Entry {
     )
 }
 
+/// Whether `git branch -d` accepts it: its tip in its upstream, else in HEAD, within the loaded log.
+fn is_merged_for_delete(branch: &Branch, repo: &Repo) -> bool {
+    let data = repo.data();
+    let upstream_tip_sha = branch.upstream.as_deref().and_then(|upstream| {
+        data.branches
+            .iter()
+            .find(|candidate| candidate.name == upstream)
+            .map(|upstream_branch| upstream_branch.tip_sha.as_str())
+    });
+    upstream_tip_sha
+        .or(repo.head_sha())
+        .is_some_and(|target_sha| {
+            target_sha == branch.tip_sha || is_ancestor(&branch.tip_sha, target_sha, &data.logs)
+        })
+}
+
 pub(super) fn delete_branch_entry(
     branch: &Branch,
     pair: &TrackingPair,
     locked_by: Option<String>,
+    is_merged: bool,
 ) -> Entry {
     let name = branch.name.as_str();
     let label = format!("Delete {name}");
@@ -371,21 +390,24 @@ pub(super) fn delete_branch_entry(
     if let Some(reason) = locked_by {
         return disabled_item(label, reason);
     }
-    item(
-        label,
-        confirm(
-            format!("Delete {name}?"),
+    let force_delete = (
+        "Force delete",
+        git(&["branch", "-D", name], Refresh::LogsAndBranches),
+    );
+    let (message, choices) = if is_merged {
+        let delete = (
+            "Delete",
+            git(&["branch", "-d", name], Refresh::LogsAndBranches),
+        );
+        (
             "Force-deleting loses the commits only this branch reaches.",
-            vec![
-                (
-                    "Delete",
-                    git(&["branch", "-d", name], Refresh::LogsAndBranches),
-                ),
-                (
-                    "Force delete",
-                    git(&["branch", "-D", name], Refresh::LogsAndBranches),
-                ),
-            ],
-        ),
-    )
+            vec![delete, force_delete],
+        )
+    } else {
+        (
+            "It isn't merged: deleting it loses the commits only it reaches.",
+            vec![force_delete],
+        )
+    };
+    item(label, confirm(format!("Delete {name}?"), message, choices))
 }
