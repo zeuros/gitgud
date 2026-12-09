@@ -39,7 +39,7 @@ crates/
 xtask/          version, video, quests, screenshots, package                [P7, P8]
 ```
 
-The core has no UI; the UI crate stays thin. `src-tauri` is excluded from the workspace until P9.
+The core has no UI; the UI crate stays thin.
 
 ## Architecture
 
@@ -119,12 +119,13 @@ Each phase ends with `cargo clippy -D warnings` and `cargo test` green on Linux,
 - [x] `cargo xtask video` and `cargo xtask screenshots`; `cargo xtask quests` (`just quests`) records the 16 website quests at 1920x1080, agents through a fake claude.
 
 **P8. Packaging and release**
-- cargo-packager: deb, rpm, AppImage, msi/nsis, dmg. The Flatpak drops webkit2gtk (you write the manifest).
-- `cargo xtask version x.y.z` replaces `scripts/version.sh`.
-- Rewrite `ci.yml`, `release.yml`, `flatpak.yml`. Release 3.0.0.
+- [x] cargo-packager: deb, AppImage, msi/nsis, dmg; the rpm with cargo-generate-rpm. The Flatpak drops webkit2gtk (you write the manifest).
+- [x] `cargo xtask version x.y.z` replaces `scripts/version.sh`.
+- [x] Rewrite `ci.yml`, `release.yml`, `flatpak.yml`.
+- [ ] Release 3.0.0: push the `v3.0.0` tag.
 
 **P9. Switchover**
-- Merge into main; delete `src/`, Angular/Node/Tauri config, `package.json`, `e2e/*.ts`; rewrite CLAUDE.md; refresh the website media.
+- [x] Merge into main; delete `src/`, Angular/Node/Tauri config, `package.json`, `e2e/*.ts`; rewrite CLAUDE.md; refresh the website media.
 
 **P10. gix, per reader (after 3.0, optional)**
 - Candidates: log, refs, status on large repos.
