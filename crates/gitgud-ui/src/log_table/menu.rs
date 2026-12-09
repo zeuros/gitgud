@@ -13,6 +13,7 @@ use crate::app::ViewContext;
 use crate::commit_section::menus::{Confirmation, ask_confirmation, copy, repo_web_url};
 use crate::dialogs::Dialog;
 use crate::dialogs::create_worktree::CreateWorktree;
+use crate::dialogs::fixup::Fixup;
 use crate::dialogs::interactive_rebase::InteractiveRebase;
 use crate::dialogs::prompt::Prompt;
 use crate::dialogs::squash::Squash;
@@ -246,6 +247,14 @@ fn commit_items(ui: &mut egui::Ui, repo: &Repo, sha: &str, view: &mut ViewContex
         .clicked()
     {
         open_squash(repo, &chain, view);
+    }
+    let has_staged_changes = !repo.data().work_dir_status.staged.is_empty();
+    if on_head_history
+        && has_staged_changes
+        && commit.parent_shas.len() <= 1
+        && menu::button(ui, "Fixup with the staged changes…").clicked()
+    {
+        view.open_dialog(Dialog::Fixup(Fixup::new(commit.clone())));
     }
     if on_head_history && commit.parent_shas.len() == 1 && menu::button(ui, "Drop commit").clicked()
     {
