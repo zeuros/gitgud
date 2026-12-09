@@ -11,6 +11,7 @@ mod interactive_rebase;
 mod left_panel_keyboard;
 mod log_table;
 mod push;
+pub mod quests;
 mod rebase_conflict;
 mod search_merge;
 mod stash_menu;
@@ -84,6 +85,15 @@ registry! {
         Demo,
     ],
     quests: [
+        quests::FirstCommit,
+        quests::Branch,
+        quests::Stash,
+        quests::FastForward,
+        quests::Merge,
+        quests::MergeConflict,
+        quests::Rebase,
+        quests::CherryPick,
+        quests::Remote,
     ],
 }
 

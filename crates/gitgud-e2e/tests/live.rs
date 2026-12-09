@@ -45,4 +45,13 @@ live_tests! {
     interactive_rebase_conflict_abort: InteractiveRebaseConflictAbort,
     worktrees: Worktrees,
     demo: Demo,
+    quest_01_first_commit: quests::FirstCommit,
+    quest_02_branch: quests::Branch,
+    quest_03_stash: quests::Stash,
+    quest_04_fast_forward: quests::FastForward,
+    quest_05_merge: quests::Merge,
+    quest_06_merge_conflict: quests::MergeConflict,
+    quest_07_rebase: quests::Rebase,
+    quest_08_cherry_pick: quests::CherryPick,
+    quest_09_remote: quests::Remote,
 }
