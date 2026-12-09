@@ -54,4 +54,11 @@ live_tests! {
     quest_07_rebase: quests::Rebase,
     quest_08_cherry_pick: quests::CherryPick,
     quest_09_remote: quests::Remote,
+    quest_10_reword: quests::Reword,
+    quest_11_fixup: quests::Fixup,
+    quest_12_squash: quests::Squash,
+    quest_13_reorder_conflict: quests::ReorderConflict,
+    quest_14_undo: quests::Undo,
+    quest_15_worktree_agent: quests::WorktreeAgent,
+    quest_16_lord_reflog: quests::LordReflog,
 }

@@ -52,4 +52,21 @@ headless_tests! {
     quest_07_rebase: quests::Rebase,
     quest_08_cherry_pick: quests::CherryPick,
     quest_09_remote: quests::Remote,
+    quest_10_reword: quests::Reword,
+    quest_11_fixup: quests::Fixup,
+    quest_12_squash: quests::Squash,
+    quest_13_reorder_conflict: quests::ReorderConflict,
+    quest_14_undo: quests::Undo,
+}
+
+#[test]
+#[ignore = "needs the fake Claude on the app's PATH: run it live"]
+fn quest_15_worktree_agent() {
+    run_headless::<gitgud_e2e::scenarios::quests::WorktreeAgent>();
+}
+
+#[test]
+#[ignore = "needs the fake Claude on the app's PATH: run it live"]
+fn quest_16_lord_reflog() {
+    run_headless::<gitgud_e2e::scenarios::quests::LordReflog>();
 }

@@ -5,11 +5,15 @@ use gitgud_git::test_repo::{TestRepo, git_in};
 
 use crate::driver::{DEFAULT_WAIT, Driver};
 
+mod agents;
 mod basics;
 mod combining;
+mod rewriting;
 
+pub use agents::{LordReflog, WorktreeAgent};
 pub use basics::{Branch, FirstCommit, Remote, Stash};
 pub use combining::{CherryPick, FastForward, Merge, MergeConflict, Rebase};
+pub use rewriting::{Fixup, ReorderConflict, Reword, Squash, Undo};
 
 /// A quest on a repository its `fixture` builds, played by `play(repo, app)`.
 macro_rules! quest {

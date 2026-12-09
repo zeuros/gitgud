@@ -94,6 +94,13 @@ registry! {
         quests::Rebase,
         quests::CherryPick,
         quests::Remote,
+        quests::Reword,
+        quests::Fixup,
+        quests::Squash,
+        quests::ReorderConflict,
+        quests::Undo,
+        quests::WorktreeAgent,
+        quests::LordReflog,
     ],
 }
 
