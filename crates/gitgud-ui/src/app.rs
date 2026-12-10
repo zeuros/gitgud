@@ -255,7 +255,7 @@ impl App {
                 egui::Panel::left("left_panel")
                     .resizable(true)
                     .show_separator_line(false)
-                    .default_size(self.layout.left_panel_width.unwrap_or(260.0))
+                    .default_size(self.layout.left_panel_width.unwrap_or(210.0))
                     .size_range(160.0..=(width * 0.3).clamp(160.0, 600.0))
                     .frame(egui::Frame::new().fill(palette.side_panel))
                     .show(ui, |ui| {
@@ -265,7 +265,7 @@ impl App {
             let commit_section = egui::Panel::right("commit_section")
                 .resizable(true)
                 .show_separator_line(false)
-                .default_size(self.layout.commit_section_width.unwrap_or(380.0))
+                .default_size(self.layout.commit_section_width.unwrap_or(285.0))
                 .size_range(240.0..=(width * 0.45).clamp(240.0, 900.0))
                 .frame(egui::Frame::new().fill(palette.side_panel))
                 .show(ui, |ui| {

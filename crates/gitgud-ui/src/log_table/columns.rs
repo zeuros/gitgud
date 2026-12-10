@@ -47,9 +47,9 @@ impl Column {
     fn default_share(self) -> f32 {
         match self {
             Column::Chips => 3.0,
-            Column::Graph => 2.0,
-            Column::Message => 5.0,
-            Column::Author => 1.5,
+            Column::Graph => 3.0,
+            Column::Message => 8.0,
+            Column::Author => 2.2,
             Column::Date | Column::Sha => 0.0,
         }
     }
