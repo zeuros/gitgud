@@ -38,8 +38,10 @@ const TYPE_DELAY_MS: &str = "25";
 
 pub struct Live {
     display: String,
-    /// The display's pixels per point of the scenarios' window.
-    scale: f32,
+    /// The display's size in pixels.
+    screen_size: [u32; 2],
+    /// The app's zoom factor, which the captions follow.
+    zoom: f32,
     a11y: AccessibilityConnection,
     recorder: Option<(Child, ChildStdin)>,
     /// The text the recording draws over the window, read again every frame: empty for none.
@@ -73,20 +75,24 @@ struct Found {
 }
 
 impl Live {
-    /// Starts the buses, the display and `app_binary` with the scenario's repository open, zoomed by `scale` on a
-    /// display as many times bigger: the same layout, sharper.
-    pub fn launch(app_binary: &Path, scenario: &impl Scenario, scale: f32) -> Self {
+    /// Starts the buses, a display of `screen_size` pixels and `app_binary` filling it, zoomed by `zoom`, with the
+    /// scenario's repository open.
+    pub fn launch(
+        app_binary: &Path,
+        scenario: &impl Scenario,
+        screen_size: [u32; 2],
+        zoom: f32,
+    ) -> Self {
         let repo_path = scenario.repo_path();
         let config_dir = tempfile::tempdir().unwrap();
         let gitgud_config = config_dir.path().join("gitgud");
         std::fs::create_dir_all(&gitgud_config).unwrap();
-        let screen_size = screen_size(scale);
         let write_json = |file_name: &str, json: String| {
             std::fs::write(gitgud_config.join(file_name), json).unwrap();
         };
-        if scale != 1.0 {
+        if zoom != 1.0 || screen_size != WINDOW_SIZE.map(|points| points as u32) {
             let settings = Settings {
-                zoom_factor: f64::from(scale),
+                zoom_factor: f64::from(zoom),
                 ..Settings::default()
             };
             write_json("settings.json", serde_json::to_string(&settings).unwrap());
@@ -204,7 +210,8 @@ impl Live {
 
         let mut live = Self {
             display,
-            scale,
+            screen_size,
+            zoom,
             a11y,
             recorder: None,
             caption_path,
@@ -238,9 +245,9 @@ impl Live {
                 "-framerate",
                 "30",
             ])
-            .args(["-video_size", &size_text(screen_size(self.scale))])
+            .args(["-video_size", &size_text(self.screen_size)])
             .args(["-i", &self.display])
-            .args(["-vf", &caption_filter(&self.caption_path, self.scale)])
+            .args(["-vf", &caption_filter(&self.caption_path, self.zoom)])
             .args([
                 "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
             ])
@@ -571,9 +578,9 @@ impl Driver for Live {
     }
 }
 
-/// ffmpeg's filter drawing the caption file as a subtitle, its sizes in points times `scale`.
-fn caption_filter(caption_path: &Path, scale: f32) -> String {
-    let pixels = |points: f32| (points * scale).round();
+/// ffmpeg's filter drawing the caption file as a subtitle, its sizes in points times `zoom`.
+fn caption_filter(caption_path: &Path, zoom: f32) -> String {
+    let pixels = |points: f32| (points * zoom).round();
     format!(
         "drawtext=textfile='{}':reload=1:font=Sans:fontsize={}:fontcolor=white:box=1:boxcolor=black@0.75:\
          boxborderw={}:line_spacing={}:text_align=C:x=(w-text_w)/2:y=h-text_h-{}",
@@ -583,11 +590,6 @@ fn caption_filter(caption_path: &Path, scale: f32) -> String {
         pixels(8.0),
         pixels(56.0),
     )
-}
-
-/// The display's size in pixels: the window's, times `scale`.
-fn screen_size(scale: f32) -> [u32; 2] {
-    WINDOW_SIZE.map(|points| (points * scale).round() as u32)
 }
 
 fn size_text([width, height]: [u32; 2]) -> String {

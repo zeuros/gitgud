@@ -20,8 +20,11 @@ const USAGE: &str = "usage: cargo xtask <video|screenshots|quests|website> [--ou
 scenarios: every one when none is named\n\
        cargo xtask version x.y.z";
 
-/// The videos' and the website's display: 1920x1080, the HD window zoomed.
-const FULL_HD_SCALE: f32 = 1.5;
+const HD_SIZE: [u32; 2] = [1280, 720];
+const FULL_HD_SIZE: [u32; 2] = [1920, 1080];
+const VIDEO_ZOOM: f32 = 1.3;
+/// The website's screenshots: the HD window's layout, sharper.
+const WEBSITE_ZOOM: f32 = 1.5;
 const FADE_IN_SECONDS: f64 = 0.5;
 const FADE_OUT_SECONDS: f64 = 0.8;
 /// The poster is the frame this long before the end, ahead of the fade.
@@ -79,11 +82,12 @@ fn main() {
                 &mut Screenshot {
                     binary: &binary,
                     out_dir: &out_dir,
-                    scale: if task == "website" {
-                        FULL_HD_SCALE
+                    screen_size: if task == "website" {
+                        FULL_HD_SIZE
                     } else {
-                        1.0
+                        HD_SIZE
                     },
+                    zoom: if task == "website" { WEBSITE_ZOOM } else { 1.0 },
                 },
             ),
             _ => run_named(
@@ -128,19 +132,19 @@ struct Record<'a> {
     out_dir: &'a Path,
 }
 
-/// Runs the scenario on a real window, recording it in 1920x1080 to `<out>/<name>.mp4`.
+/// Runs the scenario on a real window, recording it in 1920x1080 at 130% to `<out>/<name>.mp4`.
 impl ScenarioRunner for Record<'_> {
     fn run<S: Scenario>(&mut self) {
         let video_path = self.out_dir.join(format!("{}.mp4", S::NAME));
-        record::<S>(self.binary, &video_path, FULL_HD_SCALE);
+        record::<S>(self.binary, &video_path);
         println!("{}", video_path.display());
     }
 }
 
-/// Runs the scenario on a real window zoomed by `scale`, recording it to `video_path`.
-fn record<S: Scenario>(binary: &Path, video_path: &Path, scale: f32) {
+/// Runs the scenario on a 1920x1080 window zoomed to 130%, recording it to `video_path`.
+fn record<S: Scenario>(binary: &Path, video_path: &Path) {
     let scenario = S::create();
-    let mut app = Live::launch(binary, &scenario, scale);
+    let mut app = Live::launch(binary, &scenario, FULL_HD_SIZE, VIDEO_ZOOM);
     app.record(video_path);
     app.beat();
     scenario.run(&mut app);
@@ -153,14 +157,15 @@ fn record<S: Scenario>(binary: &Path, video_path: &Path, scale: f32) {
 struct Screenshot<'a> {
     binary: &'a Path,
     out_dir: &'a Path,
-    scale: f32,
+    screen_size: [u32; 2],
+    zoom: f32,
 }
 
 /// Runs the scenario on a real window, keeping the window as it ends in `<out>/<name>.png`.
 impl ScenarioRunner for Screenshot<'_> {
     fn run<S: Scenario>(&mut self) {
         let scenario = S::create();
-        let mut app = Live::launch(self.binary, &scenario, self.scale);
+        let mut app = Live::launch(self.binary, &scenario, self.screen_size, self.zoom);
         scenario.run(&mut app);
         std::thread::sleep(Duration::from_millis(500));
         let png_path = self.out_dir.join(format!("{}.png", S::NAME));
@@ -180,7 +185,7 @@ impl ScenarioRunner for Quest<'_> {
     fn run<S: Scenario>(&mut self) {
         let work_dir = tempfile::tempdir().unwrap();
         let raw_video_path = work_dir.path().join(format!("{}.mkv", S::NAME));
-        record::<S>(self.binary, &raw_video_path, FULL_HD_SCALE);
+        record::<S>(self.binary, &raw_video_path);
 
         let duration_seconds = duration_seconds(&raw_video_path);
         let fades = format!(
