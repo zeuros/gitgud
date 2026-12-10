@@ -382,15 +382,8 @@ impl Live {
     fn widget(&self, label: &str) -> Found {
         let started = Instant::now();
         loop {
-            let mut widgets = self.walk();
-            let exact = widgets.iter().position(|widget| widget.name == label);
-            let index = exact.or_else(|| {
-                widgets
-                    .iter()
-                    .position(|widget| widget.name.contains(label))
-            });
-            if let Some(index) = index {
-                return widgets.swap_remove(index);
+            if let Some(widget) = find_widget(self.walk(), label) {
+                return widget;
             }
             assert!(
                 started.elapsed() < DEFAULT_WAIT,
@@ -537,9 +530,7 @@ impl Driver for Live {
     }
 
     fn enabled(&mut self, label: &str) -> bool {
-        self.walk()
-            .iter()
-            .any(|widget| widget.name == label && widget.states.contains(State::Enabled))
+        find_widget(self.walk(), label).is_some_and(|widget| widget.states.contains(State::Enabled))
     }
 
     fn count(&mut self, label: &str) -> usize {
@@ -713,4 +704,16 @@ fn sibling_binary(name: &str) -> PathBuf {
         .unwrap_or_else(|| {
             panic!("target/debug/{name}: build it with `cargo build -p gitgud -p gitgud-e2e`")
         })
+}
+
+/// The widget named `label` among `widgets`: an exact name first, else the first containing it, like a shortcut's
+/// button whose name ends with its keys.
+fn find_widget(mut widgets: Vec<Found>, label: &str) -> Option<Found> {
+    let exact = widgets.iter().position(|widget| widget.name == label);
+    let index = exact.or_else(|| {
+        widgets
+            .iter()
+            .position(|widget| widget.name.contains(label))
+    })?;
+    Some(widgets.swap_remove(index))
 }
