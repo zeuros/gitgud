@@ -496,6 +496,8 @@ impl Driver for Live {
 
     fn type_into(&mut self, label: &str, text: &str) {
         self.click(label);
+        // The click puts the cursor where it lands: type at the end, as headless.
+        self.press("ctrl+End");
         self.type_text(text);
     }
 
@@ -524,7 +526,10 @@ impl Driver for Live {
     fn selected(&mut self) -> Vec<String> {
         self.walk()
             .into_iter()
-            .filter(|widget| widget.states.contains(State::Pressed))
+            // Toggled, as headless: a button reports pressed, the other roles checked.
+            .filter(|widget| {
+                widget.states.contains(State::Pressed) || widget.states.contains(State::Checked)
+            })
             .map(|widget| widget.name)
             .collect()
     }
@@ -595,11 +600,14 @@ fn size_text([width, height]: [u32; 2]) -> String {
 fn xdotool_keys(keys: &str) -> String {
     keys.split('+')
         .map(|part| match part {
-            "ArrowDown" => "Down",
-            "ArrowUp" => "Up",
-            "ArrowLeft" => "Left",
-            "ArrowRight" => "Right",
-            other => other,
+            "ArrowDown" => "Down".to_owned(),
+            "ArrowUp" => "Up".to_owned(),
+            "ArrowLeft" => "Left".to_owned(),
+            "ArrowRight" => "Right".to_owned(),
+            "Space" => "space".to_owned(),
+            // A letter names its key, unshifted, as headless.
+            letter if letter.len() == 1 => letter.to_ascii_lowercase(),
+            other => other.to_owned(),
         })
         .collect::<Vec<_>>()
         .join("+")
@@ -709,7 +717,13 @@ fn sibling_binary(name: &str) -> PathBuf {
 /// The widget named `label` among `widgets`: an exact name first, else the first containing it, like a shortcut's
 /// button whose name ends with its keys.
 fn find_widget(mut widgets: Vec<Found>, label: &str) -> Option<Found> {
-    let exact = widgets.iter().position(|widget| widget.name == label);
+    // A widget before a text of the same name, as headless: texts aren't focusable.
+    let exact = widgets
+        .iter()
+        .enumerate()
+        .filter(|(_, widget)| widget.name == label)
+        .min_by_key(|(_, widget)| !widget.states.contains(State::Focusable))
+        .map(|(index, _)| index);
     let index = exact.or_else(|| {
         widgets
             .iter()
