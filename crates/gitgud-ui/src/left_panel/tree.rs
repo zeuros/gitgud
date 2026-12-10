@@ -48,7 +48,7 @@ impl Section {
             Section::Tags => "No tags",
             Section::Stashes => "No stashes",
             Section::Worktrees => "No worktrees",
-            Section::Agents => "No agent running",
+            Section::Agents => "No agents",
         }
     }
 
