@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 🔥 Questions and ideas
+    url: https://github.com/zeuros/gitgud/discussions
+    about: Rest at the bonfire and ask in GitHub Discussions.
+  - name: 🗺️ Contributing guide
+    url: https://github.com/zeuros/gitgud/blob/main/CONTRIBUTING.md
+    about: Find a first issue and learn how to submit a change.
+  - name: 🛡️ Report a security vulnerability privately
+    url: https://github.com/zeuros/gitgud/security/advisories/new
+    about: Send vulnerability details to the maintainer privately.

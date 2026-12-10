@@ -1,0 +1,23 @@
+name: ✨ Feature request
+description: Wish for a new spell, or a better one.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What are you trying to do?
+      description: Where you get stuck today and any workaround you use.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a good outcome look like?
+      description: A concrete example of the workflow after the change. An implementation idea is optional.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Related work
+      description: Related issues, a small first step, how other git clients do it.

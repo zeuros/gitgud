@@ -1,22 +1,34 @@
+<p align="center">
+  <img src="packaging/icons/256x256.png" width="128" height="128" alt="GitGud application icon">
+</p>
 
-# GitGud ⚔️
+<h1 align="center">GitGud ⚔️</h1>
 
-[![CI](https://github.com/zeuros/gitgud/actions/workflows/ci.yml/badge.svg)](https://github.com/zeuros/gitgud/actions/workflows/ci.yml)
-[![GitHub release](https://img.shields.io/github/v/release/zeuros/gitgud)](https://github.com/zeuros/gitgud/releases)
-[![Downloads](https://img.shields.io/github/downloads/zeuros/gitgud/total)](https://github.com/zeuros/gitgud/releases)
-[![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Platform](https://img.shields.io/badge/platform-linux%20%7C%20windows%20%7C%20mac-lightgrey)](https://github.com/zeuros/gitgud/releases)
-[![Rust](https://img.shields.io/badge/Rust-egui-orange?logo=rust)](https://www.egui.rs)
-[![Last commit](https://img.shields.io/github/last-commit/zeuros/gitgud)](https://github.com/zeuros/gitgud/commits/main)
-[![Scanned by SonarCloud](https://img.shields.io/badge/Scanned%20by-SonarCloud-4E9BCD?logo=sonarcloud)](https://sonarcloud.io/summary/new_code?id=zeuros_gitgud)
-[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=zeuros_gitgud&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=zeuros_gitgud)
-[![Stars](https://img.shields.io/github/stars/zeuros/gitgud?style=social)](https://github.com/zeuros/gitgud/stargazers)
+<p align="center">
+  <b>Get gud at git.</b><br>
+  Every boss fight in git, made beatable. Rebase without fear, undo without shame:<br>
+  a native Git GUI for Linux, Windows and macOS, written in Rust.
+</p>
 
-> **Get gud at git.**
+<p align="center">
+  <a href="https://github.com/zeuros/gitgud/releases"><img alt="GitHub release" src="https://img.shields.io/github/v/release/zeuros/gitgud?style=flat-square&color=c0582a"></a>
+  <a href="https://github.com/zeuros/gitgud/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/zeuros/gitgud/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/zeuros/gitgud/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/zeuros/gitgud/total?style=flat-square"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0-only" src="https://img.shields.io/badge/license-GPL--3.0--only-555?style=flat-square"></a>
+  <a href="#loot"><img alt="Linux · Windows · macOS" src="https://img.shields.io/badge/Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-desktop-357ec7?style=flat-square"></a>
+  <br>
+  <a href="https://www.egui.rs"><img alt="Rust + egui" src="https://img.shields.io/badge/Rust-egui-orange?style=flat-square&logo=rust"></a>
+  <a href="https://sonarcloud.io/summary/new_code?id=zeuros_gitgud"><img alt="Scanned by SonarCloud" src="https://img.shields.io/badge/Scanned_by-SonarCloud-4b9fd5?style=flat-square&logo=sonarqubecloud&logoColor=white"></a>
+  <a href="https://sonarcloud.io/summary/new_code?id=zeuros_gitgud"><img alt="SonarCloud quality gate" src="https://sonarcloud.io/api/project_badges/measure?project=zeuros_gitgud&metric=alert_status"></a>
+  <a href="https://github.com/zeuros/gitgud/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/zeuros/gitgud?style=flat-square"></a>
+  <a href="https://github.com/zeuros/gitgud/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/zeuros/gitgud?style=social"></a>
+</p>
 
-Every boss fight in git, made beatable. Rebase without fear, undo without shame: a native Git GUI for Linux, Windows and macOS, written in Rust.
-
-[<img src="docs/img/bonfire.webp" height="20" alt=""> Visit the bonfire and see how gud you can get at git (video tutorials for git beginners)](https://git-gud.mooo.com/#quests)
+<p align="center">
+  <a href="#loot"><b>Download GitGud</b></a> ·
+  <a href="https://git-gud.mooo.com/#quests"><img src="docs/img/bonfire.webp" height="16" alt=""> <b>Visit the bonfire</b></a> (video tutorials for git beginners) ·
+  <a href="CONTRIBUTING.md"><b>Join the fight</b></a>
+</p>
 
 https://github.com/user-attachments/assets/ad504a3a-27cd-4026-bec1-8adc61d3a945
 
@@ -98,6 +110,18 @@ just e2e          # e2e scenarios on a hidden Xvfb (xdotool, ffmpeg, AT-SPI)
 just test         # unit tests
 just website      # the website's quest videos, screenshots and the README's video
 ```
+
+---
+
+## Join the fight
+
+Every bug squashed is a boss felled. Bugs, features, docs and first-timers are all welcome.
+
+- 🗺️ [Contributing guide](CONTRIBUTING.md): build, code style and how to open a pull request
+- 🌱 [Good first issues](https://github.com/zeuros/gitgud/labels/good%20first%20issue): the tutorial area
+- 🔥 [Discussions](https://github.com/zeuros/gitgud/discussions): questions and ideas, at the bonfire
+- 🐉 [Report a bug or wish for a feature](https://github.com/zeuros/gitgud/issues/new/choose)
+- 🛡️ [Security policy](SECURITY.md) · 🤝 [Code of conduct](CODE_OF_CONDUCT.md)
 
 ---
 

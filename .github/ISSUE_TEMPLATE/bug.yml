@@ -1,0 +1,44 @@
+name: 🐉 Bug report
+description: "Not a skill issue: GitGud broke. Tell us where."
+labels: [bug]
+body:
+  - type: dropdown
+    id: operating-system
+    attributes:
+      label: Operating system
+      options: [Linux, Windows, macOS, Several]
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: GitGud version, OS version and Git version
+      placeholder: "GitGud 3.0.0, Fedora 43 (Flatpak), git 2.51"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: In a disposable repository. Include the starting state, such as staged changes or a rebase in progress.
+      placeholder: "1. …\n2. …"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: The visible error and any effect on branches, index, working tree or settings.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs, screenshots, last working version
+      description: Remove credentials, private repository URLs and personal data first.
