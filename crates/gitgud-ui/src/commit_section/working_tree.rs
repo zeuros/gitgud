@@ -204,6 +204,17 @@ fn file_rows(
 /// Draws a file row's context menu, or runs its shortcuts; it acts on the files given.
 pub type RowMenu<'a> = dyn FnMut(FileMenu, &[&WorkingDirectoryFileChange], FileList) + 'a;
 
+/// The smallest height of the unstaged and staged lists.
+const MIN_LIST_HEIGHT: f32 = 60.0;
+
+/// The unstaged list's height: its `share` of `lists_height`, leaving each list its minimum.
+fn unstaged_height(share: f32, lists_height: f32) -> f32 {
+    (share * lists_height).clamp(
+        MIN_LIST_HEIGHT,
+        (lists_height - MIN_LIST_HEIGHT).max(MIN_LIST_HEIGHT),
+    )
+}
+
 fn panel_frame() -> egui::Frame {
     egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 4))
 }
@@ -259,12 +270,18 @@ pub fn show(
         .frame(panel_frame())
         .show(ui, form);
     splitter::paint(ui, "commit_form", &commit_form.response, Side::Bottom);
+    // The split is kept as a share of the lists' height, so a smaller window or zoom shrinks both lists.
     let lists_height = ui.available_height();
+    let share_id = ui.scope_id().with("unstaged_share");
+    let share = ui.data(|data| data.get_temp(share_id)).unwrap_or(0.5);
+    let unstaged_height = unstaged_height(share, lists_height);
+    let unstaged_id = ui.scope_id().with_salt(egui::IdSalt::new("unstaged_files"));
+    let outer_rect = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(0.0, unstaged_height));
+    ui.data_mut(|data| data.insert_persisted(unstaged_id, egui::PanelState { outer_rect }));
     let unstaged = egui::Panel::top("unstaged_files")
         .resizable(true)
         .show_separator_line(false)
-        .default_size(lists_height / 2.0)
-        .size_range(60.0..=(lists_height - 60.0).max(60.0))
+        .size_range(MIN_LIST_HEIGHT..=(lists_height - MIN_LIST_HEIGHT).max(MIN_LIST_HEIGHT))
         .frame(panel_frame())
         .show(ui, |ui| {
             if header(
@@ -287,6 +304,10 @@ pub fn show(
             );
         });
     splitter::paint(ui, "unstaged_files", &unstaged.response, Side::Top);
+    let resized_height = unstaged.response.rect.height();
+    if (resized_height - unstaged_height).abs() > 0.5 && lists_height > 0.0 {
+        ui.data_mut(|data| data.insert_temp(share_id, resized_height / lists_height));
+    }
     egui::CentralPanel::default()
         .frame(panel_frame())
         .show(ui, |ui| {
