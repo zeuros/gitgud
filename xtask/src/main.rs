@@ -20,11 +20,9 @@ const USAGE: &str = "usage: cargo xtask <video|screenshots|quests|website> [--ou
 scenarios: every one when none is named\n\
        cargo xtask version x.y.z";
 
-const HD_SIZE: [u32; 2] = [1280, 720];
 const FULL_HD_SIZE: [u32; 2] = [1920, 1080];
+/// Videos and screenshots alike, so they show the same layout.
 const VIDEO_ZOOM: f32 = 1.3;
-/// The website's screenshots: the HD window's layout, sharper.
-const WEBSITE_ZOOM: f32 = 1.5;
 const FADE_IN_SECONDS: f64 = 0.5;
 const FADE_OUT_SECONDS: f64 = 0.8;
 /// The poster is the frame this long before the end, ahead of the fade.
@@ -82,12 +80,6 @@ fn main() {
                 &mut Screenshot {
                     binary: &binary,
                     out_dir: &out_dir,
-                    screen_size: if task == "website" {
-                        FULL_HD_SIZE
-                    } else {
-                        HD_SIZE
-                    },
-                    zoom: if task == "website" { WEBSITE_ZOOM } else { 1.0 },
                 },
             ),
             _ => run_named(
@@ -157,15 +149,13 @@ fn record<S: Scenario>(binary: &Path, video_path: &Path) {
 struct Screenshot<'a> {
     binary: &'a Path,
     out_dir: &'a Path,
-    screen_size: [u32; 2],
-    zoom: f32,
 }
 
-/// Runs the scenario on a real window, keeping the window as it ends in `<out>/<name>.png`.
+/// Runs the scenario on a 1920x1080 window zoomed to 130%, keeping the window as it ends in `<out>/<name>.png`.
 impl ScenarioRunner for Screenshot<'_> {
     fn run<S: Scenario>(&mut self) {
         let scenario = S::create();
-        let mut app = Live::launch(self.binary, &scenario, self.screen_size, self.zoom);
+        let mut app = Live::launch(self.binary, &scenario, FULL_HD_SIZE, VIDEO_ZOOM);
         scenario.run(&mut app);
         std::thread::sleep(Duration::from_millis(500));
         let png_path = self.out_dir.join(format!("{}.png", S::NAME));
