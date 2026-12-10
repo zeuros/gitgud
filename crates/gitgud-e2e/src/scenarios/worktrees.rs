@@ -56,7 +56,7 @@ impl Scenario for Worktrees {
         app.click("prototype/canvas-ui");
         app.type_into("Worktree branch to create", "");
         app.press("ctrl+a");
-        app.type_into("Worktree branch to create", "wt/canvas");
+        app.type_text("wt/canvas");
         app.beat();
         app.click("Create worktree");
         app.wait_for("the new worktree", DEFAULT_WAIT, &mut |_| {
