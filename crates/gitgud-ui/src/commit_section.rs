@@ -21,6 +21,7 @@ use gitgud_git::status::WorkDirStatus;
 pub use commit_form::CommitMessage;
 pub use working_tree::FileList;
 
+use crate::agent_view::AgentViewRequest;
 use crate::app::{UiAction, ViewContext};
 use crate::loader::Loader;
 use crate::theme;
@@ -131,6 +132,12 @@ pub fn show(ui: &mut egui::Ui, state: &mut CommitSection, view: &mut ViewContext
     };
     menus::show_confirmation(ui, view);
     state.forget_selection_of_others(repo);
+    // Picking stops in another repository, or once nothing is staged.
+    if view.fixup_picking_repo_id.as_ref() != Some(&repo.id)
+        || repo.data().work_dir_status.staged.is_empty()
+    {
+        *view.fixup_picking_repo_id = None;
+    }
 
     let shas = &repo.selected_commit_shas;
     if shas.first().map(String::as_str) == Some(INDEX_ROW_SHA) {
@@ -214,6 +221,7 @@ fn show_working_tree(
         conflicted_count: status.conflicted.len(),
         has_head: head_sha.is_some(),
         is_amending: draft.is_amending,
+        is_picking_fixup_target: view.fixup_picking_repo_id.is_some(),
     };
     // A file with nothing left to show in its list (discarded, staged) closes its diff.
     if let Some(SelectedFile::WorkingTree { path, list }) = &state.selected_file
@@ -254,6 +262,15 @@ fn show_working_tree(
             .and_then(|sha| repo.commit(sha))
             .map(|commit| CommitMessage::new(&commit.summary, &commit.body));
         draft.toggle_amend(head_message);
+    }
+    if form.toggled_fixup_picking {
+        *view.fixup_picking_repo_id = match view.fixup_picking_repo_id {
+            Some(_) => None,
+            None => Some(repo.id.clone()),
+        };
+        // The log shows, to click the commit in.
+        state.selected_file = None;
+        *view.agent_view_request = Some(AgentViewRequest::Close);
     }
     if form.committed {
         run_git(

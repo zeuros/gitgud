@@ -1,4 +1,4 @@
-//! The commit form: summary, description and amend toggle, its rules and the `git commit` it runs.
+//! The commit form: summary, description, amend and fixup toggles, its rules and the `git commit` it runs.
 
 use egui::{Key, KeyboardShortcut, Modifiers, RichText};
 
@@ -33,6 +33,7 @@ pub struct CommitReadiness {
     /// HEAD points to a commit: false on an unborn branch.
     pub has_head: bool,
     pub is_amending: bool,
+    pub is_picking_fixup_target: bool,
 }
 
 /// A summary is required and no conflict may remain; a commit needs staged changes,
@@ -102,6 +103,7 @@ pub fn summary_length_hint(summary: &str) -> Option<(usize, SummaryLength)> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FormResponse {
     pub toggled_amend: bool,
+    pub toggled_fixup_picking: bool,
     pub committed: bool,
 }
 
@@ -125,6 +127,14 @@ pub fn show(
                 )
                 .on_hover_text("Changes the last commit instead of making a new one");
             response.toggled_amend = amend.clicked();
+            let fixup = ui
+                .add_enabled(
+                    readiness.has_head && readiness.staged_count > 0,
+                    egui::Button::selectable(readiness.is_picking_fixup_target, "\u{f0ad} Fixup")
+                        .small(),
+                )
+                .on_hover_text("Adds the staged changes to a past commit: click it in the log");
+            response.toggled_fixup_picking = fixup.clicked();
         });
     });
 

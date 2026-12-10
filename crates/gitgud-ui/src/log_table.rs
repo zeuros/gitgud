@@ -2,6 +2,7 @@
 
 mod chips;
 mod columns;
+mod fixup_picker;
 pub(crate) mod graph;
 mod header;
 mod keyboard_menu;
@@ -222,10 +223,20 @@ pub fn show(ui: &mut egui::Ui, state: &mut LogTable, view: &mut ViewContext) {
         anchor: state.selection_anchor,
         range_end: state.selection_range_end,
     };
-    let mut new_selection = output.inner.map(|(row, modifiers)| {
-        table_response.request_focus();
-        selection::select_row(&row_keys(repo), &selection, row, modifiers)
-    });
+    let mut new_selection = None;
+    if fixup_picker::is_picking(repo, view) {
+        fixup_picker::show_banner(ui, output.inner_rect, theme::palette(ui), view);
+        if let Some((row, _)) = output.inner
+            && let Some(commit) = commit_at_row(&repo.data().logs, first_commit_row(repo), row)
+        {
+            fixup_picker::pick(ui.ctx(), repo, commit, view);
+        }
+    } else {
+        new_selection = output.inner.map(|(row, modifiers)| {
+            table_response.request_focus();
+            selection::select_row(&row_keys(repo), &selection, row, modifiers)
+        });
+    }
     if new_selection.is_none() {
         new_selection = keyboard_selection(ui, state, repo, table_id, &selection);
     }

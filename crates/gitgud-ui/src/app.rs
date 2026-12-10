@@ -1,5 +1,6 @@
 //! The app's state and frame: repositories, refreshes, git actions, and the window's layout.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -65,6 +66,8 @@ pub struct ViewContext<'a> {
     pub opened_dialog: &'a mut Option<Dialog>,
     /// What to open or close in the agent view once the frame is drawn.
     pub agent_view_request: &'a mut Option<AgentViewRequest>,
+    /// The repository whose log is picking the commit to fixup with the staged changes.
+    pub fixup_picking_repo_id: &'a mut Option<PathBuf>,
 }
 
 impl ViewContext<'_> {
@@ -152,6 +155,7 @@ pub struct App {
     was_focused: bool,
     /// Whether the repository opened last needs Git LFS set up.
     lfs_check: Option<LfsCheck>,
+    fixup_picking_repo_id: Option<PathBuf>,
 }
 
 /// `builder` with the window's size, position and maximized state saved last.
@@ -208,6 +212,7 @@ impl App {
             auto_fetcher: AutoFetcher::default(),
             was_focused: true,
             lfs_check: None,
+            fixup_picking_repo_id: None,
         };
         ctx.set_zoom_factor(app.settings.zoom_factor as f32);
         app.refresher
@@ -235,6 +240,7 @@ impl App {
             ptys: &self.ptys,
             opened_dialog: &mut opened_dialog,
             agent_view_request: &mut agent_view_request,
+            fixup_picking_repo_id: &mut self.fixup_picking_repo_id,
         };
         let views = &mut self.views;
         let palette = theme::palette(ui);

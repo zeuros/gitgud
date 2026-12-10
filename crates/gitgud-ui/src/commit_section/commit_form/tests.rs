@@ -6,6 +6,7 @@ fn ready() -> CommitReadiness {
         conflicted_count: 0,
         has_head: true,
         is_amending: false,
+        is_picking_fixup_target: false,
     }
 }
 
