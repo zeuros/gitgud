@@ -1,10 +1,15 @@
 
 # GitGud ⚔️
 
+[![CI](https://github.com/zeuros/gitgud/actions/workflows/ci.yml/badge.svg)](https://github.com/zeuros/gitgud/actions/workflows/ci.yml)
 [![GitHub release](https://img.shields.io/github/v/release/zeuros/gitgud)](https://github.com/zeuros/gitgud/releases)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Platform](https://img.shields.io/badge/platform-linux%20%7C%20windows%20%7C%20mac-lightgrey)](#)
-[![Rust](https://img.shields.io/badge/Rust-egui-orange)](https://www.egui.rs)
+[![Downloads](https://img.shields.io/github/downloads/zeuros/gitgud/total)](https://github.com/zeuros/gitgud/releases)
+[![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+[![Platform](https://img.shields.io/badge/platform-linux%20%7C%20windows%20%7C%20mac-lightgrey)](https://github.com/zeuros/gitgud/releases)
+[![Rust](https://img.shields.io/badge/Rust-egui-orange?logo=rust)](https://www.egui.rs)
+[![Last commit](https://img.shields.io/github/last-commit/zeuros/gitgud)](https://github.com/zeuros/gitgud/commits/main)
+[![Scanned by SonarCloud](https://img.shields.io/badge/Scanned%20by-SonarCloud-4E9BCD?logo=sonarcloud)](https://sonarcloud.io/summary/new_code?id=zeuros_gitgud)
+[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=zeuros_gitgud&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=zeuros_gitgud)
 [![Stars](https://img.shields.io/github/stars/zeuros/gitgud?style=social)](https://github.com/zeuros/gitgud/stargazers)
 
 > **Get gud at git.**
