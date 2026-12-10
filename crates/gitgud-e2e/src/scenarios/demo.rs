@@ -1,11 +1,12 @@
 //! Port of `e2e/videos/demo-recording.spec.ts`: the captioned tour of the app the website shows, the commit graph,
-//! diffs, a branch's menu and staging a single line.
+//! diffs, a branch's menu, staging a single line and committing it.
 
 use std::path::Path;
+use std::time::Duration;
 
 use super::Scenario;
 use crate::demo_repo::DemoRepos;
-use crate::driver::Driver;
+use crate::driver::{DEFAULT_WAIT, Driver};
 
 /// The diff view's Inline button, shown once a text diff is loaded.
 pub(super) const INLINE: &str = "\u{f036} Inline";
@@ -84,6 +85,19 @@ impl Scenario for Demo {
             "Staged files (1)",
             "That line is now staged\nCommit whenever you're ready",
         );
+
+        let summary = "💨 feat(gitting-gud): yeehaaa";
+        app.type_into("Summary", summary);
+        app.beat();
+        app.wait_until_enabled("Commit staged changes");
+        app.click("Commit staged changes");
+        app.wait_for("the commit", DEFAULT_WAIT, &mut |_| {
+            self.0.git(&["log", "-1", "--format=%s"]) == summary
+        });
+        // Back from the diff to the log, which shows the new commit.
+        app.press("Escape");
+        app.wait_until_shows(summary);
+        app.pause(Duration::from_secs(1));
     }
 }
 

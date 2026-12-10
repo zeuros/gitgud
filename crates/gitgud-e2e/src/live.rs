@@ -566,6 +566,10 @@ impl Driver for Live {
         std::thread::sleep(BEAT);
     }
 
+    fn pause(&mut self, duration: Duration) {
+        std::thread::sleep(duration);
+    }
+
     fn annotate(&mut self, label: &str, caption: &str) {
         self.move_to(label);
         if self.recorder.is_none() {

@@ -271,6 +271,10 @@ impl Driver for Headless {
         self.settle();
     }
 
+    fn pause(&mut self, _duration: Duration) {
+        self.settle();
+    }
+
     fn annotate(&mut self, label: &str, _caption: &str) {
         self.reveal(label);
     }
