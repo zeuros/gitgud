@@ -18,7 +18,7 @@ Every boss fight in git, made beatable. Rebase without fear, undo without shame:
 
 [<img src="docs/img/bonfire.webp" height="20" alt=""> Visit the bonfire and see how gud you can get at git (video tutorials for git beginners)](https://git-gud.mooo.com/#quests)
 
-https://github.com/user-attachments/assets/dddf0546-a4c6-4107-adbf-cb6c50c088e5
+https://github.com/user-attachments/assets/ad504a3a-27cd-4026-bec1-8adc61d3a945
 
 ## Loot
 
