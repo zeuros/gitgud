@@ -413,15 +413,31 @@ impl Live {
         let component = self.component(&widget);
         let _ = block_on(component.scroll_to(ScrollType::Anywhere));
         std::thread::sleep(Duration::from_millis(150));
+        self.current_center_of(label)
+    }
+
+    /// The center of the widget on the screen, where it is now.
+    fn current_center_of(&mut self, label: &str) -> (i32, i32) {
+        let widget = self.widget(label);
+        let component = self.component(&widget);
         let (x, y, width, height) = block_on(component.get_extents(CoordType::Screen))
             .unwrap_or_else(|error| panic!("no extents for `{label}`: {error}"));
         (x + width / 2, y + height / 2)
     }
 
     fn move_to(&mut self, label: &str) {
-        let (x, y) = self.center_of(label);
-        self.xdotool(&["mousemove", &x.to_string(), &y.to_string()]);
-        std::thread::sleep(Duration::from_millis(120));
+        let mut center = self.center_of(label);
+        // A scroll only runs on the next frame, which the mouse move triggers: follows the widget until it stays.
+        for _ in 0..10 {
+            let (x, y) = center;
+            self.xdotool(&["mousemove", &x.to_string(), &y.to_string()]);
+            std::thread::sleep(Duration::from_millis(120));
+            let current_center = self.current_center_of(label);
+            if current_center == center {
+                break;
+            }
+            center = current_center;
+        }
     }
 }
 
