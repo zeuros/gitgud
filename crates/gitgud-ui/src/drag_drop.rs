@@ -209,35 +209,60 @@ pub fn left_panel_row(ui: &mut Ui, response: &Response, node: &Node, view: &mut 
     );
 }
 
-/// Makes a log row a drop target, highlighting its chips (`chips_rect`) or, without any, the row; `sha` is the
-/// row's commit, or the working tree's row.
+/// How a drop target is highlighted while a drag is under way.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum DropHighlight {
+    Candidate,
+    Hovered,
+}
+
+/// The highlight of a log row as a drop target for the dragged item, if it is one; `sha` is the row's commit, or
+/// the working tree's row.
+pub fn log_row_highlight(
+    ui: &Ui,
+    response: &Response,
+    repo: &Repo,
+    sha: &str,
+) -> Option<DropHighlight> {
+    let dragged = DragAndDrop::payload::<DragItem>(ui.ctx())?;
+    let chips = chips_at(repo, sha);
+    if !is_commit_target(&dragged, sha, &chips, &repo.data().logs) {
+        return None;
+    }
+    Some(if response.contains_pointer() {
+        DropHighlight::Hovered
+    } else {
+        DropHighlight::Candidate
+    })
+}
+
+/// Makes a log row a drop target, outlining the row when it has no chips to light up (`has_chips`).
 pub fn log_row(
     ui: &mut Ui,
     response: &Response,
-    chips_rect: Rect,
+    highlight: Option<DropHighlight>,
+    has_chips: bool,
     repo: &Repo,
     sha: &str,
     view: &mut ViewContext,
 ) {
     draw_overlays(ui, view);
 
-    let Some(dragged) = DragAndDrop::payload::<DragItem>(ui.ctx()) else {
+    let Some(highlight) = highlight else {
         return;
     };
-    let chips = chips_at(repo, sha);
-    if !is_commit_target(&dragged, sha, &chips, &repo.data().logs) {
-        return;
+    if !has_chips {
+        highlight_target(
+            ui,
+            response.rect.shrink(1.0),
+            highlight == DropHighlight::Hovered,
+        );
     }
-    let target_rect = if chips_rect.is_positive() {
-        chips_rect.expand(2.0)
-    } else {
-        response.rect.shrink(1.0)
-    };
-    highlight_target(ui, target_rect, response.contains_pointer());
 
     let Some(dragged) = response.dnd_release_payload::<DragItem>() else {
         return;
     };
+    let chips = chips_at(repo, sha);
     let items = commit_items(&dragged, sha, &chips, &DropContext::of(repo));
     open_menu(
         ui.ctx(),

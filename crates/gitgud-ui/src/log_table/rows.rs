@@ -261,15 +261,16 @@ fn show_row(
             .is_some_and(|pos| {
                 chips_cell.contains(pos) || stack_rect.is_some_and(|stack| stack.contains(pos))
             });
+    let drop_highlight = crate::drag_drop::log_row_highlight(ui, &response, repo, sha);
     let chip_rects = chips::draw(
         ui,
         stack_id,
         chips_cell,
         &row_chips,
         repo,
-        lane,
-        palette,
+        (lane, palette),
         chips_hovered,
+        drop_highlight,
     );
     let stack = chip_rects
         .iter()
@@ -302,7 +303,15 @@ fn show_row(
     }
     let right_clicked = chip_event(pointer, egui::Response::secondary_clicked);
     row_menu(ui, &response, right_clicked, &row_chips, repo, sha, view);
-    crate::drag_drop::log_row(ui, &response, stack, repo, sha, view);
+    crate::drag_drop::log_row(
+        ui,
+        &response,
+        drop_highlight,
+        !row_chips.is_empty(),
+        repo,
+        sha,
+        view,
+    );
     chip_event(pointer, egui::Response::clicked)?;
     let modifiers = ui.input(|input| input.modifiers);
     Some((

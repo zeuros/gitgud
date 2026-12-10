@@ -11,7 +11,7 @@ use gitgud_git::branch::{LocalAndRemoteBranch, normalized_branch_name};
 use gitgud_git::tag::LocalAndRemoteTag;
 
 use super::graph;
-use crate::drag_drop::DragItem;
+use crate::drag_drop::{DragItem, DropHighlight};
 use crate::theme::Palette;
 
 const CHECK: &str = "\u{f00c}";
@@ -143,8 +143,8 @@ pub fn chip_text(chip: &Chip, other_worktree_of: impl Fn(&str) -> bool) -> Strin
     }
 }
 
-/// Draws the chips of a row in `cell`, hue-rotated like the commit's `lane`; all of them, full width, while `hovered`.
-/// Returns the drawn chips' rects, in order.
+/// Draws the chips of a row in `cell`, hue-rotated like the commit's `lane`; all of them, full width, while `hovered`;
+/// lit up as a drop target by `drop_highlight`. Returns the drawn chips' rects, in order.
 #[allow(clippy::too_many_arguments)]
 pub fn draw(
     ui: &egui::Ui,
@@ -152,9 +152,9 @@ pub fn draw(
     cell: Rect,
     chips: &[Chip],
     repo: &Repo,
-    lane: usize,
-    palette: &Palette,
+    (lane, palette): (usize, &Palette),
     hovered: bool,
+    drop_highlight: Option<DropHighlight>,
 ) -> Vec<Rect> {
     let Some(first) = chips.first() else {
         return Vec::new();
@@ -170,7 +170,7 @@ pub fn draw(
             chips,
             left,
             &top,
-            (lane, palette),
+            (lane, palette, drop_highlight),
             &other_worktree_of,
         );
     }
@@ -184,8 +184,8 @@ pub fn draw(
         pos2(left, top(0)),
         &text,
         max_width,
-        lane,
-        palette,
+        (lane, palette),
+        drop_highlight,
     );
     if chips.len() > 1 {
         painter.text(
@@ -207,7 +207,7 @@ fn draw_stack(
     chips: &[Chip],
     left: f32,
     top: &dyn Fn(usize) -> f32,
-    (lane, palette): (usize, &Palette),
+    (lane, palette, drop_highlight): (usize, &Palette, Option<DropHighlight>),
     other_worktree_of: &dyn Fn(&str) -> bool,
 ) -> Vec<Rect> {
     let ctx = ui.ctx();
@@ -235,7 +235,14 @@ fn draw_stack(
             painter.set_opacity(if index == 0 { 1.0 } else { progress });
             let origin = pos2(slot.x + nudge, top(0) + (slot.y - top(0)) * eased);
             let text = chip_text(chip, other_worktree_of);
-            let rect = draw_chip(&painter, origin, &text, f32::INFINITY, lane, palette);
+            let rect = draw_chip(
+                &painter,
+                origin,
+                &text,
+                f32::INFINITY,
+                (lane, palette),
+                drop_highlight,
+            );
             ctx.data_mut(|data| data.insert_temp(width_id, rect.width()));
             Rect::from_min_size(slot, rect.size())
         })
@@ -253,8 +260,8 @@ fn draw_chip(
     top_left: Pos2,
     text: &str,
     max_width: f32,
-    lane: usize,
-    palette: &Palette,
+    (lane, palette): (usize, &Palette),
+    drop_highlight: Option<DropHighlight>,
 ) -> Rect {
     let mut job = LayoutJob::simple_singleline(
         text.to_string(),
@@ -269,13 +276,21 @@ fn draw_chip(
     );
     let radius = CornerRadius::same(3);
     painter.add(palette.chip_shadow.as_shape(rect, radius));
-    painter.rect(
-        rect,
-        radius,
-        graph::lane_color(lane, palette.chip_fill),
-        Stroke::new(1.0, graph::lane_color(lane, palette.chip_border)),
-        StrokeKind::Inside,
-    );
+    let fill = graph::lane_color(lane, palette.chip_fill);
+    let (fill, stroke) = match drop_highlight {
+        None => (
+            fill,
+            Stroke::new(1.0, graph::lane_color(lane, palette.chip_border)),
+        ),
+        Some(DropHighlight::Candidate) => {
+            (fill, Stroke::new(1.0, palette.primary.gamma_multiply(0.5)))
+        }
+        Some(DropHighlight::Hovered) => (
+            fill.lerp_to_gamma(palette.primary, 0.3),
+            Stroke::new(2.0, palette.primary),
+        ),
+    };
+    painter.rect(rect, radius, fill, stroke, StrokeKind::Inside);
     let text_top = rect.center().y - galley.size().y / 2.0;
     painter.galley(
         pos2(rect.left() + PADDING_X, text_top),
