@@ -18,6 +18,9 @@ const PADDING_LEFT: f32 = 12.0;
 const PADDING_RIGHT: f32 = 6.0;
 const ICON_WIDTH: f32 = 14.0;
 const CLOSE_SIZE: f32 = 20.0;
+/// The close cross's glyph, narrower than its hover circle.
+const CLOSE_GLYPH_WIDTH: f32 = 10.0;
+const TEXT_TO_CLOSE_GAP: f32 = 4.0;
 const PLUS_SIZE: f32 = 28.0;
 /// Tabs shrink down to this width when they don't fit.
 const MIN_TAB_WIDTH: f32 = 72.0;
@@ -344,7 +347,12 @@ fn chrome_width(label: &TabLabel) -> f32 {
     } else {
         0.0
     };
-    PADDING_LEFT + icon_width + 6.0 + CLOSE_SIZE + PADDING_RIGHT
+    PADDING_LEFT + icon_width + text_to_close_width() + PADDING_RIGHT
+}
+
+/// From the text's end to the tab's padding: the gap, then the close button.
+fn text_to_close_width() -> f32 {
+    TEXT_TO_CLOSE_GAP + CLOSE_GLYPH_WIDTH / 2.0 + CLOSE_SIZE / 2.0
 }
 
 fn close_rect(tab: Rect) -> Rect {
@@ -410,7 +418,8 @@ fn paint_tab(ui: &Ui, rect: Rect, tab: &TabPaint) {
     }
 
     let close = close_rect(rect);
-    let text_width = (close.left() - 6.0 - left).max(0.0);
+    let text_width =
+        (close.center().x - CLOSE_GLYPH_WIDTH / 2.0 - TEXT_TO_CLOSE_GAP - left).max(0.0);
     let font_family = if tab.is_selected {
         FontFamily::Name(fonts::SEMIBOLD.into())
     } else {
