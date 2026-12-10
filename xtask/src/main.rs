@@ -20,8 +20,8 @@ const USAGE: &str = "usage: cargo xtask <video|screenshots|quests|website> [--ou
 scenarios: every one when none is named\n\
        cargo xtask version x.y.z";
 
-/// The quests' and the website's display: 1920x1080, the HD window zoomed.
-const QUEST_SCALE: f32 = 1.5;
+/// The videos' and the website's display: 1920x1080, the HD window zoomed.
+const FULL_HD_SCALE: f32 = 1.5;
 const FADE_IN_SECONDS: f64 = 0.5;
 const FADE_OUT_SECONDS: f64 = 0.8;
 /// The poster is the frame this long before the end, ahead of the fade.
@@ -79,7 +79,11 @@ fn main() {
                 &mut Screenshot {
                     binary: &binary,
                     out_dir: &out_dir,
-                    scale: if task == "website" { QUEST_SCALE } else { 1.0 },
+                    scale: if task == "website" {
+                        FULL_HD_SCALE
+                    } else {
+                        1.0
+                    },
                 },
             ),
             _ => run_named(
@@ -124,11 +128,11 @@ struct Record<'a> {
     out_dir: &'a Path,
 }
 
-/// Runs the scenario on a real window, recording it to `<out>/<name>.mp4`.
+/// Runs the scenario on a real window, recording it in 1920x1080 to `<out>/<name>.mp4`.
 impl ScenarioRunner for Record<'_> {
     fn run<S: Scenario>(&mut self) {
         let video_path = self.out_dir.join(format!("{}.mp4", S::NAME));
-        record::<S>(self.binary, &video_path, 1.0);
+        record::<S>(self.binary, &video_path, FULL_HD_SCALE);
         println!("{}", video_path.display());
     }
 }
@@ -176,7 +180,7 @@ impl ScenarioRunner for Quest<'_> {
     fn run<S: Scenario>(&mut self) {
         let work_dir = tempfile::tempdir().unwrap();
         let raw_video_path = work_dir.path().join(format!("{}.mkv", S::NAME));
-        record::<S>(self.binary, &raw_video_path, QUEST_SCALE);
+        record::<S>(self.binary, &raw_video_path, FULL_HD_SCALE);
 
         let duration_seconds = duration_seconds(&raw_video_path);
         let fades = format!(
