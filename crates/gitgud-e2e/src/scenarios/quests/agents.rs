@@ -81,7 +81,7 @@ fn fire_task(pace: u64) -> Task {
                 "shop.js",
                 &shop(&[("health", 10), ("fire", 20)]),
             ),
-            Step::commit(1500 * pace, "feat: sell fire potions"),
+            Step::commit(1500 * pace, "✨ feat: sell fire potions"),
             Step::say(
                 800,
                 "Done: fire potions sell for 20 gold, committed on agent/fire-potions.",
@@ -130,7 +130,7 @@ impl Scenario for WorktreeAgent {
     /// An agent on a task in a worktree of its own, leaving main and the user's files alone.
     fn run(&self, app: &mut impl Driver) {
         let repo = &self.0.repo;
-        app.wait_until_shows("docs: opening hours");
+        app.wait_until_shows("📝 docs: opening hours");
         app.annotate(
             "Agents",
             "Agents: the AI coding CLIs\nrunning in this repository",
@@ -146,7 +146,12 @@ impl Scenario for WorktreeAgent {
             "Close the agent view",
             "A new linked worktree and branch,\nnamed after the task",
         );
-        wait_for_agent_commit(app, repo, "agent/fire-potions", "feat: sell fire potions");
+        wait_for_agent_commit(
+            app,
+            repo,
+            "agent/fire-potions",
+            "✨ feat: sell fire potions",
+        );
         app.beat();
         close_agent_view(app);
 
@@ -154,16 +159,16 @@ impl Scenario for WorktreeAgent {
         app.wait_until_shows("Sell fire potions");
         app.annotate("Sell fire potions", "Done: it waits for you");
         app.annotate("fire-potions", "Its worktree, on agent/fire-potions");
-        app.wait_until_shows("feat: sell fire potions");
+        app.wait_until_shows("✨ feat: sell fire potions");
         app.annotate(
-            "feat: sell fire potions",
+            "✨ feat: sell fire potions",
             "Its commit, on its own branch:\nreview it, then merge",
         );
         assert_eq!(
             git(repo, &["status", "--porcelain", "--untracked-files=no"]),
             ""
         );
-        assert_eq!(subject_of(repo, "main"), "docs: opening hours");
+        assert_eq!(subject_of(repo, "main"), "📝 docs: opening hours");
         app.annotate("main", "main and your files: untouched");
     }
 }
@@ -189,7 +194,7 @@ impl Scenario for LordReflog {
             steps: vec![
                 Step::say(1500, "I'll add ice potions to the shop."),
                 Step::write(2000, "shop.js", &shop(&[("health", 10), ("ice", 25)])),
-                Step::commit(2000, "feat: sell ice potions"),
+                Step::commit(2000, "✨ feat: sell ice potions"),
                 Step::say(800, "Done: ice potions sell for 25 gold."),
             ],
         };
@@ -207,7 +212,7 @@ impl Scenario for LordReflog {
     /// The final boss: the Konami code summons him, then two agents' work joins one history through a conflict.
     fn run(&self, app: &mut impl Driver) {
         let repo = &self.0.repo;
-        app.wait_until_shows("docs: opening hours");
+        app.wait_until_shows("📝 docs: opening hours");
         app.beat();
         for key in KONAMI_CODE {
             app.press(key);
@@ -245,13 +250,13 @@ impl Scenario for LordReflog {
 
         self.0.wait_for_agent_done(app, "ice-potions");
         self.0.wait_for_agent_done(app, "fire-potions");
-        app.wait_until_shows("feat: sell fire potions");
+        app.wait_until_shows("✨ feat: sell fire potions");
         app.annotate(
             "Sell fire potions",
             "Both done: their work\nwaits on their branches",
         );
 
-        app.drag("docs: opening hours", "feat: sell fire potions");
+        app.drag("📝 docs: opening hours", "✨ feat: sell fire potions");
         let fast_forward = "Fast-forward main to agent/fire-potions (1 commit)";
         app.wait_until_shows(fast_forward);
         app.annotate(fast_forward, "First: fire potions join main");
@@ -260,7 +265,7 @@ impl Scenario for LordReflog {
             app,
             repo,
             &["log", "-1", "--format=%s", "main"],
-            "feat: sell fire potions",
+            "✨ feat: sell fire potions",
         );
         app.beat();
 

@@ -25,16 +25,16 @@ impl Scenario for Demo {
     }
 
     fn run(&self, app: &mut impl Driver) {
-        app.wait_until_shows("feat: dark mode CSS with custom properties");
+        app.wait_until_shows("✨ feat: dark mode CSS with custom properties");
         app.annotate(
-            "feat: theme toggle with localStorage persistence",
+            "✨ feat: theme toggle with localStorage persistence",
             "Your whole history at a glance\nBranches, tags & stashes",
         );
 
         // A commit's diff, then another's.
         open_diff(
             app,
-            "feat: dark mode CSS with custom properties",
+            "✨ feat: dark mode CSS with custom properties",
             "styles.css",
         );
         app.annotate(
@@ -42,7 +42,7 @@ impl Scenario for Demo {
             "Syntax highlighted diffs\nSide by side, inline or by hunk",
         );
         app.press("Escape");
-        open_diff(app, "feat: implement add, delete and toggle", "app.js");
+        open_diff(app, "✨ feat: implement add, delete and toggle", "app.js");
         app.beat();
         app.press("Escape");
 

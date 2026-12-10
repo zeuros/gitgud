@@ -71,7 +71,7 @@ impl Scenario for LeftPanelKeyboard {
         app.press("Space");
         app.wait_for("the branch tip selected", DEFAULT_WAIT, &mut |app| {
             app.selected()
-                .contains(&"experiment: add clear storage function".to_owned())
+                .contains(&"🧪 experiment: add clear storage function".to_owned())
         });
         assert_eq!(focused_row(app).as_deref(), Some("local-storage"));
     }

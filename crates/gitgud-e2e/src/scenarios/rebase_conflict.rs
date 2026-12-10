@@ -17,22 +17,26 @@ fn conflicting_repo() -> TestRepo {
     repo.commit(
         "app.js",
         "const version = 'base';\n",
-        "feat: initial commit",
+        "✨ feat: initial commit",
     );
     repo.run(&["checkout", "-q", "-b", "feature"]);
     repo.commit(
         "app.js",
         "const version = 'feature';\n",
-        "feat: feature version",
+        "✨ feat: feature version",
     );
     repo.run(&["checkout", "-q", "main"]);
-    repo.commit("app.js", "const version = 'main';\n", "feat: main version");
+    repo.commit(
+        "app.js",
+        "const version = 'main';\n",
+        "✨ feat: main version",
+    );
     repo
 }
 
 /// Starts the rebase from the branch's menu and waits for it to stop on the conflict.
 fn rebase_main_onto_feature(app: &mut impl Driver) {
-    app.wait_until_shows("feat: main version");
+    app.wait_until_shows("✨ feat: main version");
     app.right_click("feature");
     app.click("Rebase main onto feature");
     app.wait_until_shows(CONTINUE);
@@ -82,7 +86,7 @@ impl Scenario for RebaseConflictResolve {
         });
         assert_eq!(
             repo.run(&["log", "--format=%s", "main"]).trim(),
-            "feat: main version\nfeat: feature version\nfeat: initial commit"
+            "✨ feat: main version\n✨ feat: feature version\n✨ feat: initial commit"
         );
         assert_eq!(
             std::fs::read_to_string(repo.path.join("app.js")).unwrap(),

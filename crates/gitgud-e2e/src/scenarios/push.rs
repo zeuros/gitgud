@@ -26,7 +26,13 @@ impl Scenario for Push {
         git_in(remote.path(), &["init", "-q", "--bare"]);
         demo.git(&["remote", "add", "origin", remote.path().to_str().unwrap()]);
         demo.git(&["push", "-q", "origin", "main"]);
-        demo.git(&["commit", "-q", "--amend", "-m", "docs: update the README"]);
+        demo.git(&[
+            "commit",
+            "-q",
+            "--amend",
+            "-m",
+            "📝 docs: update the README",
+        ]);
         Self { demo, remote }
     }
 
@@ -36,7 +42,7 @@ impl Scenario for Push {
 
     fn run(&self, app: &mut impl Driver) {
         let Self { demo, remote } = self;
-        app.wait_until_shows("docs: update the README");
+        app.wait_until_shows("📝 docs: update the README");
 
         // Chooses the upstream.
         app.right_click("main");

@@ -31,19 +31,19 @@ impl Scenario for Reword {
         let repos = &self.0;
         let subjects_before = repos.git(&["log", "--format=%s"]);
         let status_before = repos.git(&["status", "--porcelain"]);
-        app.wait_until_shows("feat: add base styles");
+        app.wait_until_shows("✨ feat: add base styles");
 
-        reword(app, "feat: add base styles", " for every page");
-        reword(app, "feat: add HTML structure", " of the page");
+        reword(app, "✨ feat: add base styles", " for every page");
+        reword(app, "✨ feat: add HTML structure", " of the page");
 
         let subjects_after = subjects_before
             .replace(
-                "feat: add base styles",
-                "feat: add base styles for every page",
+                "✨ feat: add base styles",
+                "✨ feat: add base styles for every page",
             )
             .replace(
-                "feat: add HTML structure",
-                "feat: add HTML structure of the page",
+                "✨ feat: add HTML structure",
+                "✨ feat: add HTML structure of the page",
             );
         assert_eq!(repos.git(&["log", "--format=%s"]), subjects_after);
         assert!(!repos.base.join(".git/rebase-merge").exists());
@@ -68,7 +68,7 @@ fn reword(app: &mut impl Driver, subject: &str, suffix: &str) {
 /// ```text
 /// feat: four   c.txt = c1
 /// feat: three  b.txt = b1
-/// feat: two    a.txt = a2   ← conflicts once "feat: one" is dropped or applied after it
+/// feat: two    a.txt = a2   ← conflicts once "✨ feat: one" is dropped or applied after it
 /// feat: one    a.txt = a1
 /// chore: init  a.txt = a0, b.txt = b0
 /// ```
@@ -76,11 +76,11 @@ fn actions_repo() -> TestRepo {
     let repo = TestRepo::empty();
     repo.write("a.txt", "a0\n");
     repo.run(&["add", "a.txt"]);
-    repo.commit("b.txt", "b0\n", "chore: init");
-    repo.commit("a.txt", "a1\n", "feat: one");
-    repo.commit("a.txt", "a2\n", "feat: two");
-    repo.commit("b.txt", "b1\n", "feat: three");
-    repo.commit("c.txt", "c1\n", "feat: four");
+    repo.commit("b.txt", "b0\n", "🔧 chore: init");
+    repo.commit("a.txt", "a1\n", "✨ feat: one");
+    repo.commit("a.txt", "a2\n", "✨ feat: two");
+    repo.commit("b.txt", "b1\n", "✨ feat: three");
+    repo.commit("c.txt", "c1\n", "✨ feat: four");
     repo
 }
 
@@ -145,11 +145,16 @@ impl Scenario for DropCommit {
 
     fn run(&self, app: &mut impl Driver) {
         let repo = &self.0;
-        commit_menu(app, "feat: three", "Drop commit");
+        commit_menu(app, "✨ feat: three", "Drop commit");
         wait_for_subjects(
             app,
             repo,
-            &["feat: four", "feat: two", "feat: one", "chore: init"],
+            &[
+                "✨ feat: four",
+                "✨ feat: two",
+                "✨ feat: one",
+                "🔧 chore: init",
+            ],
         );
         assert_eq!(file_at(repo, "HEAD", "b.txt"), "b0");
         expect_no_rebase_left(app, repo);
@@ -171,14 +176,19 @@ impl Scenario for SquashCommit {
 
     fn run(&self, app: &mut impl Driver) {
         let repo = &self.0;
-        commit_menu(app, "feat: two", "Squash into previous commit…");
+        commit_menu(app, "✨ feat: two", "Squash into previous commit…");
         app.wait_until_shows("Squash");
         app.beat();
         app.click("Squash");
         wait_for_subjects(
             app,
             repo,
-            &["feat: four", "feat: three", "feat: one", "chore: init"],
+            &[
+                "✨ feat: four",
+                "✨ feat: three",
+                "✨ feat: one",
+                "🔧 chore: init",
+            ],
         );
         assert_eq!(file_at(repo, "HEAD~2", "a.txt"), "a2");
         expect_no_rebase_left(app, repo);
@@ -201,8 +211,8 @@ impl Scenario for InteractiveRebaseDrop {
 
     fn run(&self, app: &mut impl Driver) {
         let repo = &self.0;
-        open_interactive_rebase(app, "feat: two");
-        app.click("Action of feat: three");
+        open_interactive_rebase(app, "✨ feat: two");
+        app.click("Action of ✨ feat: three");
         app.wait_until_shows("Drop");
         app.click("Drop");
         app.beat();
@@ -210,7 +220,12 @@ impl Scenario for InteractiveRebaseDrop {
         wait_for_subjects(
             app,
             repo,
-            &["feat: four", "feat: two", "feat: one", "chore: init"],
+            &[
+                "✨ feat: four",
+                "✨ feat: two",
+                "✨ feat: one",
+                "🔧 chore: init",
+            ],
         );
         expect_no_rebase_left(app, repo);
     }
@@ -232,10 +247,10 @@ impl Scenario for DropCommitConflict {
 
     fn run(&self, app: &mut impl Driver) {
         let repo = &self.0;
-        commit_menu(app, "feat: one", "Drop commit");
+        commit_menu(app, "✨ feat: one", "Drop commit");
         wait_for_rebase_conflict(app, repo);
 
-        // Keeps "feat: two"'s side, the commit being replayed.
+        // Keeps "✨ feat: two"'s side, the commit being replayed.
         app.click("WIP");
         app.wait_until_shows("a.txt");
         app.click("a.txt");
@@ -256,7 +271,12 @@ impl Scenario for DropCommitConflict {
         wait_for_subjects(
             app,
             repo,
-            &["feat: four", "feat: three", "feat: two", "chore: init"],
+            &[
+                "✨ feat: four",
+                "✨ feat: three",
+                "✨ feat: two",
+                "🔧 chore: init",
+            ],
         );
         assert_eq!(file_at(repo, "HEAD", "a.txt"), "a2");
         expect_no_rebase_left(app, repo);
@@ -280,8 +300,8 @@ impl Scenario for InteractiveRebaseConflictAbort {
     fn run(&self, app: &mut impl Driver) {
         let repo = &self.0;
         let head_before = repo.head();
-        open_interactive_rebase(app, "feat: one");
-        app.click("Move feat: two down");
+        open_interactive_rebase(app, "✨ feat: one");
+        app.click("Move ✨ feat: two down");
         app.beat();
         app.click("Rebase");
         wait_for_rebase_conflict(app, repo);
@@ -291,7 +311,7 @@ impl Scenario for InteractiveRebaseConflictAbort {
         assert_eq!(repo.head(), head_before);
         assert_eq!(
             subjects(repo),
-            "feat: four\nfeat: three\nfeat: two\nfeat: one\nchore: init"
+            "✨ feat: four\n✨ feat: three\n✨ feat: two\n✨ feat: one\n🔧 chore: init"
         );
     }
 }
@@ -311,16 +331,16 @@ impl Scenario for MoveCommitDown {
 
     fn run(&self, app: &mut impl Driver) {
         let repo = &self.0;
-        commit_menu(app, "feat: three", "Move commit down");
+        commit_menu(app, "✨ feat: three", "Move commit down");
         wait_for_subjects(
             app,
             repo,
             &[
-                "feat: four",
-                "feat: two",
-                "feat: three",
-                "feat: one",
-                "chore: init",
+                "✨ feat: four",
+                "✨ feat: two",
+                "✨ feat: three",
+                "✨ feat: one",
+                "🔧 chore: init",
             ],
         );
         expect_no_rebase_left(app, repo);
@@ -361,13 +381,15 @@ impl Scenario for FixupCommit {
 
     fn run(&self, app: &mut impl Driver) {
         let repo = &self.0;
-        fixup(app, repo, "b.txt", "b2\n", "feat: three");
-        app.wait_for("the fixup in \"feat: three\"", DEFAULT_WAIT, &mut |_| {
-            file_at(repo, "HEAD~1", "b.txt") == "b2"
-        });
+        fixup(app, repo, "b.txt", "b2\n", "✨ feat: three");
+        app.wait_for(
+            "the fixup in \"✨ feat: three\"",
+            DEFAULT_WAIT,
+            &mut |_| file_at(repo, "HEAD~1", "b.txt") == "b2",
+        );
         assert_eq!(
             subjects(repo),
-            "feat: four\nfeat: three\nfeat: two\nfeat: one\nchore: init"
+            "✨ feat: four\n✨ feat: three\n✨ feat: two\n✨ feat: one\n🔧 chore: init"
         );
         assert_eq!(repo.run(&["status", "--porcelain"]), "");
         expect_no_rebase_left(app, repo);
@@ -390,14 +412,14 @@ impl Scenario for FixupConflictAbort {
 
     fn run(&self, app: &mut impl Driver) {
         let repo = &self.0;
-        fixup(app, repo, "a.txt", "a3\n", "feat: one");
+        fixup(app, repo, "a.txt", "a3\n", "✨ feat: one");
         wait_for_rebase_conflict(app, repo);
 
         app.click(ABORT);
         expect_no_rebase_left(app, repo);
         assert_eq!(
             subjects(repo),
-            "fixup! feat: one\nfeat: four\nfeat: three\nfeat: two\nfeat: one\nchore: init"
+            "fixup! ✨ feat: one\n✨ feat: four\n✨ feat: three\n✨ feat: two\n✨ feat: one\n🔧 chore: init"
         );
     }
 }

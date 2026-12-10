@@ -72,7 +72,7 @@ fn open_shop() -> TestRepo {
             ),
             ("shop.js", &shop(&[("health", 10)])),
         ],
-        "chore: open the potion shop",
+        "🔧 chore: open the potion shop",
     );
     commit_files(
         &repo,
@@ -80,7 +80,7 @@ fn open_shop() -> TestRepo {
             "README.md",
             "# Potion shop\n\nSells potions to adventurers.\n\nOpen from dawn to dusk.\n",
         )],
-        "docs: opening hours",
+        "📝 docs: opening hours",
     );
     repo
 }
@@ -91,12 +91,12 @@ fn sell_mana(repo: &TestRepo) {
     commit_files(
         repo,
         &[("shop.js", &shop(&[("health", 10), ("mana", 10)]))],
-        "feat: sell mana potions",
+        "✨ feat: sell mana potions",
     );
     commit_files(
         repo,
         &[("shop.js", &shop(&[("health", 10), ("mana", 15)]))],
-        "feat: mana costs more",
+        "✨ feat: mana costs more",
     );
 }
 
@@ -111,7 +111,7 @@ fn diverged_shop() -> TestRepo {
             "README.md",
             "# Potion shop\n\nSells potions to adventurers.\n\nOpen from dawn till dusk.\n",
         )],
-        "fix: typo in the README",
+        "🐛 fix: typo in the README",
     );
     repo
 }

@@ -30,14 +30,14 @@ fn first_commit_repo() -> TestRepo {
             ),
             ("shop.js", &shop(&[("health", 10)])),
         ],
-        "chore: open the potion shop",
+        "🔧 chore: open the potion shop",
     );
     repo
 }
 
 /// Stages the working tree's edits into the index, then commits them.
 fn first_commit(repo: &TestRepo, app: &mut impl Driver) {
-    app.wait_until_shows("chore: open the potion shop");
+    app.wait_until_shows("🔧 chore: open the potion shop");
     // Edits made once the app is open, so the watcher shows them arriving.
     write_files(
         repo,
@@ -63,15 +63,15 @@ fn first_commit(repo: &TestRepo, app: &mut impl Driver) {
         "The index (staging area)\nholds the next commit",
     );
 
-    app.type_into("Summary", "feat: sell mana potions");
+    app.type_into("Summary", "✨ feat: sell mana potions");
     app.annotate(
         "Commit staged changes",
         "Commit: a snapshot\nwith a message",
     );
     app.click("Commit staged changes");
-    app.wait_until_shows("feat: sell mana potions");
+    app.wait_until_shows("✨ feat: sell mana potions");
     app.annotate(
-        "feat: sell mana potions",
+        "✨ feat: sell mana potions",
         "Your first commit\nHEAD points to it",
     );
     assert_eq!(git(repo, &["status", "--porcelain"]), "");
@@ -81,7 +81,7 @@ quest!(Branch, "02-branch", open_shop(), branch);
 
 /// Creates a branch, then commits on it: the branch moves, main stays.
 fn branch(repo: &TestRepo, app: &mut impl Driver) {
-    app.wait_until_shows("docs: opening hours");
+    app.wait_until_shows("📝 docs: opening hours");
     app.annotate("main", "A branch is a label\non a commit");
 
     menu_item(app, "main", "Create branch here", "A new branch, here");
@@ -94,10 +94,10 @@ fn branch(repo: &TestRepo, app: &mut impl Driver) {
     app.annotate("mana", "Checked out:\nHEAD now follows feature/mana");
 
     repo.write("shop.js", &shop(&[("health", 10), ("mana", 10)]));
-    commit_everything(app, repo, "feat: sell mana potions");
-    app.annotate("feat: sell mana potions", "feature/mana moved forward…");
+    commit_everything(app, repo, "✨ feat: sell mana potions");
+    app.annotate("✨ feat: sell mana potions", "feature/mana moved forward…");
     app.annotate("main", "…main stayed behind");
-    assert_eq!(subject_of(repo, "main"), "docs: opening hours");
+    assert_eq!(subject_of(repo, "main"), "📝 docs: opening hours");
 }
 
 quest!(Stash, "03-stash", stash_repo(), stash);
@@ -108,14 +108,14 @@ fn stash_repo() -> TestRepo {
     commit_files(
         &repo,
         &[("shop.js", &shop(&[("health", 10), ("mana", 10)]))],
-        "feat: sell mana potions",
+        "✨ feat: sell mana potions",
     );
     repo
 }
 
 /// Puts half-done work aside to fix main, then takes it back.
 fn stash(repo: &TestRepo, app: &mut impl Driver) {
-    app.wait_until_shows("feat: sell mana potions");
+    app.wait_until_shows("✨ feat: sell mana potions");
     repo.write("shop.js", &shop(&[("health", 10), ("mana", 15)]));
     app.wait_until_shows("WIP");
     app.annotate("WIP", "Half-done work on feature/mana");
@@ -135,8 +135,8 @@ fn stash(repo: &TestRepo, app: &mut impl Driver) {
         "README.md",
         "# Potion shop\n\nSells potions to adventurers.\n\nOpen from dawn to dusk, every day.\n",
     );
-    commit_everything(app, repo, "fix: open every day");
-    app.annotate("fix: open every day", "Fixed on main");
+    commit_everything(app, repo, "🐛 fix: open every day");
+    app.annotate("🐛 fix: open every day", "Fixed on main");
 
     menu_item(app, "mana", "Checkout feature/mana", "Back to feature/mana");
     wait_for_branch(app, repo, "feature/mana");
@@ -169,7 +169,7 @@ impl Scenario for Remote {
         commit_files(
             &repo,
             &[("shop.js", &shop(&[("health", 10), ("mana", 10)]))],
-            "feat: sell mana potions",
+            "✨ feat: sell mana potions",
         );
         Self { repo, origin }
     }
@@ -180,7 +180,7 @@ impl Scenario for Remote {
 
     fn run(&self, app: &mut impl Driver) {
         let Self { repo, origin } = self;
-        app.wait_until_shows("feat: sell mana potions");
+        app.wait_until_shows("✨ feat: sell mana potions");
         app.annotate("main", "main has a commit\norigin (the remote) hasn't");
 
         app.annotate("Push", "Push: upload your commits");
@@ -193,7 +193,7 @@ impl Scenario for Remote {
         );
         app.beat();
         app.annotate(
-            "feat: sell mana potions",
+            "✨ feat: sell mana potions",
             "origin/main caught up:\nthe upstream of main",
         );
 
@@ -205,10 +205,10 @@ impl Scenario for Remote {
         // Fetch waits for the push's refresh.
         app.wait_until_enabled("Fetch");
         app.click("Fetch");
-        app.wait_until_shows("docs: list the potions");
-        assert_eq!(subject_of(repo, "main"), "feat: sell mana potions");
+        app.wait_until_shows("📝 docs: list the potions");
+        assert_eq!(subject_of(repo, "main"), "✨ feat: sell mana potions");
         app.annotate(
-            "docs: list the potions",
+            "📝 docs: list the potions",
             "origin/main is ahead now\nyour main and files didn't move",
         );
 
@@ -218,7 +218,7 @@ impl Scenario for Remote {
             app,
             repo,
             &["log", "-1", "--format=%s"],
-            "docs: list the potions",
+            "📝 docs: list the potions",
         );
         app.beat();
         app.annotate("main", "main fast-forwarded\nto the teammate's commit");
@@ -244,7 +244,7 @@ fn teammate_pushes(origin: &Path) {
             "commit",
             "-q",
             "-m",
-            "docs: list the potions",
+            "📝 docs: list the potions",
         ],
     );
     git_in(clone.path(), &["push", "-q", "origin", "main"]);

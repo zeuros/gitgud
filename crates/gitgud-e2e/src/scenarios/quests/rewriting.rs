@@ -19,7 +19,7 @@ fn mana_shop(mana_subject: &str) -> TestRepo {
     commit_files(
         &repo,
         &[("shop.js", &shop(&[("health", 10), ("mana", 15)]))],
-        "feat: mana costs more",
+        "✨ feat: mana costs more",
     );
     repo
 }
@@ -27,21 +27,21 @@ fn mana_shop(mana_subject: &str) -> TestRepo {
 quest!(
     Reword,
     "10-reword",
-    mana_shop("feat: sell mana potoins"),
+    mana_shop("✨ feat: sell mana potoins"),
     reword
 );
 
 /// Fixes a typo in a past commit's message.
 fn reword(repo: &TestRepo, app: &mut impl Driver) {
-    app.wait_until_shows("feat: sell mana potoins");
-    app.annotate("feat: sell mana potoins", "A typo, two commits ago");
+    app.wait_until_shows("✨ feat: sell mana potoins");
+    app.annotate("✨ feat: sell mana potoins", "A typo, two commits ago");
 
-    app.click("feat: sell mana potoins");
+    app.click("✨ feat: sell mana potoins");
     app.wait_until_shows("Update message");
     app.annotate("Summary", "Edit the message here");
     app.click("Summary");
     app.press("ctrl+a");
-    app.type_text("feat: sell mana potions");
+    app.type_text("✨ feat: sell mana potions");
     app.beat();
     app.annotate("Update message", "Reword it");
     app.click("Update message");
@@ -49,11 +49,11 @@ fn reword(repo: &TestRepo, app: &mut impl Driver) {
         app,
         repo,
         &["log", "-1", "--format=%s", "HEAD~"],
-        "feat: sell mana potions",
+        "✨ feat: sell mana potions",
     );
-    app.wait_until_shows("feat: sell mana potions");
+    app.wait_until_shows("✨ feat: sell mana potions");
     app.annotate(
-        "feat: sell mana potions",
+        "✨ feat: sell mana potions",
         "Fixed: this commit and the ones\nafter it got new SHAs",
     );
 }
@@ -65,7 +65,7 @@ fn fixup_repo() -> TestRepo {
     commit_files(
         &repo,
         &[("shop.js", &shop(&[("health", 10), ("mana", 10)]))],
-        "feat: sell mana potions",
+        "✨ feat: sell mana potions",
     );
     commit_files(
         &repo,
@@ -73,19 +73,19 @@ fn fixup_repo() -> TestRepo {
             "README.md",
             "# Potion shop\n\nSells potions to adventurers.\n\nOpen from dawn to dusk. Thanks for visiting!\n",
         )],
-        "docs: thank the adventurers",
+        "📝 docs: thank the adventurers",
     );
     repo
 }
 
 /// Adds a forgotten file to a past commit.
 fn fixup(repo: &TestRepo, app: &mut impl Driver) {
-    app.wait_until_shows("docs: thank the adventurers");
-    // The recipe "feat: sell mana potions" forgot.
+    app.wait_until_shows("📝 docs: thank the adventurers");
+    // The recipe "✨ feat: sell mana potions" forgot.
     repo.write("recipes.md", "# Recipes\n\n- mana: blue herb + moonwater\n");
     app.wait_until_shows("WIP");
     app.annotate(
-        "feat: sell mana potions",
+        "✨ feat: sell mana potions",
         "This commit forgot\nthe mana recipe",
     );
 
@@ -97,7 +97,7 @@ fn fixup(repo: &TestRepo, app: &mut impl Driver) {
 
     menu_item(
         app,
-        "feat: sell mana potions",
+        "✨ feat: sell mana potions",
         "Fixup with the staged changes…",
         "Fixup: add the staged changes\nto a past commit",
     );
@@ -109,9 +109,9 @@ fn fixup(repo: &TestRepo, app: &mut impl Driver) {
             && git(repo, &["--no-optional-locks", "status", "--porcelain"]).is_empty()
     });
     app.beat();
-    app.click("feat: sell mana potions");
+    app.click("✨ feat: sell mana potions");
     app.annotate(
-        "feat: sell mana potions",
+        "✨ feat: sell mana potions",
         "The recipe is in it now:\nno extra \"fix\" commit",
     );
     assert_eq!(git(repo, &["rev-list", "--count", "HEAD"]), "4");
@@ -124,7 +124,7 @@ fn squash_repo() -> TestRepo {
     commit_files(
         &repo,
         &[("shop.js", &shop(&[("health", 10), ("mana", 10)]))],
-        "feat: sell mana potions",
+        "✨ feat: sell mana potions",
     );
     commit_files(
         &repo,
@@ -134,22 +134,22 @@ fn squash_repo() -> TestRepo {
     commit_files(
         &repo,
         &[("recipes.md", "# Recipes\n\n- mana: blue herb + moonwater\n")],
-        "wip: forgot the recipe",
+        "🚧 wip: forgot the recipe",
     );
     repo
 }
 
 /// Melds three commits of one feature into one.
 fn squash(repo: &TestRepo, app: &mut impl Driver) {
-    app.wait_until_shows("wip: forgot the recipe");
+    app.wait_until_shows("🚧 wip: forgot the recipe");
     app.annotate(
-        "wip: forgot the recipe",
+        "🚧 wip: forgot the recipe",
         "Three commits for one feature,\ntwo of them \"wip\"",
     );
 
-    app.click("wip: forgot the recipe");
+    app.click("🚧 wip: forgot the recipe");
     app.beat();
-    app.click_with("shift", "feat: sell mana potions");
+    app.click_with("shift", "✨ feat: sell mana potions");
     app.annotate("wip", "Shift+click: select all three");
 
     menu_item(
@@ -172,7 +172,7 @@ fn squash(repo: &TestRepo, app: &mut impl Driver) {
         app,
         repo,
         &["log", "--format=%s"],
-        "feat: sell mana potions\ndocs: opening hours\nchore: open the potion shop",
+        "✨ feat: sell mana potions\n📝 docs: opening hours\n🔧 chore: open the potion shop",
     );
     app.wait_for(
         "the squashed commits to leave the log",
@@ -180,7 +180,7 @@ fn squash(repo: &TestRepo, app: &mut impl Driver) {
         &mut |app| !app.shows("wip"),
     );
     app.annotate(
-        "feat: sell mana potions",
+        "✨ feat: sell mana potions",
         "One clean commit,\nready to push",
     );
 }
@@ -200,38 +200,38 @@ fn reorder_repo() -> TestRepo {
             ("potions.txt", "health\n"),
             ("README.md", "# Potion shop\n"),
         ],
-        "chore: open the potion shop",
+        "🔧 chore: open the potion shop",
     );
     commit_files(
         &repo,
         &[("potions.txt", "health\nmana\n")],
-        "feat: sell mana potions",
+        "✨ feat: sell mana potions",
     );
     commit_files(
         &repo,
         &[("potions.txt", "health\nmana\nfire\n")],
-        "feat: sell fire potions",
+        "✨ feat: sell fire potions",
     );
     commit_files(
         &repo,
         &[("README.md", "# Potion shop\n\nOpen from dawn to dusk.\n")],
-        "docs: opening hours",
+        "📝 docs: opening hours",
     );
     repo
 }
 
 /// Moves fire before mana in an interactive rebase, through a conflict on each commit replayed.
 fn reorder_conflict(repo: &TestRepo, app: &mut impl Driver) {
-    app.wait_until_shows("feat: sell fire potions");
-    app.annotate("feat: sell fire potions", "Fire should come before mana");
+    app.wait_until_shows("✨ feat: sell fire potions");
+    app.annotate("✨ feat: sell fire potions", "Fire should come before mana");
 
     menu_item(
         app,
-        "feat: sell mana potions",
+        "✨ feat: sell mana potions",
         "Interactive rebase from this commit…",
         "An interactive rebase\nfrom mana on",
     );
-    let move_down = "Move feat: sell fire potions down";
+    let move_down = "Move ✨ feat: sell fire potions down";
     app.wait_until_shows(move_down);
     app.annotate(move_down, "Move fire below mana:\nreplayed before it");
     app.click(move_down);
@@ -271,7 +271,7 @@ fn reorder_conflict(repo: &TestRepo, app: &mut impl Driver) {
     });
     assert_eq!(
         git(repo, &["log", "--format=%s"]),
-        "docs: opening hours\nfeat: sell mana potions\nfeat: sell fire potions\nchore: open the potion shop"
+        "📝 docs: opening hours\n✨ feat: sell mana potions\n✨ feat: sell fire potions\n🔧 chore: open the potion shop"
     );
     assert_eq!(git(repo, &["show", "HEAD~2:potions.txt"]), "health\nfire");
     assert_eq!(
@@ -280,7 +280,7 @@ fn reorder_conflict(repo: &TestRepo, app: &mut impl Driver) {
     );
     app.beat();
     app.annotate(
-        "feat: sell fire potions",
+        "✨ feat: sell fire potions",
         "Quest cleared:\nfire now comes first",
     );
 }
@@ -301,14 +301,19 @@ fn continue_rebase(app: &mut impl Driver, repo: &TestRepo) {
     app.beat();
 }
 
-quest!(Undo, "14-undo", mana_shop("feat: sell mana potions"), undo);
+quest!(
+    Undo,
+    "14-undo",
+    mana_shop("✨ feat: sell mana potions"),
+    undo
+);
 
 /// Drops a commit by mistake, then undoes it.
 fn undo(repo: &TestRepo, app: &mut impl Driver) {
-    app.wait_until_shows("feat: mana costs more");
+    app.wait_until_shows("✨ feat: mana costs more");
     menu_item(
         app,
-        "feat: mana costs more",
+        "✨ feat: mana costs more",
         "Drop commit",
         "Oops: dropping the wrong commit",
     );
@@ -319,14 +324,14 @@ fn undo(repo: &TestRepo, app: &mut impl Driver) {
         app,
         repo,
         &["log", "-1", "--format=%s"],
-        "feat: sell mana potions",
+        "✨ feat: sell mana potions",
     );
     app.wait_for(
         "the dropped commit to leave the log",
         DEFAULT_WAIT,
-        &mut |app| !app.shows("feat: mana costs more"),
+        &mut |app| !app.shows("✨ feat: mana costs more"),
     );
-    app.annotate("feat: sell mana potions", "It's gone…");
+    app.annotate("✨ feat: sell mana potions", "It's gone…");
 
     app.annotate("Undo", "Undo: git's reflog remembers\nwhere HEAD was");
     app.click("Undo");
@@ -334,11 +339,11 @@ fn undo(repo: &TestRepo, app: &mut impl Driver) {
         app,
         repo,
         &["log", "-1", "--format=%s"],
-        "feat: mana costs more",
+        "✨ feat: mana costs more",
     );
-    app.wait_until_shows("feat: mana costs more");
+    app.wait_until_shows("✨ feat: mana costs more");
     app.annotate(
-        "feat: mana costs more",
+        "✨ feat: mana costs more",
         "…and back. Nothing committed\nis ever really lost",
     );
 }

@@ -24,10 +24,10 @@ impl Scenario for DiffStaging {
 
     fn run(&self, app: &mut impl Driver) {
         let demo = &self.0;
-        app.wait_until_shows("feat: add base styles");
+        app.wait_until_shows("✨ feat: add base styles");
 
         // A committed diff, in each view mode.
-        app.click("feat: add base styles");
+        app.click("✨ feat: add base styles");
         app.wait_until_shows("styles.css");
         app.click("styles.css");
         app.wait_until_shows(INLINE);
@@ -53,14 +53,14 @@ impl Scenario for DiffStaging {
         );
 
         // Commit, then close the diff to see the log.
-        app.type_into("Summary", "feat: add filter bar (WIP)");
+        app.type_into("Summary", "✨ feat: add filter bar (WIP)");
         app.type_into("Description", "Partial implementation: filter view toggle.");
         app.click("Commit staged changes");
         app.press("Escape");
-        app.wait_until_shows("feat: add filter bar (WIP)");
+        app.wait_until_shows("✨ feat: add filter bar (WIP)");
         assert_eq!(
             demo.git(&["log", "-1", "--format=%s%n%b"]),
-            "feat: add filter bar (WIP)\nPartial implementation: filter view toggle."
+            "✨ feat: add filter bar (WIP)\nPartial implementation: filter view toggle."
         );
     }
 }

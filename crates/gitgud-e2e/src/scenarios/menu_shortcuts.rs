@@ -16,8 +16,8 @@ impl Scenario for MenuShortcuts {
 
     fn create() -> Self {
         let repo = TestRepo::new();
-        repo.commit("b.txt", "b\n", "feat: two");
-        repo.commit("c.txt", "c\n", "feat: three");
+        repo.commit("b.txt", "b\n", "✨ feat: two");
+        repo.commit("c.txt", "c\n", "✨ feat: three");
         Self(repo)
     }
 
@@ -29,33 +29,33 @@ impl Scenario for MenuShortcuts {
         let repo = &self.0;
 
         // B, the shortcut of "Create branch here…", is its letter too.
-        open_menu(app, "feat: two");
+        open_menu(app, "✨ feat: two");
         app.type_text("b");
         wait_for_branch_prompt(app);
 
         // M, the first letter of "Reset main to this commit" not taken by an item above it, then S for Soft.
         let head_before = repo.head();
-        open_menu(app, "feat: two");
+        open_menu(app, "✨ feat: two");
         app.type_text("m");
         app.wait_until_shows("Soft: undo the commits, keep their changes staged");
         app.type_text("s");
         app.wait_for("the soft reset", DEFAULT_WAIT, &mut |_| {
-            repo.run(&["log", "-1", "--format=%s"]).trim() == "feat: two"
+            repo.run(&["log", "-1", "--format=%s"]).trim() == "✨ feat: two"
         });
         assert_eq!(
             repo.run(&["diff", "--cached", "--name-only"]).trim(),
             "c.txt"
         );
         repo.run(&["reset", "--soft", &head_before]);
-        app.wait_until_shows("feat: three");
+        app.wait_until_shows("✨ feat: three");
 
         // A click selects the row and focuses the log.
-        app.click("feat: two");
+        app.click("✨ feat: two");
         app.beat();
         app.press("B");
         wait_for_branch_prompt(app);
 
-        app.click("feat: two");
+        app.click("✨ feat: two");
         app.beat();
         app.press("shift+F10");
         app.wait_until_shows("Create tag here…");

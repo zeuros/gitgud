@@ -24,14 +24,14 @@ fn fast_forward_repo() -> TestRepo {
 
 /// main is an ancestor of feature/mana: merging just slides main forward, no merge commit.
 fn fast_forward(repo: &TestRepo, app: &mut impl Driver) {
-    app.wait_until_shows("feat: mana costs more");
+    app.wait_until_shows("✨ feat: mana costs more");
     app.annotate(
         "main",
         "main is behind:\nfeature/mana only adds commits on top",
     );
-    app.annotate("feat: mana costs more", "Drag main onto feature/mana");
+    app.annotate("✨ feat: mana costs more", "Drag main onto feature/mana");
 
-    app.drag("docs: opening hours", "feat: mana costs more");
+    app.drag("📝 docs: opening hours", "✨ feat: mana costs more");
     let item = "Fast-forward main to feature/mana (2 commits)";
     app.wait_until_shows(item);
     app.annotate(item, "Nothing to combine:\nmain can just move forward");
@@ -40,11 +40,11 @@ fn fast_forward(repo: &TestRepo, app: &mut impl Driver) {
         app,
         repo,
         &["log", "-1", "--format=%s"],
-        "feat: mana costs more",
+        "✨ feat: mana costs more",
     );
     app.beat();
     app.annotate(
-        "feat: mana costs more",
+        "✨ feat: mana costs more",
         "Fast-forward: the label slid up,\nno merge commit, history stays straight",
     );
 }
@@ -53,10 +53,10 @@ quest!(Merge, "05-merge", diverged_shop(), merge);
 
 /// Both branches moved on: merging them makes a merge commit with two parents.
 fn merge(repo: &TestRepo, app: &mut impl Driver) {
-    app.wait_until_shows("fix: typo in the README");
+    app.wait_until_shows("🐛 fix: typo in the README");
     app.annotate("mana", "feature/mana has commits\nmain doesn't…");
     app.annotate(
-        "fix: typo in the README",
+        "🐛 fix: typo in the README",
         "…and main moved on too:\nthe branches diverged",
     );
 
@@ -101,23 +101,23 @@ fn merge_conflict_repo() -> TestRepo {
     commit_files(
         &repo,
         &[("shop.js", &shop(&[("health", 10), ("mana", 15)]))],
-        "feat: sell mana potions",
+        "✨ feat: sell mana potions",
     );
     repo.run(&["switch", "-q", "main"]);
     commit_files(
         &repo,
         &[("shop.js", &shop(&[("health", 10), ("fire", 20)]))],
-        "feat: sell fire potions",
+        "✨ feat: sell fire potions",
     );
     repo
 }
 
 /// The merge's conflict, announced in the menu, then resolved in the merge editor.
 fn merge_conflict(repo: &TestRepo, app: &mut impl Driver) {
-    app.wait_until_shows("feat: sell fire potions");
-    app.annotate("feat: sell fire potions", "main added fire potions…");
+    app.wait_until_shows("✨ feat: sell fire potions");
+    app.annotate("✨ feat: sell fire potions", "main added fire potions…");
     app.annotate(
-        "feat: sell mana potions",
+        "✨ feat: sell mana potions",
         "…and feature/mana added mana\nat the same place",
     );
 
@@ -160,14 +160,14 @@ fn rebase_repo() -> TestRepo {
 
 /// Replays feature/mana's commits on top of main, by dragging it there.
 fn rebase(repo: &TestRepo, app: &mut impl Driver) {
-    app.wait_until_shows("fix: typo in the README");
+    app.wait_until_shows("🐛 fix: typo in the README");
     app.annotate(
-        "fix: typo in the README",
+        "🐛 fix: typo in the README",
         "Diverged again:\nmain got a commit since",
     );
-    app.annotate("feat: mana costs more", "Drag feature/mana onto main");
+    app.annotate("✨ feat: mana costs more", "Drag feature/mana onto main");
 
-    app.drag("feat: mana costs more", "fix: typo in the README");
+    app.drag("✨ feat: mana costs more", "🐛 fix: typo in the README");
     let item = "Rebase feature/mana onto main (2 commits)";
     app.wait_until_shows(item);
     app.annotate(item, "Rebase: replay its commits\non top of main");
@@ -176,12 +176,12 @@ fn rebase(repo: &TestRepo, app: &mut impl Driver) {
         app,
         repo,
         &["log", "--format=%s"],
-        "feat: mana costs more\nfeat: sell mana potions\nfix: typo in the README\ndocs: opening hours\n\
-         chore: open the potion shop",
+        "✨ feat: mana costs more\n✨ feat: sell mana potions\n🐛 fix: typo in the README\n📝 docs: opening hours\n\
+         🔧 chore: open the potion shop",
     );
     app.beat();
     app.annotate(
-        "feat: mana costs more",
+        "✨ feat: mana costs more",
         "Same changes, new commits (new SHAs)\nhistory is a straight line",
     );
 }
@@ -199,12 +199,12 @@ fn cherry_pick_repo() -> TestRepo {
     commit_files(
         &repo,
         &[("recipes.md", "# Recipes\n\n- mana: blue herb + moonwater\n")],
-        "feat: mana recipe",
+        "✨ feat: mana recipe",
     );
     commit_files(
         &repo,
         &[("shop.js", &shop(&[("health", 5)]))],
-        "fix: health potions cost 5",
+        "🐛 fix: health potions cost 5",
     );
     commit_files(
         &repo,
@@ -212,7 +212,7 @@ fn cherry_pick_repo() -> TestRepo {
             "recipes.md",
             "# Recipes\n\n- mana: blue herb + moonwater\n- label: TODO\n",
         )],
-        "wip: mana potion label",
+        "🚧 wip: mana potion label",
     );
     repo.run(&["switch", "-q", "main"]);
     repo
@@ -220,16 +220,16 @@ fn cherry_pick_repo() -> TestRepo {
 
 /// Copies one commit of feature/mana onto main.
 fn cherry_pick(repo: &TestRepo, app: &mut impl Driver) {
-    app.wait_until_shows("fix: health potions cost 5");
-    app.annotate("fix: health potions cost 5", "main needs this fix…");
+    app.wait_until_shows("🐛 fix: health potions cost 5");
+    app.annotate("🐛 fix: health potions cost 5", "main needs this fix…");
     app.annotate(
-        "wip: mana potion label",
+        "🚧 wip: mana potion label",
         "…but not the unfinished rest\nof feature/mana",
     );
 
     menu_item(
         app,
-        "fix: health potions cost 5",
+        "🐛 fix: health potions cost 5",
         "Cherry-pick commit",
         "Cherry-pick: copy this commit onto HEAD",
     );
@@ -237,10 +237,13 @@ fn cherry_pick(repo: &TestRepo, app: &mut impl Driver) {
         app,
         repo,
         &["log", "-1", "--format=%s", "main"],
-        "fix: health potions cost 5",
+        "🐛 fix: health potions cost 5",
     );
     app.beat();
     app.annotate("main", "A copy on main: same change,\nnew commit, new SHA");
     app.annotate("mana", "feature/mana is untouched");
-    assert_eq!(subject_of(repo, "feature/mana"), "wip: mana potion label");
+    assert_eq!(
+        subject_of(repo, "feature/mana"),
+        "🚧 wip: mana potion label"
+    );
 }

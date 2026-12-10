@@ -29,7 +29,7 @@ cat > "$BASE/.gitignore" << 'EOF'
 node_modules/
 .env
 EOF
-commit "feat: initialize project"
+commit "✨ feat: initialize project"
 
 # ── 2: HTML ───────────────────────────────────────────────────────────────────
 cat > "$BASE/index.html" << 'EOF'
@@ -53,7 +53,7 @@ cat > "$BASE/index.html" << 'EOF'
 </body>
 </html>
 EOF
-commit "feat: add HTML structure"
+commit "✨ feat: add HTML structure"
 
 # ── 3: CSS ────────────────────────────────────────────────────────────────────
 cat > "$BASE/styles.css" << 'EOF'
@@ -97,7 +97,7 @@ input:focus { outline: none; border-color: #6c63ff; }
 .del { background: none; border: none; color: #ccc; cursor: pointer; font-size: 1.1rem; }
 .del:hover { color: #ff4757; }
 EOF
-commit "feat: add base styles"
+commit "✨ feat: add base styles"
 
 # ── 4: JS core ────────────────────────────────────────────────────────────────
 cat > "$BASE/app.js" << 'EOF'
@@ -136,7 +136,7 @@ function render() {
 
 addBtn.addEventListener('click', addTodo);
 EOF
-commit "feat: implement add, delete and toggle"
+commit "✨ feat: implement add, delete and toggle"
 
 # ── 5: keyboard shortcuts ─────────────────────────────────────────────────────
 cat >> "$BASE/app.js" << 'EOF'
@@ -146,11 +146,11 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { input.value = ''; input.blur(); }
 });
 EOF
-commit "feat: add Enter/Escape keyboard shortcuts"
+commit "✨ feat: add Enter/Escape keyboard shortcuts"
 
 # ── 6: duplicate guard ────────────────────────────────────────────────────────
 sed -i 's/if (!text) return;/if (!text || todos.some(t => t.text === text)) return;/' "$BASE/app.js"
-commit "fix: prevent duplicate todo items"
+commit "🐛 fix: prevent duplicate todo items"
 
 # ── 7: v1.0.0 release ────────────────────────────────────────────────────────
 cat > "$BASE/CHANGELOG.md" << 'EOF'
@@ -160,7 +160,7 @@ cat > "$BASE/CHANGELOG.md" << 'EOF'
 - Keyboard shortcuts
 - Duplicate prevention
 EOF
-commit "chore: v1.0.0 release"
+commit "🔧 chore: v1.0.0 release"
 g tag v1.0.0
 
 # ── feature/dark-mode branch (from v1.0.0) ───────────────────────────────────
@@ -211,7 +211,7 @@ input:focus { outline: none; border-color: var(--accent); }
 .del { background: none; border: none; color: #888; cursor: pointer; font-size: 1.1rem; }
 .del:hover { color: #ff4757; }
 EOF
-commit "feat: dark mode CSS with custom properties"
+commit "✨ feat: dark mode CSS with custom properties"
 
 cat >> "$BASE/app.js" << 'EOF'
 
@@ -226,7 +226,7 @@ if (localStorage.getItem('theme') === 'dark') {
   document.querySelector('.theme-btn').textContent = '☀️';
 }
 EOF
-commit "feat: theme toggle with localStorage persistence"
+commit "✨ feat: theme toggle with localStorage persistence"
 
 # ── back to main — two more commits (also touch styles.css → conflict ─────────
 g checkout main
@@ -237,13 +237,13 @@ cat >> "$BASE/styles.css" << 'EOF'
 /* Responsive breakpoint */
 @media (max-width: 520px) { .container { width: 100%; border-radius: 0; } }
 EOF
-commit "feat: add responsive breakpoint"
+commit "✨ feat: add responsive breakpoint"
 
 cat > "$BASE/utils.js" << 'EOF'
 const sanitize = t => t.replace(/[<>&"']/g, c =>
   ({ '<':'&lt;', '>':'&gt;', '&':'&amp;', '"':'&quot;', "'":'&#39;' }[c]));
 EOF
-commit "refactor: extract sanitize helper"
+commit "♻️ refactor: extract sanitize helper"
 
 cat > "$BASE/README.md" << 'EOF'
 # Todo App
@@ -259,7 +259,7 @@ Vanilla-JS todo app — no build step.
 ## Usage
 Open `index.html` in any browser.
 EOF
-commit "docs: update README"
+commit "📝 docs: update README"
 
 # ── experiment/local-storage branch (from main HEAD) ─────────────────────────
 g checkout -b experiment/local-storage
@@ -269,12 +269,12 @@ const STORAGE_KEY = 'todos-v1';
 const save = todos => localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
 const load = () => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { return []; } };
 EOF
-commit "experiment: add localStorage persistence module"
+commit "🧪 experiment: add localStorage persistence module"
 
 cat >> "$BASE/storage.js" << 'EOF'
 const clear = () => localStorage.removeItem(STORAGE_KEY);
 EOF
-commit "experiment: add clear storage function"
+commit "🧪 experiment: add clear storage function"
 
 # ── prototype/canvas-ui: unrelated history (own root), older than main ───────
 # Dated before the main tree so the log lists it right under main's root commit
@@ -287,18 +287,18 @@ cat > "$BASE/prototype.html" << 'EOF'
 <canvas id="board" width="480" height="640"></canvas>
 <script src="canvas.js"></script>
 EOF
-commit "prototype: canvas board"
+commit "🚧 prototype: canvas board"
 
 export GIT_AUTHOR_DATE="2025-12-02T10:00:00" GIT_COMMITTER_DATE="2025-12-02T10:00:00"
 cat > "$BASE/canvas.js" << 'EOF'
 const ctx = document.getElementById('board').getContext('2d');
 const drawTodo = (text, row) => ctx.fillText(text, 16, 32 + row * 24);
 EOF
-commit "prototype: draw todos on the canvas"
+commit "🚧 prototype: draw todos on the canvas"
 
 export GIT_AUTHOR_DATE="2025-12-03T10:00:00" GIT_COMMITTER_DATE="2025-12-03T10:00:00"
 echo "drawTodo('Try the DOM instead', 0);" >> "$BASE/canvas.js"
-commit "prototype: abandon, the DOM is simpler"
+commit "🚧 prototype: abandon, the DOM is simpler"
 unset GIT_AUTHOR_DATE GIT_COMMITTER_DATE
 
 # ── unstaged working-dir changes (for staging demo) ──────────────────────────
@@ -342,7 +342,7 @@ lines.insert(0, '/* Todo App — stable build v1.1 */\n')
 open(p, 'w').writelines(lines)
 PYEOF
 git -C "$CONFLICT" add styles.css
-git -C "$CONFLICT" commit -m "chore: mark stable build v1.1 in styles header"
+git -C "$CONFLICT" commit -m "🔧 chore: mark stable build v1.1 in styles header"
 
 # Update feature/dark-mode: different version comment on same line position
 git -C "$CONFLICT" checkout feature/dark-mode
@@ -354,7 +354,7 @@ lines.insert(0, '/* Todo App — dark-mode edition v2.0 */\n')
 open(p, 'w').writelines(lines)
 PYEOF
 git -C "$CONFLICT" add styles.css
-git -C "$CONFLICT" commit -m "chore: mark dark-mode edition in styles header"
+git -C "$CONFLICT" commit -m "🔧 chore: mark dark-mode edition in styles header"
 
 # Merge feature/dark-mode into main → line 1 conflicts
 git -C "$CONFLICT" checkout main

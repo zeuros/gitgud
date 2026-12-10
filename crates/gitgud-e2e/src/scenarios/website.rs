@@ -8,7 +8,7 @@ use super::demo::{INLINE, open_diff};
 use crate::demo_repo::DemoRepos;
 use crate::driver::Driver;
 
-const NEWEST_COMMIT: &str = "feat: dark mode CSS with custom properties";
+const NEWEST_COMMIT: &str = "✨ feat: dark mode CSS with custom properties";
 
 /// The branch graph with a commit selected.
 pub struct WebsiteLog(DemoRepos);
@@ -26,7 +26,7 @@ impl Scenario for WebsiteLog {
 
     fn run(&self, app: &mut impl Driver) {
         app.wait_until_shows(NEWEST_COMMIT);
-        app.click("feat: theme toggle with localStorage persistence");
+        app.click("✨ feat: theme toggle with localStorage persistence");
         app.wait_until_shows("app.js");
     }
 }

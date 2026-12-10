@@ -43,11 +43,15 @@ impl Scenario for LogSearch {
 
     fn run(&self, app: &mut impl Driver) {
         let repos = &self.0;
-        app.wait_until_shows("feat: add base styles");
+        app.wait_until_shows("✨ feat: add base styles");
 
-        search(app, "keyboard", "feat: add Enter/Escape keyboard shortcuts");
+        search(
+            app,
+            "keyboard",
+            "✨ feat: add Enter/Escape keyboard shortcuts",
+        );
         let sha = repos.git(&["log", "-1", "--format=%h", "--grep=base styles"]);
-        search(app, &sha, "feat: add base styles");
+        search(app, &sha, "✨ feat: add base styles");
         // The newest commit by the author, the working tree's row aside.
         let newest_subject = repos.git(&["log", "-1", "--all", "--format=%s", "--author=Demo Dev"]);
         search(app, "Demo Dev", &newest_subject);

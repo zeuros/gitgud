@@ -24,19 +24,22 @@ impl Scenario for GitOps {
 
     fn run(&self, app: &mut impl Driver) {
         // The commit graph loads, with the working tree's changes on top.
-        app.wait_until_shows("feat: initialize project");
-        app.wait_until_shows("docs: update README");
+        app.wait_until_shows("✨ feat: initialize project");
+        app.wait_until_shows("📝 docs: update README");
         assert_eq!(app.count("WIP"), 1);
 
         // Branch navigation: a branch's row selects its commit.
         app.click("dark-mode");
         assert!(
             app.selected()
-                .contains(&"feat: theme toggle with localStorage persistence".to_owned())
+                .contains(&"✨ feat: theme toggle with localStorage persistence".to_owned())
         );
         app.beat();
         app.click("main");
-        assert!(app.selected().contains(&"docs: update README".to_owned()));
+        assert!(
+            app.selected()
+                .contains(&"📝 docs: update README".to_owned())
+        );
 
         // Stash takes the WIP row away, pop brings it back.
         app.click(STASH);
