@@ -40,6 +40,8 @@ pub struct PtyInfo {
     pub id: PtyId,
     pub program: String,
     pub cwd: PathBuf,
+    /// The program's process id, when the system gives it.
+    pub pid: Option<u32>,
     pub is_running: bool,
     /// The program's exit code, once it has exited.
     pub exit_code: Option<u32>,
@@ -126,6 +128,7 @@ impl Screen {
 struct Session {
     program: String,
     cwd: PathBuf,
+    pid: Option<u32>,
     master: Mutex<Box<dyn MasterPty + Send>>,
     input: Sender<Vec<u8>>,
     killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
@@ -211,6 +214,7 @@ impl PtySessions {
         let session = Session {
             program: options.program,
             cwd: options.cwd,
+            pid: child.process_id(),
             master: Mutex::new(pair.master),
             input: input.clone(),
             killer: Mutex::new(child.clone_killer()),
@@ -249,6 +253,7 @@ impl PtySessions {
                     id: *id,
                     program: session.program.clone(),
                     cwd: session.cwd.clone(),
+                    pid: session.pid,
                     is_running: exit_code.is_none(),
                     exit_code,
                 }

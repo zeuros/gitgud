@@ -7,6 +7,7 @@ fn pty(id: u64, program: &str, cwd: &str, is_running: bool) -> PtyInfo {
         id: PtyId(id),
         program: program.into(),
         cwd: cwd.into(),
+        pid: None,
         is_running,
         exit_code: None,
     }
@@ -39,6 +40,25 @@ fn a_session_shows_gitguds_running_pty_of_its_cli_in_its_folder() {
         ..session("claude", "/repo")
     };
     assert_eq!(pty_of(&subagent, &ptys), None);
+}
+
+#[test]
+fn a_session_with_a_pid_shows_only_the_pty_with_that_pid() {
+    let with_pid = |info: PtyInfo, pid: u32| PtyInfo {
+        pid: Some(pid),
+        ..info
+    };
+    let ptys = [with_pid(pty(1, "claude", "/repo", true), 100)];
+    let external = LlmSession {
+        pid: Some(200),
+        ..session("claude", "/repo")
+    };
+    assert_eq!(pty_of(&external, &ptys), None);
+    let started_from_gitgud = LlmSession {
+        pid: Some(100),
+        ..session("claude", "/repo")
+    };
+    assert_eq!(pty_of(&started_from_gitgud, &ptys), Some(PtyId(1)));
 }
 
 #[test]

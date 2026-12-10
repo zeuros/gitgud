@@ -157,20 +157,22 @@ impl TranscriptFeed {
     }
 }
 
-/// The PTY session running the agent: GitGud's running session of its CLI in its folder. None for a subagent,
-/// which runs inside its parent.
+/// The PTY session running the agent: GitGud's running session with its pid, else, when its pid is unknown, of
+/// its CLI in its folder. None for a subagent, which runs inside its parent.
 pub fn pty_of(session: &LlmSession, ptys: &[PtyInfo]) -> Option<PtyId> {
     if session.subagent.is_some() {
         return None;
     }
     ptys.iter()
-        .find(|info| {
-            let program_name = Path::new(&info.program)
-                .file_stem()
-                .and_then(|name| name.to_str());
-            info.is_running
-                && program_name == Some(session.tool.as_str())
-                && info.cwd == Path::new(&session.cwd)
+        .filter(|info| info.is_running)
+        .find(|info| match (session.pid, info.pid) {
+            (Some(session_pid), Some(pty_pid)) => session_pid == pty_pid,
+            _ => {
+                let program_name = Path::new(&info.program)
+                    .file_stem()
+                    .and_then(|name| name.to_str());
+                program_name == Some(session.tool.as_str()) && info.cwd == Path::new(&session.cwd)
+            }
         })
         .map(|info| info.id)
 }
