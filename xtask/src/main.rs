@@ -21,7 +21,7 @@ scenarios: every one when none is named\n\
 
 const FULL_HD_SIZE: [u32; 2] = [1920, 1080];
 /// Videos and screenshots alike, so they show the same layout.
-const VIDEO_ZOOM: f32 = 1.3;
+const VIDEO_ZOOM: f32 = 1.1;
 const FADE_IN_SECONDS: f64 = 0.5;
 const FADE_OUT_SECONDS: f64 = 0.8;
 /// The poster is the frame this long before the end, ahead of the fade.
@@ -161,7 +161,7 @@ struct Record<'a> {
     out_dir: &'a Path,
 }
 
-/// Runs the scenario on a real window, recording it in 1920x1080 at 130% to `<out>/<name>.mp4`.
+/// Runs the scenario on a real window, recording it in 1920x1080 at 110% to `<out>/<name>.mp4`.
 impl ScenarioRunner for Record<'_> {
     fn run<S: Scenario>(&mut self) {
         let video_path = self.out_dir.join(format!("{}.mp4", S::NAME));
@@ -170,7 +170,7 @@ impl ScenarioRunner for Record<'_> {
     }
 }
 
-/// Runs the scenario on a 1920x1080 window zoomed to 130%, recording it to `video_path`.
+/// Runs the scenario on a 1920x1080 window zoomed to 110%, recording it to `video_path`.
 fn record<S: Scenario>(binary: &Path, video_path: &Path) {
     let scenario = S::create();
     let mut app = Live::launch(binary, &scenario, FULL_HD_SIZE, VIDEO_ZOOM);
@@ -188,7 +188,7 @@ struct Screenshot<'a> {
     out_dir: &'a Path,
 }
 
-/// Runs the scenario on a 1920x1080 window zoomed to 130%, keeping the window as it ends in `<out>/<name>.png`.
+/// Runs the scenario on a 1920x1080 window zoomed to 110%, keeping the window as it ends in `<out>/<name>.png`.
 impl ScenarioRunner for Screenshot<'_> {
     fn run<S: Scenario>(&mut self) {
         let scenario = S::create();
