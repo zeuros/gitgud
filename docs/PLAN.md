@@ -51,13 +51,7 @@ The core has no UI; the UI crate stays thin.
 
 ## Done
 
-P0 setup, P1 `gitgud-git`, P2 `gitgud-core`, P3 UI shell, P4 editors and diffs, P5 interactions and dialogs, P6 agents and terminals, P6b first-run fixes, P7 e2e scenarios, videos and screenshots, P8 packaging and workflows, P9 switchover to main. Their item lists are in this file's git history.
-
-## Release 3.0.0
-
-- [ ] Left panel: after a mouse click on a branch, the arrow keys and Home don't move the tree's selection (the `left-panel-keyboard` scenario fails live, passes headless).
-- [ ] CI green on main.
-- [ ] Push the `v3.0.0` tag: `release.yml` builds the installers, `flatpak.yml` updates the Flathub manifest.
+P0 setup, P1 `gitgud-git`, P2 `gitgud-core`, P3 UI shell, P4 editors and diffs, P5 interactions and dialogs, P6 agents and terminals, P6b first-run fixes, P7 e2e scenarios, videos and screenshots, P8 packaging and workflows, P9 switchover to main, and the 3.0.0 release. Their item lists are in this file's git history.
 
 ## After 3.0
 
@@ -115,7 +109,7 @@ Views and dialogs:
 
 Agents and terminals:
 
-- **Agent's PTY:** matched by CLI and folder, as `PtyInfo` has no pid.
+- **Agent's PTY:** matched by pid. On Windows, a CLI started through a `.cmd` wrapper may get another pid than the process Claude records, and show as a transcript; unchecked.
 - **Not ported:** "Agent ended: remove the worktree?", "Wrap up", resuming an ended session, opening an agent in the user's terminal. `TemporaryWorktree` is unused.
 - **CLIs other than Claude:** gemini and qwen get the task with `-i`, the others as an argument; unchecked.
 - **Agent view:** stays open when switching repository tab; an agent not started from GitGud shows the status it had when opened.
