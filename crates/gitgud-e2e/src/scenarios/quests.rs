@@ -1,5 +1,5 @@
 //! Port of `e2e/videos/quests/`: the videos of the website's quests, one git idea each on a potion shop's
-//! repository, recorded by `cargo xtask quests`.
+//! repository, recorded by `cargo xtask website`.
 
 use gitgud_git::test_repo::{TestRepo, git_in};
 

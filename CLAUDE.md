@@ -15,7 +15,7 @@ A Git GUI in Rust with egui (storytold's fork), in `crates/`; the plan and its o
 - Builds share one target dir, `<git common dir>/cargo-target`: on this machine `.claude/worktrees/.cargo/config.toml` sets it for every worktree. Elsewhere, `export CARGO_TARGET_DIR="$(git rev-parse --path-format=absolute --git-common-dir)/cargo-target"`.
 - `cargo test -p <crate>`, `cargo clippy -p <crate> --all-targets -- -D warnings`, `cargo fmt`. `--workspace` for the whole check.
 - `cargo run -p gitgud` runs the app.
-- `cargo test -p gitgud-e2e` runs the e2e scenarios headless (HD, 1280x720). `cargo xtask video|screenshots [name…]` runs them on Xvfb (needs `xdotool`, `ffmpeg`, `import`, AT-SPI) into `e2e-output/`; `cargo xtask quests` and `cargo xtask website` remake the website's videos and screenshots. Scenarios are in `crates/gitgud-e2e/src/scenarios/`, written against `Driver`; widgets are found by accessible label, so give new views one.
+- `cargo test -p gitgud-e2e` runs the e2e scenarios headless (HD, 1280x720). `just e2e [name…]` runs them on Xvfb (needs `xdotool`, `ffmpeg`, `import`, AT-SPI), `cargo xtask video [name…]` records them into `e2e-output/`; `just website` remakes the website's quest videos and screenshots, and the README's video (`docs/show.mp4`, uploaded to GitHub by hand). Scenarios are in `crates/gitgud-e2e/src/scenarios/`, written against `Driver`; widgets are found by accessible label, so give new views one.
 - Releasing: `cargo xtask version x.y.z` (Cargo.toml, Cargo.lock, download links, metainfo release notes), commit, then push the `vx.y.z` tag: `release.yml` builds the installers, `flatpak.yml` updates the Flathub manifest.
 
 ## Finding code

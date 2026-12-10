@@ -56,11 +56,10 @@ Needs a [Rust toolchain](https://rustup.rs) and [just](https://just.systems).
 
 ```bash
 just run          # the app
+just dev          # the app, restarted at each commit (watchexec)
+just e2e          # e2e scenarios on a hidden Xvfb (xdotool, ffmpeg, AT-SPI)
 just test         # unit tests
-just e2e          # e2e scenarios, headless
-just live         # e2e on a hidden Xvfb (xdotool, ffmpeg, AT-SPI)
-just watch        # e2e in a window on your desktop (Xephyr)
-just video        # videos into e2e-output/
+just website      # the website's quest videos, screenshots and the README's video
 ```
 
 ---

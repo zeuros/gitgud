@@ -1,7 +1,6 @@
-//! Repository tasks: `cargo xtask video [name…]` and `cargo xtask screenshots [name…]` run the e2e scenarios on a
-//! real window under Xvfb and keep what they recorded in `e2e-output/` (`--out <dir>` to change it);
-//! `cargo xtask quests [name…]` records the website's quest videos into `docs/quests/` and `cargo xtask website`
-//! takes its screenshots into `docs/img/`;
+//! Repository tasks: `cargo xtask video [name…]` records the e2e scenarios on a real window under Xvfb into
+//! `e2e-output/` (`--out <dir>` to change it); `cargo xtask website [name…]` remakes the website's quest videos into
+//! `docs/quests/`, its screenshots into `docs/img/` and the README's video into `docs/show.mp4`;
 //! `cargo xtask version x.y.z` stamps a release's version.
 
 mod version;
@@ -13,10 +12,10 @@ use std::time::Duration;
 use gitgud_e2e::driver::Driver;
 use gitgud_e2e::live::{Live, app_binary};
 use gitgud_e2e::scenarios::{
-    NAMES, QUEST_NAMES, Scenario, ScenarioRunner, WEBSITE_NAMES, run_named,
+    Demo, NAMES, QUEST_NAMES, Scenario, ScenarioRunner, WEBSITE_NAMES, run_named,
 };
 
-const USAGE: &str = "usage: cargo xtask <video|screenshots|quests|website> [--out <dir>] [scenario…]\n\
+const USAGE: &str = "usage: cargo xtask video [--out <dir>] [scenario…]\n       cargo xtask website [scenario…]\n\
 scenarios: every one when none is named\n\
        cargo xtask version x.y.z";
 
@@ -43,61 +42,99 @@ fn main() {
         version::run(version);
         return;
     }
-    let (all_names, default_out_dir) = match task.as_str() {
-        "video" | "screenshots" => (NAMES, "e2e-output"),
-        "quests" => (QUEST_NAMES, "docs/quests"),
-        "website" => (WEBSITE_NAMES, "docs/img"),
+    match task.as_str() {
+        "video" => video(arguments),
+        "website" => website(arguments),
         _ => {
             eprintln!("{USAGE}");
             std::process::exit(2);
         }
-    };
-    let mut out_dir = PathBuf::from(default_out_dir);
+    }
+}
+
+/// Records the scenarios named, or all, into `e2e-output/` (`--out <dir>` to change it).
+fn video(mut arguments: Vec<String>) {
+    let mut out_dir = PathBuf::from("e2e-output");
     if let Some(position) = arguments.iter().position(|argument| argument == "--out") {
         arguments.remove(position);
         out_dir = PathBuf::from(arguments.remove(position));
     }
-    let names: Vec<String> = if arguments.is_empty() {
-        all_names.iter().map(|name| name.to_string()).collect()
+    let names = if arguments.is_empty() {
+        NAMES.iter().map(|name| name.to_string()).collect()
     } else {
         arguments
     };
     std::fs::create_dir_all(&out_dir).expect("creates the output dir");
-
     build_app();
     let binary = app_binary();
     for name in &names {
-        let known = match task.as_str() {
-            "video" => run_named(
-                name,
-                &mut Record {
-                    binary: &binary,
-                    out_dir: &out_dir,
-                },
-            ),
-            "screenshots" | "website" => run_named(
-                name,
-                &mut Screenshot {
-                    binary: &binary,
-                    out_dir: &out_dir,
-                },
-            ),
-            _ => run_named(
+        let mut recorder = Record {
+            binary: &binary,
+            out_dir: &out_dir,
+        };
+        if !run_named(name, &mut recorder) {
+            exit_unknown(name, NAMES);
+        }
+    }
+}
+
+/// The scenario recorded as the README's video, uploaded to GitHub by hand.
+const SHOWCASE_NAME: &str = "demo";
+const SHOWCASE_PATH: &str = "docs/show.mp4";
+
+/// Remakes the website's quest videos into `docs/quests/`, its screenshots into `docs/img/` and the README's video
+/// into `docs/show.mp4`: those named, or all.
+fn website(names: Vec<String>) {
+    let all_names: Vec<&str> = QUEST_NAMES
+        .iter()
+        .chain(WEBSITE_NAMES)
+        .chain([&SHOWCASE_NAME])
+        .copied()
+        .collect();
+    let names = if names.is_empty() {
+        all_names.iter().map(|name| name.to_string()).collect()
+    } else {
+        names
+    };
+    let quests_dir = Path::new("docs/quests");
+    let screenshots_dir = Path::new("docs/img");
+    build_app();
+    let binary = app_binary();
+    for name in &names {
+        if name == SHOWCASE_NAME {
+            record::<Demo>(&binary, Path::new(SHOWCASE_PATH));
+            println!("{SHOWCASE_PATH}");
+            continue;
+        }
+        let known = if QUEST_NAMES.contains(&name.as_str()) {
+            run_named(
                 name,
                 &mut Quest {
                     binary: &binary,
-                    out_dir: &out_dir,
+                    out_dir: quests_dir,
                 },
-            ),
+            )
+        } else {
+            run_named(
+                name,
+                &mut Screenshot {
+                    binary: &binary,
+                    out_dir: screenshots_dir,
+                },
+            )
         };
         if !known {
-            eprintln!(
-                "no scenario called `{name}`; available: {}",
-                all_names.join(", ")
-            );
-            std::process::exit(2);
+            exit_unknown(name, &all_names);
         }
     }
+}
+
+fn exit_unknown(name: &str, available: &[&str]) -> ! {
+    eprintln!(
+        "no scenario called `{name}`; available: {}",
+        available.join(", ")
+    );
+    std::process::exit(2);
 }
 
 /// The app the scenarios drive, in the same profile as this tool.
