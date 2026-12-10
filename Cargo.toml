@@ -41,13 +41,13 @@ strip = "debuginfo"
 
 # storytold's egui fork, at the head of its next branch (Renovate follows it).
 [patch.crates-io]
-ecolor = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
-emath = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
-epaint = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
-epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
-egui = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
-egui-winit = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
-egui-wgpu = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
-egui_glow = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
-eframe = { git = "https://github.com/storytold/egui.git", rev = "bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf" }
+ecolor = { git = "https://github.com/storytold/egui.git", rev = "64abf6af22a76afa466116db3daf0c1b191249ef" }
+emath = { git = "https://github.com/storytold/egui.git", rev = "64abf6af22a76afa466116db3daf0c1b191249ef" }
+epaint = { git = "https://github.com/storytold/egui.git", rev = "64abf6af22a76afa466116db3daf0c1b191249ef" }
+epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "64abf6af22a76afa466116db3daf0c1b191249ef" }
+egui = { git = "https://github.com/storytold/egui.git", rev = "64abf6af22a76afa466116db3daf0c1b191249ef" }
+egui-winit = { git = "https://github.com/storytold/egui.git", rev = "64abf6af22a76afa466116db3daf0c1b191249ef" }
+egui-wgpu = { git = "https://github.com/storytold/egui.git", rev = "64abf6af22a76afa466116db3daf0c1b191249ef" }
+egui_glow = { git = "https://github.com/storytold/egui.git", rev = "64abf6af22a76afa466116db3daf0c1b191249ef" }
+eframe = { git = "https://github.com/storytold/egui.git", rev = "64abf6af22a76afa466116db3daf0c1b191249ef" }
 winit = { git = "https://github.com/storytold/winit.git", rev = "3fd7ae64762f82a73b78bd24f453f82c4291067d" }
