@@ -6,7 +6,6 @@ pub mod clone_repo;
 pub mod create_worktree;
 pub mod diverged_branch;
 pub mod edit_remote;
-pub mod fixup;
 pub mod form;
 pub mod git_job;
 pub mod init_repo;
@@ -36,7 +35,6 @@ pub enum Dialog {
     DivergedBranch(diverged_branch::DivergedBranch),
     InteractiveRebase(interactive_rebase::InteractiveRebase),
     Squash(squash::Squash),
-    Fixup(fixup::Fixup),
     /// Git work started from a menu, its spinner shown until it ends.
     GitJob {
         title: String,
@@ -63,7 +61,6 @@ impl Dialog {
             Dialog::DivergedBranch(_) => "Branch has diverged".into(),
             Dialog::InteractiveRebase(dialog) => dialog.title(),
             Dialog::Squash(dialog) => dialog.title(),
-            Dialog::Fixup(dialog) => dialog.title(),
             Dialog::GitJob { title, .. } => title.clone(),
             Dialog::SignIn(dialog) => dialog.title(),
             Dialog::Settings(_) => "Settings".into(),
@@ -99,7 +96,6 @@ impl Dialog {
             Dialog::DivergedBranch(dialog) => dialog.show(ui, view),
             Dialog::InteractiveRebase(dialog) => dialog.show(ui, view),
             Dialog::Squash(dialog) => dialog.show(ui, view),
-            Dialog::Fixup(dialog) => dialog.show(ui, view),
             Dialog::GitJob { job, .. } => job.show(ui, view).is_some(),
             Dialog::SignIn(dialog) => dialog.show(ui, view),
             Dialog::Settings(dialog) => dialog.show(ui, view),

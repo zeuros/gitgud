@@ -95,15 +95,12 @@ fn fixup(repo: &TestRepo, app: &mut impl Driver) {
     app.annotate("recipes.md", "Here it is");
     stage_all(app, repo);
 
-    menu_item(
-        app,
-        "✨ feat: sell mana potions",
-        "Fixup with the staged changes…",
-        "Fixup: add the staged changes\nto a past commit",
-    );
-    app.wait_until_shows("Fixup");
-    app.beat();
+    app.wait_until_enabled("Fixup");
+    app.annotate("Fixup", "Fixup: add the staged changes\nto a past commit");
     app.click("Fixup");
+    app.wait_until_shows("Click a commit to fixup the staged changes into it");
+    app.annotate("✨ feat: sell mana potions", "Then click the commit");
+    app.click("✨ feat: sell mana potions");
     app.wait_for("the fixup to be squashed", DEFAULT_WAIT, &mut |_| {
         git(repo, &["show", "--name-only", "--format=", "HEAD~"]) == "recipes.md\nshop.js"
             && git(repo, &["--no-optional-locks", "status", "--porcelain"]).is_empty()

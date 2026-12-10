@@ -347,23 +347,17 @@ impl Scenario for MoveCommitDown {
     }
 }
 
-/// Stages `contents` in `file_name` behind the app's back, then fixes up `subject` with it from its menu.
+/// Stages `contents` in `file_name` behind the app's back, then fixes up `subject` with it: the commit form's
+/// Fixup, then a click on the commit.
 fn fixup(app: &mut impl Driver, repo: &TestRepo, file_name: &str, contents: &str, subject: &str) {
     repo.write(file_name, contents);
     repo.run(&["add", file_name]);
     app.wait_until_shows("WIP");
-    app.wait_for("the staged change", DEFAULT_WAIT, &mut |app| {
-        app.right_click(subject);
-        let shown = app.shows("Fixup with the staged changes…");
-        if !shown {
-            app.press("Escape");
-        }
-        shown
-    });
-    app.click("Fixup with the staged changes…");
-    app.wait_until_shows("Fixup");
-    app.beat();
+    app.click("WIP");
+    app.wait_until_enabled("Fixup");
     app.click("Fixup");
+    app.wait_until_shows("Click a commit to fixup the staged changes into it");
+    app.click(subject);
 }
 
 pub struct FixupCommit(TestRepo);
