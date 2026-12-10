@@ -302,7 +302,7 @@ fn show_row(
     }
     let right_clicked = chip_event(pointer, egui::Response::secondary_clicked);
     row_menu(ui, &response, right_clicked, &row_chips, repo, sha, view);
-    crate::drag_drop::log_row(ui, &response, repo, sha, view);
+    crate::drag_drop::log_row(ui, &response, stack, repo, sha, view);
     chip_event(pointer, egui::Response::clicked)?;
     let modifiers = ui.input(|input| input.modifiers);
     Some((

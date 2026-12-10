@@ -149,9 +149,9 @@ pub(super) fn run(action: &DropAction, view: &mut ViewContext) {
     view.git_steps(&steps, Refresh::All);
 }
 
-pub(super) fn highlight_target(ui: &Ui, response: &Response, is_hovered: bool) {
+/// Outlines a drop target's `rect`, filled when the pointer is over the target.
+pub(super) fn highlight_target(ui: &Ui, rect: Rect, is_hovered: bool) {
     let palette = theme::palette(ui);
-    let rect = response.rect.shrink(1.0);
     let painter = ui.painter();
     if is_hovered {
         painter.rect_filled(rect, 3.0, palette.primary.gamma_multiply(0.2));

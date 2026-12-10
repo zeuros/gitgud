@@ -1,7 +1,7 @@
 //! Dragging branches and tags onto commits and branches: merge, rebase, push, move a tag.
 
 use egui::{
-    Area, Context, CursorIcon, DragAndDrop, FontId, Frame, Id, Key, Order, Response, Stroke,
+    Area, Context, CursorIcon, DragAndDrop, FontId, Frame, Id, Key, Order, Rect, Response, Stroke,
     StrokeKind, Ui, vec2,
 };
 use gitgud_core::repos::{INDEX_ROW_SHA, Refresh, Repo};
@@ -189,7 +189,7 @@ pub fn left_panel_row(ui: &mut Ui, response: &Response, node: &Node, view: &mut 
     if !is_target {
         return;
     }
-    highlight_target(ui, response, response.contains_pointer());
+    highlight_target(ui, response.rect.shrink(1.0), response.contains_pointer());
 
     let Some(dragged) = response.dnd_release_payload::<DragItem>() else {
         return;
@@ -209,8 +209,16 @@ pub fn left_panel_row(ui: &mut Ui, response: &Response, node: &Node, view: &mut 
     );
 }
 
-/// Makes a log row (its chips) a drop target; `sha` is the row's commit, or the working tree's row.
-pub fn log_row(ui: &mut Ui, response: &Response, repo: &Repo, sha: &str, view: &mut ViewContext) {
+/// Makes a log row a drop target, highlighting its chips (`chips_rect`) or, without any, the row; `sha` is the
+/// row's commit, or the working tree's row.
+pub fn log_row(
+    ui: &mut Ui,
+    response: &Response,
+    chips_rect: Rect,
+    repo: &Repo,
+    sha: &str,
+    view: &mut ViewContext,
+) {
     draw_overlays(ui, view);
 
     let Some(dragged) = DragAndDrop::payload::<DragItem>(ui.ctx()) else {
@@ -220,7 +228,12 @@ pub fn log_row(ui: &mut Ui, response: &Response, repo: &Repo, sha: &str, view: &
     if !is_commit_target(&dragged, sha, &chips, &repo.data().logs) {
         return;
     }
-    highlight_target(ui, response, response.contains_pointer());
+    let target_rect = if chips_rect.is_positive() {
+        chips_rect.expand(2.0)
+    } else {
+        response.rect.shrink(1.0)
+    };
+    highlight_target(ui, target_rect, response.contains_pointer());
 
     let Some(dragged) = response.dnd_release_payload::<DragItem>() else {
         return;
