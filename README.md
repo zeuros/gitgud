@@ -42,11 +42,48 @@ Every spell a git user needs. No mana cost, no subscription, no telemetry.
 - 🎒 **Inventory** — push, pull and fetch, tags, worktrees, and several repositories open in tabs
 - 🤖 **Summons** — coding agents in their own worktrees, their sessions and transcripts beside the history
 
----
+## Boss fights
 
-## Next steps
+### See the conflict coming
 
-- Find edge cases, list bugs, make it more reliable / practical. Found one? [Leave a message](https://github.com/zeuros/gitgud/issues).
+Both branches changed the same line? GitGud tells you before you merge, right in the branch's menu. The merge then waits on the three-way merge editor: pick each side's lines, save, and continue to record the merge commit.
+
+
+
+https://github.com/user-attachments/assets/0d56d150-f1ac-4075-8d7c-118ccf34acc8
+
+
+
+### Reorder commits, through a conflict
+
+Move a commit up or down and GitGud runs the interactive rebase for you. When two commits edit the same lines it stops on the conflict: pick a side in the merge editor, then continue, or abort to get everything back.
+
+
+https://github.com/user-attachments/assets/6db42450-9990-4b1f-95d0-166af31fec9b
+
+
+### Fixup a past commit
+
+Forgot a file in an older commit? Stage it and make it a fixup of that commit from its menu: the change melts into it, keeping its message. Squash, reword and drop are one right-click away too.
+
+
+https://github.com/user-attachments/assets/cb32178a-4050-4bae-8f58-f479bcb86268
+
+
+### Undo anything
+
+Dropped the wrong commit? The undo button reads git's reflog for you and puts HEAD back where it was. Redo if you change your mind.
+
+https://github.com/user-attachments/assets/3dd0574c-21fd-4d18-8ade-eff335bc33ab
+
+
+### Summon an agent in its own worktree
+
+New starts Claude on your task in a linked worktree named after it: the agent edits and commits on its own branch while main and your files stay untouched. The Agents section shows when it needs you, and its commits appear in the log as it makes them.
+
+
+https://github.com/user-attachments/assets/4e50544c-ed00-4be8-bd29-3e25de2f8171
+
 
 ---
 
