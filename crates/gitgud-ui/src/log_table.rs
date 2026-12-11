@@ -27,6 +27,7 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
 use crate::app::ViewContext;
+use crate::fonts;
 use crate::theme::{self, Palette};
 use columns::{COLUMNS, Column};
 use gitgud_core::graph::GraphLayout;
@@ -43,8 +44,6 @@ const DATE_FORMAT: &str = "%-d/%-m/%Y @ %H:%M";
 /// Rows a search doesn't match.
 const DIMMED_ALPHA: f32 = 0.3;
 const SEARCH_ICON: &str = "\u{f002}";
-const CHEVRON_UP: &str = "\u{f077}";
-const CHEVRON_DOWN: &str = "\u{f078}";
 const CLOSE: &str = "\u{f00d}";
 
 /// A column edge being dragged.

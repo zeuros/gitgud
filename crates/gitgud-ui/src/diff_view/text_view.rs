@@ -28,6 +28,23 @@ pub struct TextView {
     right_clicked_line: Option<usize>,
 }
 
+impl TextView {
+    /// Moves the cursor to the next (or previous) change, wrapping around.
+    pub fn go_to_change(&mut self, forward: bool) {
+        if let Some(shown) = &mut self.shown {
+            shown.document.go_to_change(forward);
+        }
+    }
+
+    /// The 1-based hunk at the cursor (0 when outside any) and the hunk count.
+    pub fn hunk_position(&self) -> (usize, usize) {
+        self.shown.as_ref().map_or((0, 0), |shown| {
+            let current = shown.document.hunk_at_cursor().map_or(0, |index| index + 1);
+            (current, shown.document.diff().hunks.len())
+        })
+    }
+}
+
 struct Shown {
     file: SelectedFile,
     generation: u64,
@@ -135,3 +152,6 @@ pub fn show(
         });
     }
 }
+
+#[cfg(test)]
+mod tests;

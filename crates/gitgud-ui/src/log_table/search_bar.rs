@@ -75,14 +75,14 @@ fn show_search_bar(
                     );
                     let has_matches = match_count > 0;
                     if ui
-                        .add_enabled(has_matches, egui::Button::new(CHEVRON_UP))
+                        .add_enabled(has_matches, egui::Button::new(fonts::CHEVRON_UP))
                         .on_hover_text("Previous match (Shift+Enter)")
                         .clicked()
                     {
                         step = Some(SearchStep::Go(-1));
                     }
                     if ui
-                        .add_enabled(has_matches, egui::Button::new(CHEVRON_DOWN))
+                        .add_enabled(has_matches, egui::Button::new(fonts::CHEVRON_DOWN))
                         .on_hover_text("Next match (Enter)")
                         .clicked()
                     {

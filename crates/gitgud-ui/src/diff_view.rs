@@ -288,11 +288,36 @@ fn header(
                                 view.act(Action::SetDiffView(option));
                             }
                         }
+                        ui.separator();
+                        change_navigation(ui, &mut state.text_view);
                     }
                 });
             });
         });
     close
+}
+
+/// Previous and next change buttons, by the hunk at the cursor out of all (right to left).
+fn change_navigation(ui: &mut egui::Ui, text_view: &mut TextView) {
+    let (current_hunk, hunk_count) = text_view.hunk_position();
+    let has_hunks = hunk_count > 0;
+    if ui
+        .add_enabled(has_hunks, egui::Button::new(fonts::CHEVRON_DOWN).small())
+        .on_hover_text("Next change (F7)")
+        .clicked()
+    {
+        text_view.go_to_change(true);
+    }
+    if ui
+        .add_enabled(has_hunks, egui::Button::new(fonts::CHEVRON_UP).small())
+        .on_hover_text("Previous change (Shift+F7)")
+        .clicked()
+    {
+        text_view.go_to_change(false);
+    }
+    ui.label(
+        RichText::new(format!("{current_hunk}/{hunk_count}")).color(theme::palette(ui).text_muted),
+    );
 }
 
 /// The diff, or why it isn't shown.
