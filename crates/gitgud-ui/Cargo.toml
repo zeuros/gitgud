@@ -16,6 +16,7 @@ rustext-core.workspace = true
 rustext-diff.workspace = true
 rustext-egui.workspace = true
 rustext-syntax.workspace = true
+rustext-workspace.workspace = true
 rfd = "0.18"
 
 [lints]
