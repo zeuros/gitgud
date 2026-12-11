@@ -9,9 +9,10 @@ use gitgud_git::operation::GitOperation;
 use rustext_diff::{DEFAULT_CONFLICT_MARKER_SIZE, MarkedMerge, parse_conflict_markers};
 use rustext_egui::{MergeDocument, MergeEditor};
 use rustext_syntax::SyntaxHighlighter;
+use rustext_workspace::EditorconfigSettings;
 
 use crate::app::ViewContext;
-use crate::editor::EditorStyle;
+use crate::editor::{self, EditorStyle};
 use crate::loader::Loader;
 use crate::theme;
 use crate::toasts::Toast;
@@ -53,15 +54,28 @@ struct TextResolving {
 }
 
 impl TextResolving {
-    fn new(path: &str, merge: MarkedMerge, style: &EditorStyle) -> Self {
+    fn new(
+        path: &str,
+        merge: MarkedMerge,
+        style: &EditorStyle,
+        settings: &EditorconfigSettings,
+    ) -> Self {
         let labels = merge.labels.first().cloned().unwrap_or_default();
         let stylers = [
             style.highlighter(path, &merge.input.ours),
             style.highlighter(path, &merge.input.theirs),
             style.highlighter(path, &merge.input.ours),
         ];
+        let mut document = MergeDocument::with_regions(merge.input, merge.regions);
+        for state in [
+            &mut document.ours,
+            &mut document.theirs,
+            &mut document.result,
+        ] {
+            settings.apply(&mut state.config);
+        }
         Self {
-            document: MergeDocument::with_regions(merge.input, merge.regions),
+            document,
             stylers,
             ours_label: label_or(labels.ours, "Ours"),
             theirs_label: label_or(labels.theirs, "Theirs"),
@@ -138,7 +152,9 @@ pub fn show(ui: &mut egui::Ui, state: &mut MergeEditorState, view: &mut ViewCont
                 return;
             }
             Some(Ok(ConflictedFile::Text(merge))) => {
-                let resolving = TextResolving::new(path, merge.clone(), &state.style);
+                let settings = editor::editorconfig_settings(editor::working_tree_path(view), path);
+                state.style.follow_editorconfig(&settings);
+                let resolving = TextResolving::new(path, merge.clone(), &state.style, &settings);
                 state.resolving = Some(Resolving::Text(Box::new(resolving)));
             }
             Some(Ok(ConflictedFile::Binary { ours, theirs })) => {

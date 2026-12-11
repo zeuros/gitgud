@@ -1,11 +1,16 @@
-//! What the rustext editors share: their theme, keymap and view options, and syntax colors.
+//! What the rustext editors share: their theme, keymap and view options, syntax colors, and
+//! the `.editorconfig` settings.
 
+use std::path::Path;
 use std::sync::LazyLock;
 
 use rustext_core::Text;
 use rustext_egui::code_editor::WordWrap;
 use rustext_egui::{EditorTheme, Keymap, ViewConfig};
 use rustext_syntax::{LanguageRegistry, SyntaxHighlighter, SyntaxTheme};
+use rustext_workspace::EditorconfigSettings;
+
+use crate::app::ViewContext;
 
 /// Opacity of the editors' scrollbar and minimap sliders over the theme's thumb colours.
 const SLIDER_OPACITY: f32 = 0.5;
@@ -77,4 +82,21 @@ impl EditorStyle {
         let language = LANGUAGES.detect(path, &text.line_content(0));
         SyntaxHighlighter::new(&LANGUAGES, language, self.syntax_theme())
     }
+
+    /// A ruler at the `.editorconfig`'s `max_line_length`, if any.
+    pub fn follow_editorconfig(&mut self, settings: &EditorconfigSettings) {
+        self.view_config.rulers = settings.max_line_length.into_iter().collect();
+    }
+}
+
+/// The current repository's working tree, where `.editorconfig` files are read.
+pub fn working_tree_path<'a>(view: &ViewContext<'a>) -> Option<&'a Path> {
+    view.repos.current().map(|repo| repo.cwd())
+}
+
+/// What `.editorconfig` sets for `path` in `working_tree_path`; nothing without one.
+pub fn editorconfig_settings(working_tree_path: Option<&Path>, path: &str) -> EditorconfigSettings {
+    working_tree_path.map_or_else(EditorconfigSettings::default, |working_tree_path| {
+        rustext_workspace::editorconfig_settings(&working_tree_path.join(path))
+    })
 }

@@ -10,10 +10,11 @@ use rustext_core::{EditingConfig, EditorState};
 use rustext_egui::CodeEditor;
 use rustext_egui::code_editor::{EditorView, MouseTarget};
 use rustext_syntax::SyntaxHighlighter;
+use rustext_workspace::EditorconfigSettings;
 
 use crate::app::ViewContext;
 use crate::commit_section::SelectedFile;
-use crate::editor::EditorStyle;
+use crate::editor::{self, EditorStyle};
 use crate::loader::Loader;
 use crate::theme;
 use crate::toasts::Toast;
@@ -43,13 +44,19 @@ struct BlameEditor {
 }
 
 impl BlameEditor {
-    fn new(path: &str, blame: &Blame, style: &EditorStyle) -> Self {
+    fn new(
+        path: &str,
+        blame: &Blame,
+        style: &EditorStyle,
+        settings: &EditorconfigSettings,
+    ) -> Self {
         let text: Vec<&str> = blame.lines.iter().map(|line| line.text.as_str()).collect();
         let read_only = EditingConfig {
             read_only: true,
             ..EditingConfig::default()
         };
-        let state = EditorState::new(&text.join("\n")).with_config(read_only);
+        let mut state = EditorState::new(&text.join("\n")).with_config(read_only);
+        settings.apply(&mut state.config);
         let styler = style.highlighter(path, state.text());
         Self {
             state,
@@ -200,9 +207,12 @@ pub fn show(ui: &mut egui::Ui, state: &mut BlameView, view: &mut ViewContext, fi
     ui.separator();
 
     let theme_changed = state.style.update(ui);
-    let editor = state
-        .editor
-        .get_or_insert_with(|| BlameEditor::new(path, blame, &state.style));
+    if state.editor.is_none() {
+        let settings = editor::editorconfig_settings(editor::working_tree_path(view), path);
+        state.style.follow_editorconfig(&settings);
+        state.editor = Some(BlameEditor::new(path, blame, &state.style, &settings));
+    }
+    let editor = state.editor.as_mut().expect("created above");
     if theme_changed {
         editor.styler.set_theme(state.style.syntax_theme());
     }

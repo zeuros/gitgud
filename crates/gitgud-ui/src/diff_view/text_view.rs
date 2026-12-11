@@ -1,5 +1,7 @@
 //! The text diff, in rustext's diff editor: aligned sides, changed words, syntax colors, staging by hunk or line.
 
+use std::path::Path;
+
 use gitgud_core::repos::DiffView;
 use rustext_core::Text;
 use rustext_diff::CollapseOptions;
@@ -10,7 +12,7 @@ use super::hunk_actions;
 use super::open_in_editor::{self, Side};
 use crate::app::ViewContext;
 use crate::commit_section::SelectedFile;
-use crate::editor::EditorStyle;
+use crate::editor::{self, EditorStyle};
 
 /// The texts shown, and the diff generation they come from.
 pub struct ShownText<'a> {
@@ -70,7 +72,7 @@ fn diff_config(diff_view: DiffView) -> DiffViewConfig {
 
 impl TextView {
     /// The document for `text`: the same file's keeps its scroll, another opens on its first change.
-    fn prepare(&mut self, file: &SelectedFile, text: &ShownText) {
+    fn prepare(&mut self, working_tree_path: Option<&Path>, file: &SelectedFile, text: &ShownText) {
         if self
             .shown
             .as_ref()
@@ -87,10 +89,14 @@ impl TextView {
             return;
         }
 
+        let path = super::file_path(file);
+        let settings = editor::editorconfig_settings(working_tree_path, path);
+        self.style.follow_editorconfig(&settings);
         let mut document = DiffDocument::new(text.before, text.after);
+        settings.apply(&mut document.old.config);
+        settings.apply(&mut document.new.config);
         document.new.config.read_only = true;
         document.go_to_change(true);
-        let path = super::file_path(file);
         self.shown = Some(Shown {
             file: file.clone(),
             generation: text.generation,
@@ -115,7 +121,7 @@ pub fn show(
         shown.before_styler.set_theme(state.style.syntax_theme());
         shown.after_styler.set_theme(state.style.syntax_theme());
     }
-    state.prepare(file, &text);
+    state.prepare(editor::working_tree_path(view), file, &text);
     let Some(shown) = &mut state.shown else {
         return;
     };
