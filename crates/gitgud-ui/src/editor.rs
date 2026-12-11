@@ -7,6 +7,10 @@ use rustext_egui::code_editor::WordWrap;
 use rustext_egui::{EditorTheme, Keymap, ViewConfig};
 use rustext_syntax::{LanguageRegistry, SyntaxHighlighter, SyntaxTheme};
 
+/// Opacity of the editors' scrollbar and minimap sliders over the theme's thumb colours.
+const SLIDER_OPACITY: f32 = 0.5;
+const SLIDER_HOVERED_OPACITY: f32 = 0.7;
+
 /// The bundled grammars, loaded once.
 static LANGUAGES: LazyLock<LanguageRegistry> = LazyLock::new(LanguageRegistry::new);
 
@@ -50,10 +54,13 @@ impl EditorStyle {
                 EditorTheme::gitgud_light()
             };
         }
-        // Set each frame: the dark variants share dark mode.
+        // Set each frame: the dark variants share dark mode. See-through, so the overview
+        // ruler's change marks and the minimap show under the sliders.
         let palette = crate::theme::palette(ui);
-        self.theme.scrollbar_thumb = palette.scrollbar_thumb;
-        self.theme.scrollbar_thumb_hovered = palette.scrollbar_thumb_hover;
+        self.theme.scrollbar_thumb = palette.scrollbar_thumb.gamma_multiply(SLIDER_OPACITY);
+        self.theme.scrollbar_thumb_hovered = palette
+            .scrollbar_thumb_hover
+            .gamma_multiply(SLIDER_HOVERED_OPACITY);
         changed
     }
 
