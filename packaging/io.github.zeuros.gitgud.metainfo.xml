@@ -64,6 +64,19 @@
   </provides>
 
   <releases>
+    <release version="3.1.0" date="2026-12-11">
+      <description>
+        <p>What's new in GitGud 3.1.0:</p>
+        <ul>
+          <li>Previous and next change buttons in the diff header, with the hunk at the cursor out of all</li>
+          <li>Minimap in every editor: diffs, merge, blame</li>
+          <li>Fixup button by Amend, picking the commit to fixup in the log, as in 2.x</li>
+          <li>Unstaged and staged lists split by share of height, so a smaller window or zoom doesn't squeeze the staged list</li>
+          <li>"No agents" for an empty Agents section, so its title isn't cut to "Age…"</li>
+          <li>Match an agent to GitGud's terminal by pid, not by CLI and folder</li>
+        </ul>
+      </description>
+    </release>
     <release version="3.0.0" date="2026-12-09">
       <description>
         <p>GitGud is rewritten in Rust: a native window, no web view, faster on large repositories.</p>
