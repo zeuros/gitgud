@@ -30,7 +30,8 @@
   <a href="CONTRIBUTING.md"><b>Join the fight</b></a>
 </p>
 
-https://github.com/user-attachments/assets/ad504a3a-27cd-4026-bec1-8adc61d3a945
+https://github.com/user-attachments/assets/43392a3f-c208-42f0-8059-b8bd3a127ff4
+
 
 ## Loot
 
@@ -61,9 +62,7 @@ Every spell a git user needs. No mana cost, no subscription, no telemetry.
 Both branches changed the same line? GitGud tells you before you merge, right in the branch's menu. The merge then waits on the three-way merge editor: pick each side's lines, save, and continue to record the merge commit.
 
 
-
-https://github.com/user-attachments/assets/0d56d150-f1ac-4075-8d7c-118ccf34acc8
-
+https://github.com/user-attachments/assets/10b106e4-8f48-41d4-af19-f2954957b6de
 
 
 ### Reorder commits, through a conflict
@@ -71,7 +70,7 @@ https://github.com/user-attachments/assets/0d56d150-f1ac-4075-8d7c-118ccf34acc8
 Move a commit up or down and GitGud runs the interactive rebase for you. When two commits edit the same lines it stops on the conflict: pick a side in the merge editor, then continue, or abort to get everything back.
 
 
-https://github.com/user-attachments/assets/6db42450-9990-4b1f-95d0-166af31fec9b
+https://github.com/user-attachments/assets/d56ef9cc-5587-4106-ade7-b79d4bdddbb7
 
 
 ### Fixup a past commit
@@ -79,14 +78,15 @@ https://github.com/user-attachments/assets/6db42450-9990-4b1f-95d0-166af31fec9b
 Forgot a file in an older commit? Stage it and make it a fixup of that commit from its menu: the change melts into it, keeping its message. Squash, reword and drop are one right-click away too.
 
 
-https://github.com/user-attachments/assets/cb32178a-4050-4bae-8f58-f479bcb86268
+https://github.com/user-attachments/assets/368796c3-e848-4655-ba77-43af385b5969
 
 
 ### Undo anything
 
 Dropped the wrong commit? The undo button reads git's reflog for you and puts HEAD back where it was. Redo if you change your mind.
 
-https://github.com/user-attachments/assets/3dd0574c-21fd-4d18-8ade-eff335bc33ab
+
+https://github.com/user-attachments/assets/56df265e-03d0-4949-bdb2-e76235dabc29
 
 
 ### Summon an agent in its own worktree
@@ -94,7 +94,7 @@ https://github.com/user-attachments/assets/3dd0574c-21fd-4d18-8ade-eff335bc33ab
 New starts Claude on your task in a linked worktree named after it: the agent edits and commits on its own branch while main and your files stay untouched. The Agents section shows when it needs you, and its commits appear in the log as it makes them.
 
 
-https://github.com/user-attachments/assets/4e50544c-ed00-4be8-bd29-3e25de2f8171
+https://github.com/user-attachments/assets/454aa1ef-1b80-467b-92da-c300f1c4c0e8
 
 
 ---
