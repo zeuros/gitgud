@@ -28,7 +28,7 @@ impl Default for EditorStyle {
             theme: EditorTheme::gitgud_dark(),
             keymap: Keymap::vscode(),
             view_config: ViewConfig {
-                minimap: false,
+                minimap: true,
                 sticky_scroll: false,
                 folding: false,
                 lightbulb: false,
