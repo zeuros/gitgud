@@ -4035,9 +4035,9 @@ dependencies = [
 
 [[package]]
 name = "rustext-core"
-version = "0.4.1"
+version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fa35f4f1c9c8baffd67f9bd4cf7b3f9af67117463d391b787ff1b92e3d2cb63f"
+checksum = "600009c5788d62358505ad93ddf9da47a704c63d60a88aa7152c94172ef70f3f"
 dependencies = [
  "nucleo-matcher",
  "regex",
@@ -4049,9 +4049,9 @@ dependencies = [
 
 [[package]]
 name = "rustext-diff"
-version = "0.4.1"
+version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff378cefe60cd3b612cd20c9d773b2e8fc4cdf9f0f60ed82615279dc5399ce8d"
+checksum = "c790d855894b5fc2e8c0dc6a940ee7a30f49911df06204bda0b93edfef3cb4d2"
 dependencies = [
  "imara-diff",
  "rustext-core",
@@ -4059,9 +4059,9 @@ dependencies = [
 
 [[package]]
 name = "rustext-egui"
-version = "0.4.1"
+version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be072ab77659433271890469e3ddc76bc91f247fe06dc8585ac9573cc8cb491e"
+checksum = "1303a2e6e7943d13f1d94fc31ac39f0813f43c15d6d4d4a7c0dac8faee250078"
 dependencies = [
  "egui",
  "rustext-core",
@@ -4071,9 +4071,9 @@ dependencies = [
 
 [[package]]
 name = "rustext-syntax"
-version = "0.4.1"
+version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6a4c71db4675f25bb34c6fe9c383d2286aceacbc6bbb2eae1a469533036f5ed2"
+checksum = "58f5e96395ee5833a74d2111228d00ab06a4e3c8d043feef6e2ac0e185f23193"
 dependencies = [
  "rustext-core",
  "syntect",
@@ -4101,9 +4101,9 @@ dependencies = [
 
 [[package]]
 name = "rustext-workspace"
-version = "0.4.1"
+version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "513c48c674a11cea9b35ddac4386ae610997961f61119bfde1927db14004e131"
+checksum = "d914f3a61b770a6562b6e4f8c1ca64e26f73b82eda65e466867544cd835feef9"
 dependencies = [
  "ignore",
  "nucleo-matcher",

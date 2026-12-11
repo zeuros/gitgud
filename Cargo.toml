@@ -16,10 +16,10 @@ gitgud-e2e = { path = "crates/gitgud-e2e" }
 egui = "0.37"
 eframe = { version = "0.37", default-features = false, features = ["wgpu", "clipboard", "default_fonts", "system_fonts", "x11", "wayland", "accesskit", "links"] }
 # Keep every rustext crate on the same version.
-rustext-egui = { version = "0.4.1", features = ["storytold-egui"] }
-rustext-core = "0.4.1"
-rustext-diff = "0.4.1"
-rustext-syntax = "0.4.1"
+rustext-egui = { version = "0.4.2", features = ["storytold-egui"] }
+rustext-core = "0.4.2"
+rustext-diff = "0.4.2"
+rustext-syntax = "0.4.2"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
