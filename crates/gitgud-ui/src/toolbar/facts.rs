@@ -14,7 +14,9 @@ use gitgud_git::Git;
 pub struct Facts {
     pub undo: UndoState,
     /// The checked out branch against its upstream; `None` without one, or when the upstream is gone.
-    pub head_counts: Option<AheadBehind>,
+    pub pull_counts: Option<AheadBehind>,
+    /// The checked out branch against its push target; `None` without one, or before its first push.
+    pub push_counts: Option<AheadBehind>,
     pub last_fetched_at: Option<SystemTime>,
 }
 
@@ -64,9 +66,11 @@ impl FactsLoader {
             {
                 self.facts = Facts::default();
             }
-            let head = repo
-                .head_branch()
-                .and_then(|branch| Some((branch.ref_name.clone(), branch.upstream.clone()?)));
+            let head = repo.head_branch().map(|branch| HeadRefs {
+                ref_name: branch.ref_name.clone(),
+                upstream: branch.upstream.clone(),
+                push_target: branch.push_target.clone(),
+            });
             let git = repo.git();
             let repaint_ctx = ctx.clone();
             let (sender, receiver) = channel();
@@ -80,13 +84,34 @@ impl FactsLoader {
     }
 }
 
-/// `head`: the checked out branch's ref name and upstream.
-fn read_facts(git: &Git, head: Option<(String, String)>) -> Facts {
+/// The checked out branch and the remote branches it pulls from and pushes to.
+struct HeadRefs {
+    ref_name: String,
+    upstream: Option<String>,
+    push_target: Option<String>,
+}
+
+fn read_facts(git: &Git, head: Option<HeadRefs>) -> Facts {
+    let counts_against = |head: &HeadRefs, remote_branch: Option<&String>| {
+        let remote_ref = format!("refs/remotes/{}", remote_branch?);
+        ahead_behind(git, &head.ref_name, &remote_ref).ok()
+    };
+    let (pull_counts, push_counts) = match &head {
+        Some(head) => {
+            let pull_counts = counts_against(head, head.upstream.as_ref());
+            let push_counts = if head.push_target == head.upstream {
+                pull_counts
+            } else {
+                counts_against(head, head.push_target.as_ref())
+            };
+            (pull_counts, push_counts)
+        }
+        None => (None, None),
+    };
     Facts {
         undo: undo_state(git),
-        head_counts: head.and_then(|(ref_name, upstream)| {
-            ahead_behind(git, &ref_name, &format!("refs/remotes/{upstream}")).ok()
-        }),
+        pull_counts,
+        push_counts,
         last_fetched_at: last_fetched_at(git).ok().flatten(),
     }
 }

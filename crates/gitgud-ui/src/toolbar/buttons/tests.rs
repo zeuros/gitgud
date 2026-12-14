@@ -13,6 +13,7 @@ fn branch(name: &str, branch_type: BranchType, upstream: Option<&str>) -> Branch
     Branch {
         name: name.to_string(),
         upstream: upstream.map(str::to_string),
+        push_target: upstream.map(str::to_string),
         tip_sha: "a".repeat(40),
         branch_type,
         ref_name,
@@ -85,6 +86,34 @@ fn pushes_the_head_branch_to_its_upstream() {
 }
 
 #[test]
+fn pushes_the_head_branch_to_its_push_target_on_another_remote() {
+    let mut repo = tracking_repo();
+    repo.update_data(|data| {
+        data.branches[0].push_target = Some("fork/main".into());
+        data.remotes.push(remote("fork"));
+    });
+    assert_eq!(
+        args(ToolbarAction::Push, &repo),
+        ["push", "fork", "main:main"]
+    );
+}
+
+#[test]
+fn without_upstream_a_push_target_is_pushed_and_set_as_upstream() {
+    let mut repo = tracking_repo();
+    repo.update_data(|data| {
+        data.branches[0].upstream = None;
+        data.branches[0].push_target = Some("fork/main".into());
+        data.remotes.push(remote("fork"));
+    });
+    assert!(enabled(ToolbarAction::Push, &repo));
+    assert_eq!(
+        args(ToolbarAction::Push, &repo),
+        ["push", "--set-upstream", "fork", "main:main"]
+    );
+}
+
+#[test]
 fn without_upstream_neither_push_nor_pull_applies() {
     let mut repo = tracking_repo();
     repo.update_data(|data| data.branches = vec![branch("main", BranchType::Local, None)]);
@@ -116,7 +145,7 @@ fn a_gone_upstream_is_pushed_again_but_not_pulled() {
 fn behind_its_upstream_the_branch_is_pulled_or_reconciled() {
     let repo = tracking_repo();
     let behind = Facts {
-        head_counts: Some(AheadBehind {
+        push_counts: Some(AheadBehind {
             ahead: 1,
             behind: 2,
         }),

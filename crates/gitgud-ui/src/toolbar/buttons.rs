@@ -89,7 +89,7 @@ pub fn is_enabled(
             operation.is_none()
                 && repo
                     .head_branch()
-                    .is_some_and(|branch| branch.upstream.is_some())
+                    .is_some_and(|branch| branch.push_target.is_some())
         }
         ToolbarAction::Pull => operation.is_none() && head_upstream_exists(repo),
         ToolbarAction::Fetch => !data.remotes.is_empty(),
@@ -118,12 +118,14 @@ pub fn git_command(action: ToolbarAction, repo: &Repo) -> Option<(Vec<String>, R
         ToolbarAction::Push => {
             let branch = repo.head_branch()?;
             let (remote, remote_branch) =
-                split_upstream(branch.upstream.as_deref()?, &repo.data().remotes)?;
+                split_upstream(branch.push_target.as_deref()?, &repo.data().remotes)?;
             let refspec = format!("{}:{remote_branch}", branch.name);
-            (
-                strings(&["push", remote, &refspec]),
-                Refresh::LogsAndBranches,
-            )
+            let args: &[&str] = if branch.upstream.is_none() {
+                &["push", "--set-upstream", remote, &refspec]
+            } else {
+                &["push", remote, &refspec]
+            };
+            (strings(args), Refresh::LogsAndBranches)
         }
         ToolbarAction::Pull => (strings(&["pull"]), Refresh::All),
         // --prune also forgets the branches deleted on the remote.
