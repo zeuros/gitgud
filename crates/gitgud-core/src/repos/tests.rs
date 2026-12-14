@@ -357,3 +357,17 @@ fn log_graph_is_the_loaded_one_else_laid_out() {
     });
     assert_eq!(repo.log_graph(false).lane_count, 9);
 }
+
+#[test]
+fn a_status_change_keeps_the_log_revision() {
+    let mut repo = Repo::new("/a");
+    repo.update_data(|data| data.logs = vec![commit("c1")]);
+    let (revision, log_revision) = (repo.revision(), repo.log_revision());
+
+    repo.update_status(WorkDirStatus::default(), Some(GitOperation::Rebase));
+
+    assert_eq!(repo.revision(), revision + 1);
+    assert_eq!(repo.log_revision(), log_revision);
+    assert!(repo.is_rebasing());
+    assert_eq!(repo.log_index_of("c1"), Some(0));
+}

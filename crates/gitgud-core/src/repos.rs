@@ -93,6 +93,7 @@ pub struct Repo {
     pub diff_view: DiffView,
     data: RepoData,
     revision: u64,
+    log_revision: u64,
     projections: Projections,
 }
 

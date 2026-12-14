@@ -120,10 +120,7 @@ impl Refresher {
                 if data.work_dir_status != work_dir_status
                     || data.operation_in_progress != operation_in_progress
                 {
-                    repo.update_data(|data| {
-                        data.work_dir_status = work_dir_status;
-                        data.operation_in_progress = operation_in_progress;
-                    });
+                    repo.update_status(work_dir_status, operation_in_progress);
                 }
             }
             Update::LogsAndBranches(loaded) => {

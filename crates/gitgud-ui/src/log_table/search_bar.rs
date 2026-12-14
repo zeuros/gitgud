@@ -7,8 +7,8 @@ use super::*;
 pub(super) struct SearchBar {
     pub(super) query: String,
     pub(super) search: LogSearch,
-    /// The repository, revision and query `search` was made with.
-    pub(super) searched_key: Option<(PathBuf, u64, String)>,
+    /// The repository, log revision, first commit row and query `search` was made with.
+    pub(super) searched_key: Option<(PathBuf, u64, usize, String)>,
     pub(super) focus_requested: bool,
 }
 
@@ -97,7 +97,8 @@ fn show_search_bar(
     step
 }
 
-/// Ctrl+F opens the bar; the search runs again when the query, the repository or its data changed.
+/// Ctrl+F opens the bar; the search runs again when the query, the repository, its log or the working tree's row
+/// changed.
 pub(super) fn update_search(ui: &egui::Ui, state: &mut LogTable, repo: &Repo) {
     let find = KeyboardShortcut::new(Modifiers::COMMAND, Key::F);
     if ui.input_mut(|input| input.consume_shortcut(&find)) {
@@ -109,7 +110,12 @@ pub(super) fn update_search(ui: &egui::Ui, state: &mut LogTable, repo: &Repo) {
     let Some(bar) = &mut state.search_bar else {
         return;
     };
-    let key = (repo.id.clone(), repo.revision(), bar.query.clone());
+    let key = (
+        repo.id.clone(),
+        repo.log_revision(),
+        first_commit_row(repo),
+        bar.query.clone(),
+    );
     if bar.searched_key.as_ref() == Some(&key) {
         return;
     }

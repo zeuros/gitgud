@@ -32,10 +32,27 @@ impl Repo {
         self.revision
     }
 
+    /// Counts the changes to everything but the status: the log, branches, tags… and their projections.
+    pub fn log_revision(&self) -> u64 {
+        self.log_revision
+    }
+
     pub fn update_data(&mut self, update: impl FnOnce(&mut RepoData)) {
         update(&mut self.data);
         self.revision += 1;
+        self.log_revision += 1;
         self.projections = Projections::default();
+    }
+
+    /// Changes the working tree's status only: the projections, all of the log and branches, are kept.
+    pub fn update_status(
+        &mut self,
+        work_dir_status: WorkDirStatus,
+        operation_in_progress: Option<GitOperation>,
+    ) {
+        self.data.work_dir_status = work_dir_status;
+        self.data.operation_in_progress = operation_in_progress;
+        self.revision += 1;
     }
 
     pub fn is_current_worktree(&self, path: &Path) -> bool {
