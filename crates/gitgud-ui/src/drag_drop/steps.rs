@@ -42,10 +42,10 @@ pub fn git_steps(action: &DropAction, head_branch_name: Option<&str>) -> Vec<Vec
             step(&["merge", "--no-ff", source]),
         ],
         DropAction::Rebase { branch, onto } if is_head(branch) => {
-            vec![step(&["rebase", "--empty=drop", onto])]
+            vec![step(&["rebase", "--autostash", "--empty=drop", onto])]
         }
         DropAction::Rebase { branch, onto } => {
-            vec![step(&["rebase", "--empty=drop", onto, branch])]
+            vec![step(&["rebase", "--autostash", "--empty=drop", onto, branch])]
         }
         DropAction::Reset { branch, to } if is_head(branch) => {
             vec![step(&["reset", "--keep", to])]
