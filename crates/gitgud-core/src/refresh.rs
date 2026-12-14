@@ -28,6 +28,8 @@ use crate::repos::{Action, Refresh, Repo, Repos};
 use crate::watcher::{Watch, WatchError, WatchEvent, WatchOptions, watch};
 
 mod load;
+
+pub use load::log_refs;
 mod watch;
 
 /// Git's state is watched apart. node_modules is skipped even when git doesn't ignore it: it can exhaust the watch
@@ -61,6 +63,8 @@ struct LoadedLog {
 
 struct LogsAndBranches {
     log: LoadedLog,
+    /// The commit count this load was extended to, past the setting's, to show older commits.
+    extended_log_commit_count: Option<usize>,
     branches: Vec<Branch>,
     detached_head_sha: Option<String>,
     stashes: Vec<Stash>,
@@ -130,6 +134,8 @@ pub struct Refresher {
     watched: Option<WatchedWorktree>,
     notices: Vec<Notice>,
     log_commit_count: usize,
+    /// The repositories whose log was extended past `log_commit_count`, and to how many commits.
+    log_commit_count_by_repo: HashMap<PathBuf, usize>,
 }
 
 impl Refresher {
@@ -147,12 +153,19 @@ impl Refresher {
             watched: None,
             notices: Vec::new(),
             log_commit_count: crate::settings::DEFAULT_LOG_COMMIT_COUNT,
+            log_commit_count_by_repo: HashMap::new(),
         }
     }
 
     /// How many commits the next log loads read.
     pub fn set_log_commit_count(&mut self, log_commit_count: usize) {
         self.log_commit_count = log_commit_count;
+    }
+
+    /// How many commits `repo_id`'s log loads read: the setting's, or more once extended.
+    fn log_commit_count_of(&self, repo_id: &Path) -> usize {
+        let extended = self.log_commit_count_by_repo.get(repo_id).copied();
+        extended.unwrap_or(0).max(self.log_commit_count)
     }
 
     pub fn is_refreshing(&self) -> bool {

@@ -266,3 +266,34 @@ fn a_stash_with_untracked_files_shows_as_its_index_commit_alone() {
     let index_sha = stashes[0].index_sha().unwrap();
     assert!(logs.iter().any(|commit| commit.sha == index_sha));
 }
+
+#[test]
+fn extending_the_log_loads_older_commits_and_keeps_them() {
+    let TestRepo { root: _root, path } = TestRepo::new();
+    for index in 1..=4 {
+        let date = format!("@{} +0000", 1_700_000_000 + index * 100);
+        let output = gitgud_git::test_repo::try_git_in(
+            &path,
+            &["commit", "-q", "--allow-empty", "-m", &format!("c{index}")],
+            &[("GIT_COMMITTER_DATE", &date)],
+        );
+        assert!(output.status.success());
+    }
+    let (mut refresher, mut repos) = opened(&path);
+    receive_until(&mut refresher, &mut repos, logs_loaded);
+    refresher.set_log_commit_count(1);
+    refresher.refresh(&mut repos, Refresh::LogsAndBranches);
+    let log_length =
+        |length: usize| move |repos: &Repos| repos.current().unwrap().data().logs.len() == length;
+    receive_until(&mut refresher, &mut repos, log_length(1));
+
+    refresher.extend_log_to(&mut repos, 1_700_000_200);
+    receive_until(&mut refresher, &mut repos, log_length(5));
+
+    refresher.refresh(&mut repos, Refresh::LogsAndBranches);
+    while refresher.is_refreshing() {
+        std::thread::sleep(Duration::from_millis(20));
+        refresher.receive(&mut repos);
+    }
+    assert_eq!(repos.current().unwrap().data().logs.len(), 5);
+}

@@ -1,9 +1,14 @@
 //! Loading git data on worker threads and saving it into the repositories.
 
 use super::*;
+use gitgud_git::log::count_commits_since;
+
 use crate::graph::layout_log_graphs;
 use crate::log_search::search_texts;
 use crate::repos::{RepoData, head_sha};
+
+/// Commits loaded past those made since the date extended to: commits of the same date, children shown first.
+const EXTENDED_LOG_MARGIN: usize = 50;
 
 impl Refresher {
     pub(super) fn next_generation(&mut self, repo_id: &Path, query: Query) -> u64 {
@@ -55,10 +60,30 @@ impl Refresher {
         self.log_loaded_at
             .insert(repo.id.clone(), SystemTime::now());
         let remote_tags_in_log = repo.data().remote_tags.clone();
-        let log_commit_count = self.log_commit_count;
+        let log_commit_count = self.log_commit_count_of(&repo.id);
         self.spawn_load(repo, Query::LogsAndBranches, generation, move |git| {
             load_logs_and_branches(git, remote_tags_in_log, log_commit_count)
                 .map(|loaded| Update::LogsAndBranches(Box::new(loaded)))
+        });
+    }
+
+    /// Loads the selected repository's log down to the commits made at `committer_date_seconds`, and keeps it that
+    /// long while the app runs.
+    pub fn extend_log_to(&mut self, repos: &mut Repos, committer_date_seconds: i64) {
+        let Some(repo) = repos.current() else { return };
+        let generation = self.next_generation(&repo.id, Query::LogsAndBranches);
+        self.log_loaded_at
+            .insert(repo.id.clone(), SystemTime::now());
+        let remote_tags_in_log = repo.data().remote_tags.clone();
+        let log_commit_count = self.log_commit_count_of(&repo.id);
+        self.spawn_load(repo, Query::LogsAndBranches, generation, move |git| {
+            let refs = log_refs(&stashes(git)?, &remote_tags_in_log);
+            let refs: Vec<&str> = refs.iter().map(String::as_str).collect();
+            let since_count = count_commits_since(git, &refs, committer_date_seconds)?;
+            let extended_count = log_commit_count.max(since_count + EXTENDED_LOG_MARGIN);
+            let mut loaded = load_logs_and_branches(git, remote_tags_in_log, extended_count)?;
+            loaded.extended_log_commit_count = Some(extended_count);
+            Ok(Update::LogsAndBranches(Box::new(loaded)))
         });
     }
 
@@ -72,7 +97,7 @@ impl Refresher {
         let Some(remote_name) = tag_remote_name(&repo.data().remotes) else {
             return;
         };
-        let log_commit_count = self.log_commit_count;
+        let log_commit_count = self.log_commit_count_of(&repo.id);
         let head_sha = repo.head_sha().map(str::to_string);
         self.spawn_load(repo, Query::LogsAndBranches, generation, move |git| {
             // No network, or the remote is gone.
@@ -124,6 +149,10 @@ impl Refresher {
                 }
             }
             Update::LogsAndBranches(loaded) => {
+                if let Some(count) = loaded.extended_log_commit_count {
+                    self.log_commit_count_by_repo
+                        .insert(repo_id.to_path_buf(), count);
+                }
                 let stashes = loaded.stashes.clone();
                 let remote_tags_in_log = loaded.remote_tags_in_log.clone();
                 save_logs_and_branches(repo, *loaded);
@@ -164,6 +193,7 @@ pub(super) fn load_logs_and_branches(
         let head_sha = head_sha(&branches, detached_head_sha.as_deref());
         Ok(LogsAndBranches {
             log: derive_log(joined(logs)?, head_sha),
+            extended_log_commit_count: None,
             branches,
             detached_head_sha,
             tags: joined(tags)?,
@@ -198,6 +228,16 @@ pub(super) fn joined<T>(
         .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
 
+/// What the log lists the commits of, but HEAD: every branch, remote branch and tag, the stashes and `remote_tags`.
+pub fn log_refs(stashes: &[Stash], remote_tags: &[Tag]) -> Vec<String> {
+    let mut refs: Vec<String> = ["--branches", "--remotes", "--tags", "--ignore-missing"]
+        .map(String::from)
+        .into();
+    refs.extend(stashes.iter().map(|stash| stash.sha.clone()));
+    refs.extend(remote_tags.iter().map(|tag| tag.sha.clone()));
+    refs
+}
+
 /// The commits of every branch, remote branch and tag, the stashes and `remote_tags` (fetched tags have no local ref).
 /// A stash shows as its index commit: the stash commit and its untracked files commit are left out.
 pub(super) fn load_log(
@@ -206,22 +246,10 @@ pub(super) fn load_log(
     remote_tags: &[Tag],
     commit_count: usize,
 ) -> gitgud_git::Result<Vec<Commit>> {
-    let mut extra_args = vec![
-        "--remotes",
-        "--tags",
-        "--source",
-        "--date-order",
-        "--ignore-missing",
-    ];
-    extra_args.extend(stashes.iter().map(|stash| stash.sha.as_str()));
-    extra_args.extend(remote_tags.iter().map(|tag| tag.sha.as_str()));
-    let mut logs = log(
-        git,
-        Some("--branches"),
-        Some(commit_count),
-        None,
-        &extra_args,
-    )?;
+    let refs = log_refs(stashes, remote_tags);
+    let mut extra_args = vec!["--source", "--date-order"];
+    extra_args.extend(refs.iter().map(String::as_str));
+    let mut logs = log(git, None, Some(commit_count), None, &extra_args)?;
     logs.extend(commits_missing_for_stashes(git, &logs, stashes)?);
     let hidden_shas: HashSet<&str> = stashes
         .iter()
