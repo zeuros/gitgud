@@ -1,4 +1,5 @@
 use super::*;
+use gitgud_core::log_search::search_texts;
 use gitgud_git::commit::CommitIdentity;
 
 fn commit(sha: &str, summary: &str, author_name: &str) -> Commit {
@@ -22,18 +23,9 @@ fn log() -> Vec<Commit> {
 }
 
 #[test]
-fn matches_the_message_author_and_sha_ignoring_case() {
-    let commit = commit("abc123", "Fix the Graph", "Alice Martin");
-    assert!(commit_matches(&commit, "graph"));
-    assert!(commit_matches(&commit, "martin"));
-    assert!(commit_matches(&commit, "c12"));
-    assert!(!commit_matches(&commit, "search"));
-}
-
-#[test]
 fn finds_the_matching_rows_after_the_first_commit_row() {
     let mut search = LogSearch::default();
-    search.search("GRAPH", &log(), 1);
+    search.search("GRAPH", &log(), &search_texts(&log()), 1);
     assert_eq!(search.matches, [1, 3]);
     assert_eq!(search.current_match, Some(0));
     assert!(search.is_dimmed(2));
@@ -43,8 +35,8 @@ fn finds_the_matching_rows_after_the_first_commit_row() {
 #[test]
 fn clears_the_matches_with_an_empty_query() {
     let mut search = LogSearch::default();
-    search.search("graph", &log(), 1);
-    search.search("", &log(), 1);
+    search.search("graph", &log(), &search_texts(&log()), 1);
+    search.search("", &log(), &search_texts(&log()), 1);
     assert!(search.matches.is_empty());
     assert_eq!(search.current_match, None);
     assert!(!search.is_dimmed(2));
@@ -53,7 +45,7 @@ fn clears_the_matches_with_an_empty_query() {
 #[test]
 fn selects_the_shown_match_first_then_steps_through_wrapping_around() {
     let mut search = LogSearch::default();
-    search.search("graph", &log(), 1);
+    search.search("graph", &log(), &search_texts(&log()), 1);
     let mut selected_row = None;
     let mut go = |search: &mut LogSearch, step| {
         let row = search.go_to_match(step, |row| selected_row == Some(row));
@@ -69,6 +61,6 @@ fn selects_the_shown_match_first_then_steps_through_wrapping_around() {
 #[test]
 fn goes_nowhere_without_matches() {
     let mut search = LogSearch::default();
-    search.search("nothing", &log(), 1);
+    search.search("nothing", &log(), &search_texts(&log()), 1);
     assert_eq!(search.go_to_match(1, |_| false), None);
 }

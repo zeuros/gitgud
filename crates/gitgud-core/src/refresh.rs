@@ -53,6 +53,7 @@ enum Query {
 
 struct LogsAndBranches {
     logs: Vec<Commit>,
+    log_search_texts: Vec<String>,
     branches: Vec<Branch>,
     detached_head_sha: Option<String>,
     stashes: Vec<Stash>,
@@ -72,7 +73,7 @@ enum Update {
     /// The log is reloaded when a remote tag points to a commit it didn't include.
     RemoteTags {
         remote_tags: Vec<Tag>,
-        logs: Option<Vec<Commit>>,
+        logs: Option<(Vec<Commit>, Vec<String>)>,
     },
 }
 

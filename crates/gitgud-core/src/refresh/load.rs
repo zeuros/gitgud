@@ -1,6 +1,7 @@
 //! Loading git data on worker threads and saving it into the repositories.
 
 use super::*;
+use crate::log_search::search_texts;
 
 impl Refresher {
     pub(super) fn next_generation(&mut self, repo_id: &Path, query: Query) -> u64 {
@@ -83,7 +84,9 @@ impl Refresher {
             {
                 None
             } else {
-                Some(load_log(git, &stashes, &remote_tags, log_commit_count)?)
+                let logs = load_log(git, &stashes, &remote_tags, log_commit_count)?;
+                let search_texts = search_texts(&logs);
+                Some((logs, search_texts))
             };
             Ok(Update::RemoteTags { remote_tags, logs })
         });
@@ -128,12 +131,15 @@ impl Refresher {
                 self.load_remote_tags(repo, generation, stashes, remote_tags_in_log);
             }
             Update::RemoteTags { remote_tags, logs } => {
-                let logs_changed = logs.as_ref().is_some_and(|logs| *logs != repo.data().logs);
+                let logs_changed = logs
+                    .as_ref()
+                    .is_some_and(|(logs, _)| *logs != repo.data().logs);
                 if remote_tags != repo.data().remote_tags || logs_changed {
                     repo.update_data(|data| {
                         data.remote_tags = remote_tags;
-                        if let Some(logs) = logs {
+                        if let Some((logs, search_texts)) = logs {
                             data.logs = logs;
+                            data.log_search_texts = search_texts;
                         }
                     });
                 }
@@ -149,14 +155,20 @@ pub(super) fn load_logs_and_branches(
 ) -> gitgud_git::Result<LogsAndBranches> {
     let stashes = stashes(git)?;
     std::thread::scope(|scope| {
-        let logs = scope.spawn(|| load_log(git, &stashes, &remote_tags_in_log, log_commit_count));
+        let logs = scope.spawn(|| {
+            let logs = load_log(git, &stashes, &remote_tags_in_log, log_commit_count)?;
+            let search_texts = search_texts(&logs);
+            Ok((logs, search_texts))
+        });
         let branches = scope.spawn(|| branches(git));
         let detached_head_sha = scope.spawn(|| detached_head_sha(git));
         let tags = scope.spawn(|| tags(git));
         let worktrees = scope.spawn(|| worktrees(git));
         let remotes = remotes(git)?;
+        let (logs, log_search_texts) = joined(logs)?;
         Ok(LogsAndBranches {
-            logs: joined(logs)?,
+            logs,
+            log_search_texts,
             branches: joined(branches)?,
             detached_head_sha: joined(detached_head_sha)?,
             tags: joined(tags)?,
@@ -250,6 +262,7 @@ pub(super) fn save_logs_and_branches(repo: &mut Repo, loaded: LogsAndBranches) {
     }
     repo.update_data(|data| {
         data.logs = loaded.logs;
+        data.log_search_texts = loaded.log_search_texts;
         data.branches = loaded.branches;
         data.detached_head_sha = loaded.detached_head_sha;
         data.stashes = loaded.stashes;

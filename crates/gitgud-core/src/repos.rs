@@ -42,6 +42,8 @@ pub enum DiffView {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RepoData {
     pub logs: Vec<Commit>,
+    /// Each commit's [`crate::log_search::search_text`], computed with the log.
+    pub log_search_texts: Vec<String>,
     pub stashes: Vec<Stash>,
     pub tags: Vec<Tag>,
     pub remote_tags: Vec<Tag>,
@@ -57,6 +59,7 @@ pub struct RepoData {
 #[derive(Default)]
 struct Projections {
     log_index_by_sha: OnceLock<HashMap<String, usize>>,
+    log_search_texts: OnceLock<Vec<String>>,
     tags_by_name: OnceLock<Vec<LocalAndRemoteTag>>,
     tags_by_sha_and_name: OnceLock<HashMap<String, Vec<LocalAndRemoteTag>>>,
     branches_by_tip_sha: OnceLock<HashMap<String, Vec<Branch>>>,

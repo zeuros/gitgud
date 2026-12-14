@@ -1,14 +1,7 @@
 //! Search in the log: dims the commits that don't match, then steps through the matching ones.
 
+use gitgud_core::log_search::text_matches;
 use gitgud_git::commit::Commit;
-
-/// Whether `commit`'s message, author or sha holds `query_lowercase`.
-pub fn commit_matches(commit: &Commit, query_lowercase: &str) -> bool {
-    commit.sha.contains(query_lowercase)
-        || commit.summary.to_lowercase().contains(query_lowercase)
-        || commit.body.to_lowercase().contains(query_lowercase)
-        || commit.author.name.to_lowercase().contains(query_lowercase)
-}
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LogSearch {
@@ -20,8 +13,15 @@ pub struct LogSearch {
 }
 
 impl LogSearch {
-    /// Searches `commits`, drawn from row `first_commit_row` on, for `query`; the first match is the current one.
-    pub fn search(&mut self, query: &str, commits: &[Commit], first_commit_row: usize) {
+    /// Searches `commits` (with their `search_texts`), drawn from row `first_commit_row` on, for `query`; the first
+    /// match is the current one.
+    pub fn search(
+        &mut self,
+        query: &str,
+        commits: &[Commit],
+        search_texts: &[String],
+        first_commit_row: usize,
+    ) {
         self.query = query.to_string();
         let query_lowercase = query.to_lowercase();
         self.matches = if query.is_empty() {
@@ -29,8 +29,9 @@ impl LogSearch {
         } else {
             commits
                 .iter()
+                .zip(search_texts)
                 .enumerate()
-                .filter(|(_, commit)| commit_matches(commit, &query_lowercase))
+                .filter(|(_, (commit, text))| text_matches(&commit.sha, text, &query_lowercase))
                 .map(|(index, _)| first_commit_row + index)
                 .collect()
         };

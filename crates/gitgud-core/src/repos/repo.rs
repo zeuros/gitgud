@@ -85,6 +85,16 @@ impl Repo {
             .copied()
     }
 
+    /// Each commit's search text: loaded with the log, else computed on first read (a log set without them).
+    pub fn log_search_texts(&self) -> &[String] {
+        if self.data.log_search_texts.len() == self.data.logs.len() {
+            return &self.data.log_search_texts;
+        }
+        self.projections
+            .log_search_texts
+            .get_or_init(|| crate::log_search::search_texts(&self.data.logs))
+    }
+
     pub fn commit(&self, sha: &str) -> Option<&Commit> {
         self.log_index_of(sha).map(|index| &self.data.logs[index])
     }

@@ -114,8 +114,12 @@ pub(super) fn update_search(ui: &egui::Ui, state: &mut LogTable, repo: &Repo) {
         return;
     }
     let query_changed = bar.search.query != bar.query;
-    bar.search
-        .search(&bar.query, &repo.data().logs, first_commit_row(repo));
+    bar.search.search(
+        &bar.query,
+        &repo.data().logs,
+        repo.log_search_texts(),
+        first_commit_row(repo),
+    );
     bar.searched_key = Some(key);
     if let Some(&row) = bar.search.matches.first().filter(|_| query_changed) {
         state.scroll_request = offset_to_show_row(row, state.scroll_offset, state.viewport_height)

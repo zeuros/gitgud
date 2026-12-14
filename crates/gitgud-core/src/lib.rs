@@ -8,6 +8,7 @@ pub mod repos;
 pub mod watcher;
 
 pub mod graph;
+pub mod log_search;
 
 // Actions: command history, undo, rebases, conflict prediction.
 pub mod conflict_prediction;

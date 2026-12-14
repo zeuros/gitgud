@@ -328,3 +328,16 @@ fn a_removed_linked_worktree_falls_back_to_the_main_one() {
 
     assert_eq!(repos.current().unwrap().cwd(), Path::new("/repo"));
 }
+
+#[test]
+fn log_search_texts_are_the_loaded_ones_else_computed() {
+    let mut repo = Repo::new("/a");
+    repo.update_data(|data| {
+        data.logs = vec![commit("c1")];
+        data.log_search_texts = vec!["loaded".to_string()];
+    });
+    assert_eq!(repo.log_search_texts(), ["loaded"]);
+
+    repo.update_data(|data| data.logs = vec![commit("c2"), commit("c1")]);
+    assert_eq!(repo.log_search_texts().len(), 2);
+}
