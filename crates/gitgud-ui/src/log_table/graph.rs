@@ -1,16 +1,14 @@
-//! The commit graph: the layout of the log's rows, cached per repository revision, and its drawing, edges first,
-//! only those crossing the visible rows.
+//! The commit graph's drawing, edges first, only those crossing the visible rows.
 
 use std::ops::Range;
-use std::path::PathBuf;
 
 use egui::epaint::{QuadraticBezierShape, RectShape};
 use egui::{
     Align2, Color32, FontFamily, FontId, Id, Painter, Pos2, Rect, Shape, Stroke, TextureHandle,
     TextureOptions, Vec2, pos2, vec2,
 };
-use gitgud_core::graph::{Edge, GraphLayout, MainTip, layout_graph};
-use gitgud_core::repos::{INDEX_ROW_SHA, Repo};
+use gitgud_core::graph::{Edge, GraphLayout};
+use gitgud_core::repos::Repo;
 use gitgud_git::commit::{Commit, CommitIdentity};
 
 use crate::theme::Palette;
@@ -108,55 +106,6 @@ pub fn initials(name: &str) -> String {
         .filter_map(|word| word.chars().next())
         .flat_map(char::to_uppercase)
         .collect()
-}
-
-/// The log's graph rows: the working tree's row (a commit whose parent is HEAD) first when shown, then the commits.
-fn graph_log(repo: &Repo) -> Vec<Commit> {
-    let index_parent_shas = repo
-        .head_sha()
-        .filter(|sha| repo.log_index_of(sha).is_some())
-        .map(|sha| vec![sha.to_string()])
-        .unwrap_or_default();
-    let index_commit = Commit {
-        sha: INDEX_ROW_SHA.to_string(),
-        parent_shas: index_parent_shas,
-        ..Commit::default()
-    };
-    let commits = repo.data().logs.iter().map(|commit| Commit {
-        sha: commit.sha.clone(),
-        parent_shas: commit.parent_shas.clone(),
-        ..Commit::default()
-    });
-    let working_tree_row = (super::first_commit_row(repo) == 1).then_some(index_commit);
-    working_tree_row.into_iter().chain(commits).collect()
-}
-
-/// The work in progress when its row shows, else the checked out commit.
-fn main_tip(repo: &Repo) -> MainTip {
-    if super::first_commit_row(repo) == 1 {
-        return MainTip::WorkInProgress;
-    }
-    repo.head_sha()
-        .and_then(|sha| repo.log_index_of(sha))
-        .map_or(MainTip::None, MainTip::Head)
-}
-
-/// The graph of the repository last drawn, laid out again when it changes.
-#[derive(Default)]
-pub struct GraphCache {
-    key: Option<(PathBuf, u64)>,
-    layout: GraphLayout,
-}
-
-impl GraphCache {
-    pub fn layout_for(&mut self, repo: &Repo) -> &GraphLayout {
-        let key = (repo.id.clone(), repo.revision());
-        if self.key.as_ref() != Some(&key) {
-            self.layout = layout_graph(&graph_log(repo), main_tip(repo));
-            self.key = Some(key);
-        }
-        &self.layout
-    }
 }
 
 /// What a row's node shows.

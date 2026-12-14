@@ -212,3 +212,39 @@ fn finds_the_edges_crossing_rows() {
         .collect();
     assert_eq!(crossing, [(0, 3), (1, 2), (2, 3)]);
 }
+
+#[test]
+fn lays_out_the_log_with_the_work_in_progress_on_head_and_without() {
+    let commits = log(&["f:m", "m:a", "a"]);
+    let graphs = layout_log_graphs(&commits, Some("m"));
+
+    assert_eq!(
+        graphs.without_work_in_progress,
+        layout_graph(&commits, MainTip::Head(1))
+    );
+    let with_work_in_progress = &graphs.with_work_in_progress;
+    assert_eq!(with_work_in_progress.rows.len(), 4);
+    let first_edge = with_work_in_progress.edges[0];
+    assert!(first_edge.from_work_in_progress);
+    assert_eq!((first_edge.child_row, first_edge.parent_row), (0, 2));
+    assert!(graphs.fit(3));
+    assert!(!graphs.fit(2));
+}
+
+#[test]
+fn lays_out_a_work_in_progress_without_parent_when_head_is_out_of_the_log() {
+    let commits = log(&["b:a", "a"]);
+    let graphs = layout_log_graphs(&commits, Some("unknown"));
+    assert_eq!(graphs.with_work_in_progress.rows.len(), 3);
+    assert!(
+        graphs
+            .with_work_in_progress
+            .edges
+            .iter()
+            .all(|edge| !edge.from_work_in_progress)
+    );
+    assert_eq!(
+        graphs.without_work_in_progress,
+        layout_graph(&commits, MainTip::None)
+    );
+}

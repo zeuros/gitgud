@@ -81,7 +81,7 @@ pub(super) fn show_rows(
     let commits = &repo.data().logs;
     let first_commit_row = first_commit_row(repo);
     let row_count = commits.len() + first_commit_row;
-    let layout = state.graph.layout_for(repo);
+    let layout = repo.log_graph(first_commit_row == 1);
     let selected_shas = selected_shas(repo);
     let search = state.search_bar.as_ref().map(|bar| &bar.search);
     let time_zone = TimeZone::system();

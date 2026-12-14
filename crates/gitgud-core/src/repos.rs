@@ -18,6 +18,8 @@ use gitgud_git::tag::{
 use gitgud_git::worktree::{Worktree, branches_checked_out_elsewhere, main_worktree_of};
 use serde::{Deserialize, Serialize};
 
+use crate::graph::{GraphLayout, LogGraphs, layout_log_graphs};
+
 mod find;
 mod repo;
 mod tabs;
@@ -26,6 +28,15 @@ pub use find::*;
 
 /// The log's first row, the working tree's changes: selected in a repository opened for the first time.
 pub const INDEX_ROW_SHA: &str = "index";
+/// The checked out commit: the tip of the local branch HEAD points to, else the detached HEAD.
+pub fn head_sha<'a>(branches: &'a [Branch], detached_head_sha: Option<&'a str>) -> Option<&'a str> {
+    branches
+        .iter()
+        .find(|branch| branch.is_local() && branch.is_head_pointed)
+        .map(|branch| branch.tip_sha.as_str())
+        .or(detached_head_sha)
+}
+
 /// How many repositories the welcome screen lists.
 const RECENT_REPO_COUNT: usize = 7;
 
@@ -44,6 +55,8 @@ pub struct RepoData {
     pub logs: Vec<Commit>,
     /// Each commit's [`crate::log_search::search_text`], computed with the log.
     pub log_search_texts: Vec<String>,
+    /// Laid out with the log.
+    pub log_graphs: LogGraphs,
     pub stashes: Vec<Stash>,
     pub tags: Vec<Tag>,
     pub remote_tags: Vec<Tag>,
@@ -60,6 +73,7 @@ pub struct RepoData {
 struct Projections {
     log_index_by_sha: OnceLock<HashMap<String, usize>>,
     log_search_texts: OnceLock<Vec<String>>,
+    log_graphs: OnceLock<LogGraphs>,
     tags_by_name: OnceLock<Vec<LocalAndRemoteTag>>,
     tags_by_sha_and_name: OnceLock<HashMap<String, Vec<LocalAndRemoteTag>>>,
     branches_by_tip_sha: OnceLock<HashMap<String, Vec<Branch>>>,

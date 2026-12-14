@@ -1,9 +1,12 @@
 //! Lays out the commit graph: a lane per commit and the lane each parent → child edge runs in.
+//! The log's two graphs, with and without the working tree's row, are laid out on the worker that loads it.
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use gitgud_git::commit::Commit;
+
+use crate::repos::INDEX_ROW_SHA;
 
 /// The commit drawn straight in lane 0, from the top.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -52,6 +55,54 @@ impl GraphLayout {
         self.edges[..end]
             .iter()
             .filter(move |edge| edge.parent_row >= rows.start)
+    }
+}
+
+/// The log's graph with the working tree's row on top (shown when it has changes) and without.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LogGraphs {
+    pub with_work_in_progress: GraphLayout,
+    pub without_work_in_progress: GraphLayout,
+}
+
+impl LogGraphs {
+    pub fn get(&self, work_in_progress: bool) -> &GraphLayout {
+        if work_in_progress {
+            &self.with_work_in_progress
+        } else {
+            &self.without_work_in_progress
+        }
+    }
+
+    /// Whether these graphs were laid out for a log of `commit_count` commits.
+    pub fn fit(&self, commit_count: usize) -> bool {
+        self.without_work_in_progress.rows.len() == commit_count
+            && self.with_work_in_progress.rows.len() == commit_count + 1
+    }
+}
+
+/// Lays out `logs` with the checked out commit `head_sha`, with the working tree's row (a commit whose parent is HEAD)
+/// and without.
+pub fn layout_log_graphs(logs: &[Commit], head_sha: Option<&str>) -> LogGraphs {
+    let head_row = head_sha.and_then(|sha| logs.iter().position(|commit| commit.sha == sha));
+    let work_in_progress = Commit {
+        sha: INDEX_ROW_SHA.to_string(),
+        parent_shas: head_row
+            .map(|row| logs[row].sha.clone())
+            .into_iter()
+            .collect(),
+        ..Commit::default()
+    };
+    let with_work_in_progress: Vec<Commit> = std::iter::once(work_in_progress)
+        .chain(logs.iter().map(|commit| Commit {
+            sha: commit.sha.clone(),
+            parent_shas: commit.parent_shas.clone(),
+            ..Commit::default()
+        }))
+        .collect();
+    LogGraphs {
+        with_work_in_progress: layout_graph(&with_work_in_progress, MainTip::WorkInProgress),
+        without_work_in_progress: layout_graph(logs, head_row.map_or(MainTip::None, MainTip::Head)),
     }
 }
 

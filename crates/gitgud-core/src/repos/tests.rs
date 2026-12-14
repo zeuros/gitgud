@@ -341,3 +341,19 @@ fn log_search_texts_are_the_loaded_ones_else_computed() {
     repo.update_data(|data| data.logs = vec![commit("c2"), commit("c1")]);
     assert_eq!(repo.log_search_texts().len(), 2);
 }
+
+#[test]
+fn log_graph_is_the_loaded_one_else_laid_out() {
+    let mut repo = Repo::new("/a");
+    repo.update_data(|data| data.logs = vec![commit("c2"), commit("c1")]);
+    assert_eq!(repo.log_graph(false).rows.len(), 2);
+    assert_eq!(repo.log_graph(true).rows.len(), 3);
+
+    let mut loaded = crate::graph::layout_log_graphs(&[commit("c1")], None);
+    loaded.without_work_in_progress.lane_count = 9;
+    repo.update_data(|data| {
+        data.logs = vec![commit("c1")];
+        data.log_graphs = loaded;
+    });
+    assert_eq!(repo.log_graph(false).lane_count, 9);
+}

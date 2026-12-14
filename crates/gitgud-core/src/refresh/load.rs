@@ -1,7 +1,9 @@
 //! Loading git data on worker threads and saving it into the repositories.
 
 use super::*;
+use crate::graph::layout_log_graphs;
 use crate::log_search::search_texts;
+use crate::repos::{RepoData, head_sha};
 
 impl Refresher {
     pub(super) fn next_generation(&mut self, repo_id: &Path, query: Query) -> u64 {
@@ -71,6 +73,7 @@ impl Refresher {
             return;
         };
         let log_commit_count = self.log_commit_count;
+        let head_sha = repo.head_sha().map(str::to_string);
         self.spawn_load(repo, Query::LogsAndBranches, generation, move |git| {
             // No network, or the remote is gone.
             let remote_tags = remote_tags(git, &remote_name).unwrap_or_default();
@@ -78,17 +81,16 @@ impl Refresher {
                 .iter()
                 .map(|tag| tag.sha.as_str())
                 .collect();
-            let logs = if remote_tags
+            let log = if remote_tags
                 .iter()
                 .all(|tag| shas_in_log.contains(tag.sha.as_str()))
             {
                 None
             } else {
-                let logs = load_log(git, &stashes, &remote_tags, log_commit_count)?;
-                let search_texts = search_texts(&logs);
-                Some((logs, search_texts))
+                let commits = load_log(git, &stashes, &remote_tags, log_commit_count)?;
+                Some(derive_log(commits, head_sha.as_deref()))
             };
-            Ok(Update::RemoteTags { remote_tags, logs })
+            Ok(Update::RemoteTags { remote_tags, log })
         });
     }
 
@@ -130,16 +132,15 @@ impl Refresher {
                 save_logs_and_branches(repo, *loaded);
                 self.load_remote_tags(repo, generation, stashes, remote_tags_in_log);
             }
-            Update::RemoteTags { remote_tags, logs } => {
-                let logs_changed = logs
+            Update::RemoteTags { remote_tags, log } => {
+                let logs_changed = log
                     .as_ref()
-                    .is_some_and(|(logs, _)| *logs != repo.data().logs);
+                    .is_some_and(|log| log.commits != repo.data().logs);
                 if remote_tags != repo.data().remote_tags || logs_changed {
                     repo.update_data(|data| {
                         data.remote_tags = remote_tags;
-                        if let Some((logs, search_texts)) = logs {
-                            data.logs = logs;
-                            data.log_search_texts = search_texts;
+                        if let Some(log) = log {
+                            save_log(data, log);
                         }
                     });
                 }
@@ -155,22 +156,19 @@ pub(super) fn load_logs_and_branches(
 ) -> gitgud_git::Result<LogsAndBranches> {
     let stashes = stashes(git)?;
     std::thread::scope(|scope| {
-        let logs = scope.spawn(|| {
-            let logs = load_log(git, &stashes, &remote_tags_in_log, log_commit_count)?;
-            let search_texts = search_texts(&logs);
-            Ok((logs, search_texts))
-        });
+        let logs = scope.spawn(|| load_log(git, &stashes, &remote_tags_in_log, log_commit_count));
         let branches = scope.spawn(|| branches(git));
         let detached_head_sha = scope.spawn(|| detached_head_sha(git));
         let tags = scope.spawn(|| tags(git));
         let worktrees = scope.spawn(|| worktrees(git));
         let remotes = remotes(git)?;
-        let (logs, log_search_texts) = joined(logs)?;
+        let branches = joined(branches)?;
+        let detached_head_sha = joined(detached_head_sha)?;
+        let head_sha = head_sha(&branches, detached_head_sha.as_deref());
         Ok(LogsAndBranches {
-            logs,
-            log_search_texts,
-            branches: joined(branches)?,
-            detached_head_sha: joined(detached_head_sha)?,
+            log: derive_log(joined(logs)?, head_sha),
+            branches,
+            detached_head_sha,
             tags: joined(tags)?,
             worktrees: joined(worktrees)?,
             remotes,
@@ -178,6 +176,21 @@ pub(super) fn load_logs_and_branches(
             remote_tags_in_log: remote_tags_in_log.clone(),
         })
     })
+}
+
+/// The search texts and graphs of `commits`, checked out at `head_sha`.
+fn derive_log(commits: Vec<Commit>, head_sha: Option<&str>) -> LoadedLog {
+    LoadedLog {
+        search_texts: search_texts(&commits),
+        graphs: layout_log_graphs(&commits, head_sha),
+        commits,
+    }
+}
+
+fn save_log(data: &mut RepoData, log: LoadedLog) {
+    data.logs = log.commits;
+    data.log_search_texts = log.search_texts;
+    data.log_graphs = log.graphs;
 }
 
 pub(super) fn joined<T>(
@@ -250,7 +263,7 @@ fn commits_missing_for_stashes(
 
 pub(super) fn save_logs_and_branches(repo: &mut Repo, loaded: LogsAndBranches) {
     let data = repo.data();
-    let changed = data.logs != loaded.logs
+    let changed = data.logs != loaded.log.commits
         || data.branches != loaded.branches
         || data.detached_head_sha != loaded.detached_head_sha
         || data.stashes != loaded.stashes
@@ -261,8 +274,7 @@ pub(super) fn save_logs_and_branches(repo: &mut Repo, loaded: LogsAndBranches) {
         return;
     }
     repo.update_data(|data| {
-        data.logs = loaded.logs;
-        data.log_search_texts = loaded.log_search_texts;
+        save_log(data, loaded.log);
         data.branches = loaded.branches;
         data.detached_head_sha = loaded.detached_head_sha;
         data.stashes = loaded.stashes;

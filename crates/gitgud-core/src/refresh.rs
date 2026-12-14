@@ -23,6 +23,7 @@ use gitgud_git::status::{WorkDirStatus, status};
 use gitgud_git::tag::{Tag, remote_tags, tags};
 use gitgud_git::worktree::{Worktree, worktrees};
 
+use crate::graph::LogGraphs;
 use crate::repos::{Action, Refresh, Repo, Repos};
 use crate::watcher::{Watch, WatchError, WatchEvent, WatchOptions, watch};
 
@@ -51,9 +52,15 @@ enum Query {
     LogsAndBranches,
 }
 
+/// A log and what the views derive from it, computed on the worker.
+struct LoadedLog {
+    commits: Vec<Commit>,
+    search_texts: Vec<String>,
+    graphs: LogGraphs,
+}
+
 struct LogsAndBranches {
-    logs: Vec<Commit>,
-    log_search_texts: Vec<String>,
+    log: LoadedLog,
     branches: Vec<Branch>,
     detached_head_sha: Option<String>,
     stashes: Vec<Stash>,
@@ -73,7 +80,7 @@ enum Update {
     /// The log is reloaded when a remote tag points to a commit it didn't include.
     RemoteTags {
         remote_tags: Vec<Tag>,
-        logs: Option<(Vec<Commit>, Vec<String>)>,
+        log: Option<LoadedLog>,
     },
 }
 

@@ -31,7 +31,7 @@ use crate::fonts;
 use crate::theme::{self, Palette};
 use columns::{COLUMNS, Column};
 use gitgud_core::graph::GraphLayout;
-use graph::{GraphCache, ROW_HEIGHT};
+use graph::ROW_HEIGHT;
 use rows::show_rows;
 use search::LogSearch;
 use search_bar::{SearchBar, show_open_search_bar, update_search};
@@ -57,7 +57,6 @@ struct ColumnResize {
 pub struct LogTable {
     column_shares: Vec<f32>,
     column_resize: Option<ColumnResize>,
-    graph: GraphCache,
     /// The repository drawn last: another one restores its scroll position and resets the selection anchor.
     shown_repo_id: Option<PathBuf>,
     scroll_restored: bool,
@@ -92,7 +91,6 @@ impl Default for LogTable {
         Self {
             column_shares: columns::default_shares(),
             column_resize: None,
-            graph: GraphCache::default(),
             shown_repo_id: None,
             scroll_restored: false,
             scroll_request: None,

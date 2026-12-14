@@ -56,9 +56,7 @@ impl Repo {
     }
 
     pub fn head_sha(&self) -> Option<&str> {
-        self.head_branch()
-            .map(|branch| branch.tip_sha.as_str())
-            .or(self.data.detached_head_sha.as_deref())
+        head_sha(&self.data.branches, self.data.detached_head_sha.as_deref())
     }
 
     pub fn is_rebasing(&self) -> bool {
@@ -93,6 +91,19 @@ impl Repo {
         self.projections
             .log_search_texts
             .get_or_init(|| crate::log_search::search_texts(&self.data.logs))
+    }
+
+    /// The log's graph, with the working tree's row or without: laid out with the log, else on first read (a log set
+    /// without it).
+    pub fn log_graph(&self, work_in_progress: bool) -> &GraphLayout {
+        let graphs = if self.data.log_graphs.fit(self.data.logs.len()) {
+            &self.data.log_graphs
+        } else {
+            self.projections
+                .log_graphs
+                .get_or_init(|| layout_log_graphs(&self.data.logs, self.head_sha()))
+        };
+        graphs.get(work_in_progress)
     }
 
     pub fn commit(&self, sha: &str) -> Option<&Commit> {
