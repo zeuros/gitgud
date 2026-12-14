@@ -6,7 +6,7 @@ use egui::{
 };
 use gitgud_core::repos::{INDEX_ROW_SHA, Refresh, Repo};
 use gitgud_git::branch::{Branch, parse_remote, remote_ref_of};
-use gitgud_git::commit::Commit;
+use gitgud_git::log::IndexedLog;
 use gitgud_git::log::{commit_count, count_commits_not_in, is_ancestor};
 use gitgud_git::tag::LocalAndRemoteTag;
 
@@ -125,7 +125,7 @@ impl MenuGroup {
 
 /// The repository facts a drop menu depends on.
 pub struct DropContext<'a> {
-    pub logs: &'a [Commit],
+    pub logs: IndexedLog<'a>,
     pub branches: &'a [Branch],
     pub head_branch_name: Option<&'a str>,
 }
@@ -133,7 +133,7 @@ pub struct DropContext<'a> {
 impl DropContext<'_> {
     fn of(repo: &Repo) -> DropContext<'_> {
         DropContext {
-            logs: &repo.data().logs,
+            logs: repo.indexed_log(),
             branches: &repo.data().branches,
             head_branch_name: repo.head_branch().map(|branch| branch.name.as_str()),
         }
@@ -177,7 +177,7 @@ pub fn left_panel_row(ui: &mut Ui, response: &Response, node: &Node, view: &mut 
     };
     let repos = view.repos;
     let Some(repo) = repos.current() else { return };
-    let logs = &repo.data().logs;
+    let logs = &repo.indexed_log();
     let is_target = match (&*dragged, &node.item) {
         (DragItem::Branch(source), Item::LocalBranch(target) | Item::RemoteBranch(target)) => {
             is_branch_target(source, target, logs)
@@ -226,7 +226,7 @@ pub fn log_row_highlight(
 ) -> Option<DropHighlight> {
     let dragged = DragAndDrop::payload::<DragItem>(ui.ctx())?;
     let chips = chips_at(repo, sha);
-    if !is_commit_target(&dragged, sha, &chips, &repo.data().logs) {
+    if !is_commit_target(&dragged, sha, &chips, &repo.indexed_log()) {
         return None;
     }
     Some(if response.contains_pointer() {

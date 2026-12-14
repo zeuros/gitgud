@@ -29,31 +29,56 @@ fn branched_log() -> Vec<Commit> {
 
 #[test]
 fn counts_commits_ahead_of_an_ancestor() {
-    assert_eq!(count_commits_not_in("d", "b", &branched_log()), 2);
+    assert_eq!(
+        count_commits_not_in("d", "b", &IndexedLog::new(&branched_log())),
+        2
+    );
 }
 
 #[test]
 fn counts_none_when_sha_is_an_ancestor() {
-    assert_eq!(count_commits_not_in("b", "d", &branched_log()), 0);
+    assert_eq!(
+        count_commits_not_in("b", "d", &IndexedLog::new(&branched_log())),
+        0
+    );
 }
 
 #[test]
 fn counts_each_side_of_diverged_branches() {
-    assert_eq!(count_commits_not_in("d", "f", &branched_log()), 2);
-    assert_eq!(count_commits_not_in("f", "d", &branched_log()), 2);
+    assert_eq!(
+        count_commits_not_in("d", "f", &IndexedLog::new(&branched_log())),
+        2
+    );
+    assert_eq!(
+        count_commits_not_in("f", "d", &IndexedLog::new(&branched_log())),
+        2
+    );
 }
 
 #[test]
 fn counts_none_for_the_same_sha() {
-    assert_eq!(count_commits_not_in("d", "d", &branched_log()), 0);
+    assert_eq!(
+        count_commits_not_in("d", "d", &IndexedLog::new(&branched_log())),
+        0
+    );
 }
 
 #[test]
 fn finds_ancestors() {
     let log = branched_log();
-    assert!(is_ancestor("a", "f", &log));
-    assert!(!is_ancestor("c", "f", &log));
-    assert!(!is_ancestor("d", "d", &log));
+    assert!(is_ancestor("a", "f", &IndexedLog::new(&log)));
+    assert!(!is_ancestor("c", "f", &IndexedLog::new(&log)));
+    assert!(!is_ancestor("d", "d", &IndexedLog::new(&log)));
+}
+
+#[test]
+fn commits_outside_the_loaded_log_are_unrelated() {
+    let commits = branched_log();
+    let log = IndexedLog::new(&commits);
+    assert!(!is_ancestor("x", "d", &log));
+    assert!(!is_ancestor("a", "x", &log));
+    assert_eq!(count_commits_not_in("d", "x", &log), 4);
+    assert_eq!(count_commits_not_in("x", "d", &log), 0);
 }
 
 #[test]

@@ -1,5 +1,6 @@
 //! Reads commits from `git log` and walks the loaded log.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use crate::commit::{Commit, CommitIdentity, parse_unfolded_trailers, short};
@@ -92,56 +93,90 @@ fn parse_commit(fields: &[&str; LOG_FIELD_COUNT]) -> Option<Commit> {
     })
 }
 
-fn parents_by_sha(log: &[Commit]) -> HashMap<&str, &[String]> {
+/// The commits' indexes by SHA, to walk parents in the loaded log.
+pub fn index_by_sha(log: &[Commit]) -> HashMap<String, usize> {
     log.iter()
-        .map(|commit| (commit.sha.as_str(), commit.parent_shas.as_slice()))
+        .enumerate()
+        .map(|(index, commit)| (commit.sha.clone(), index))
         .collect()
 }
 
+/// The loaded log with its index by SHA, borrowed from the repository's projection or built for one walk.
+#[derive(Clone)]
+pub struct IndexedLog<'a> {
+    pub commits: &'a [Commit],
+    pub index_by_sha: Cow<'a, HashMap<String, usize>>,
+}
+
+impl<'a> IndexedLog<'a> {
+    pub fn new(commits: &'a [Commit]) -> Self {
+        let index_by_sha = Cow::Owned(index_by_sha(commits));
+        Self {
+            commits,
+            index_by_sha,
+        }
+    }
+
+    pub fn with_index(commits: &'a [Commit], index_by_sha: &'a HashMap<String, usize>) -> Self {
+        Self {
+            commits,
+            index_by_sha: Cow::Borrowed(index_by_sha),
+        }
+    }
+
+    fn index_of(&self, sha: &str) -> Option<usize> {
+        self.index_by_sha.get(sha).copied()
+    }
+
+    fn parent_indexes(&self, index: usize) -> impl Iterator<Item = usize> + '_ {
+        let parent_shas = &self.commits[index].parent_shas;
+        parent_shas.iter().filter_map(|sha| self.index_of(sha))
+    }
+}
+
 /// Whether `ancestor_sha` is reachable from `descendant_sha` within the loaded log; false for the same SHA.
-pub fn is_ancestor(ancestor_sha: &str, descendant_sha: &str, log: &[Commit]) -> bool {
-    if ancestor_sha == descendant_sha {
+pub fn is_ancestor(ancestor_sha: &str, descendant_sha: &str, log: &IndexedLog) -> bool {
+    let (Some(ancestor), Some(descendant)) =
+        (log.index_of(ancestor_sha), log.index_of(descendant_sha))
+    else {
+        return false;
+    };
+    if ancestor == descendant {
         return false;
     }
-    let parents = parents_by_sha(log);
-    let mut visited = HashSet::new();
-    let mut queue = VecDeque::from([descendant_sha]);
-    while let Some(sha) = queue.pop_front() {
-        if sha == ancestor_sha {
+    let mut visited = vec![false; log.commits.len()];
+    let mut queue = VecDeque::from([descendant]);
+    while let Some(index) = queue.pop_front() {
+        if index == ancestor {
             return true;
         }
-        if visited.insert(sha) {
-            queue.extend(
-                parents
-                    .get(sha)
-                    .into_iter()
-                    .flat_map(|shas| shas.iter().map(String::as_str)),
-            );
+        // The log lists children before parents, so rows past the ancestor's can't reach it.
+        if index > ancestor || std::mem::replace(&mut visited[index], true) {
+            continue;
         }
+        queue.extend(log.parent_indexes(index));
     }
     false
 }
 
 /// Commits reachable from `sha` but not from `except_sha` within the loaded log, as `git rev-list --count except..sha`.
-pub fn count_commits_not_in(sha: &str, except_sha: &str, log: &[Commit]) -> usize {
-    let parents = parents_by_sha(log);
-    let excluded = reachable_shas(except_sha, &parents);
-    reachable_shas(sha, &parents)
+pub fn count_commits_not_in(sha: &str, except_sha: &str, log: &IndexedLog) -> usize {
+    let excluded = reachable_rows(except_sha, log);
+    let reachable = reachable_rows(sha, log);
+    reachable
         .iter()
-        .filter(|sha| !excluded.contains(*sha))
+        .zip(&excluded)
+        .filter(|&(&is_reachable, &is_excluded)| is_reachable && !is_excluded)
         .count()
 }
 
-// Breadth-first walk of the parents from `sha`, within the loaded log.
-fn reachable_shas<'a>(sha: &'a str, parents: &HashMap<&'a str, &'a [String]>) -> HashSet<&'a str> {
-    let mut visited = HashSet::new();
-    let mut queue = VecDeque::from([sha]);
-    while let Some(sha) = queue.pop_front() {
-        let Some(&parent_shas) = parents.get(sha) else {
-            continue;
-        };
-        if visited.insert(sha) {
-            queue.extend(parent_shas.iter().map(String::as_str));
+// Breadth-first walk of the parents from `sha`, within the loaded log: which rows it reaches.
+fn reachable_rows(sha: &str, log: &IndexedLog) -> Vec<bool> {
+    let mut visited = vec![false; log.commits.len()];
+    let mut queue: VecDeque<usize> = log.index_of(sha).into_iter().collect();
+    while let Some(index) = queue.pop_front() {
+        if !std::mem::replace(&mut visited[index], true) {
+            queue.extend(log.parent_indexes(index));
         }
     }
     visited

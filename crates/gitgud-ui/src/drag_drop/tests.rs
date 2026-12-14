@@ -1,5 +1,6 @@
 use super::*;
 use gitgud_git::branch::BranchType;
+use gitgud_git::commit::Commit;
 
 fn commit(sha: &str, parents: &[&str]) -> Commit {
     Commit {
@@ -53,7 +54,7 @@ fn labels(items: Items) -> Vec<String> {
 
 fn context<'a>(logs: &'a [Commit], branches: &'a [Branch]) -> DropContext<'a> {
     DropContext {
-        logs,
+        logs: IndexedLog::new(logs),
         branches,
         head_branch_name: None,
     }
@@ -105,11 +106,15 @@ fn a_remote_branch_only_merges_into_a_local_one() {
     let logs = logs();
     let origin_feature = remote("origin/feature", "d");
     let main = local("main", "c");
-    assert!(is_branch_target(&origin_feature, &main, &logs));
+    assert!(is_branch_target(
+        &origin_feature,
+        &main,
+        &IndexedLog::new(&logs)
+    ));
     assert!(!is_branch_target(
         &origin_feature,
         &remote("origin/main", "c"),
-        &logs
+        &IndexedLog::new(&logs)
     ));
     let items = branch_on_branch_items(&origin_feature, &main, &context(&logs, &[]));
     assert_eq!(labels(items), ["Merge origin/feature into main (1 commit)"]);
@@ -121,7 +126,7 @@ fn a_remote_branch_behind_a_local_one_is_no_target() {
     assert!(!is_branch_target(
         &remote("origin/main", "b"),
         &local("main", "c"),
-        &logs
+        &IndexedLog::new(&logs)
     ));
 }
 
@@ -169,9 +174,17 @@ fn groups_items_by_the_branch_they_move_and_disables_other_worktrees() {
 #[test]
 fn a_tag_fast_forwards_to_a_descendant_branch_else_merges() {
     let logs = logs();
-    let items = tag_on_branch_items(&tag("v1", "b"), &local("main", "c"), &logs);
+    let items = tag_on_branch_items(
+        &tag("v1", "b"),
+        &local("main", "c"),
+        &IndexedLog::new(&logs),
+    );
     assert_eq!(labels(items), ["Fast-forward tag v1 to main"]);
-    let items = tag_on_branch_items(&tag("v1", "d"), &local("main", "c"), &logs);
+    let items = tag_on_branch_items(
+        &tag("v1", "d"),
+        &local("main", "c"),
+        &IndexedLog::new(&logs),
+    );
     assert_eq!(labels(items), ["Merge v1 into main"]);
     assert!(!is_branch_target_of_tag(
         &tag("v1", "c"),
@@ -222,21 +235,41 @@ fn a_tag_moves_to_a_commit_with_a_local_branch() {
     let dragged = DragItem::Tag(tag("v1", "b"));
     let items = commit_items(&dragged, "c", &chips, &context(&logs, &[]));
     assert_eq!(labels(items), ["Move tag v1 to c"]);
-    assert!(!is_commit_target(&dragged, INDEX_ROW_SHA, &chips, &logs));
-    assert!(!is_commit_target(&dragged, "a", &no_chips(), &logs));
+    assert!(!is_commit_target(
+        &dragged,
+        INDEX_ROW_SHA,
+        &chips,
+        &IndexedLog::new(&logs)
+    ));
+    assert!(!is_commit_target(
+        &dragged,
+        "a",
+        &no_chips(),
+        &IndexedLog::new(&logs)
+    ));
 }
 
 #[test]
 fn only_rows_with_a_target_chip_are_targets() {
     let logs = logs();
     let dragged = DragItem::Branch(local("feature", "d"));
-    assert!(!is_commit_target(&dragged, "a", &no_chips(), &logs));
+    assert!(!is_commit_target(
+        &dragged,
+        "a",
+        &no_chips(),
+        &IndexedLog::new(&logs)
+    ));
     let tags = [tag("v1", "a")];
     let chips = Chips {
         branches: Vec::new(),
         tags: &tags,
     };
-    assert!(is_commit_target(&dragged, "a", &chips, &logs));
+    assert!(is_commit_target(
+        &dragged,
+        "a",
+        &chips,
+        &IndexedLog::new(&logs)
+    ));
 }
 
 #[test]
@@ -248,8 +281,18 @@ fn a_remote_branch_only_targets_commits_with_a_local_branch() {
         branches: vec![&main],
         tags: &[],
     };
-    assert!(!is_commit_target(&dragged, "a", &no_chips(), &logs));
-    assert!(is_commit_target(&dragged, "c", &chips, &logs));
+    assert!(!is_commit_target(
+        &dragged,
+        "a",
+        &no_chips(),
+        &IndexedLog::new(&logs)
+    ));
+    assert!(is_commit_target(
+        &dragged,
+        "c",
+        &chips,
+        &IndexedLog::new(&logs)
+    ));
 }
 
 fn no_chips() -> Chips<'static> {
@@ -262,14 +305,20 @@ fn no_chips() -> Chips<'static> {
 #[test]
 fn pushing_behind_the_remote_branch_asks_first() {
     let logs = logs();
-    assert_eq!(push_plan("c", Some("b"), &logs), PushPlan::Push);
-    assert_eq!(push_plan("c", None, &logs), PushPlan::Push);
     assert_eq!(
-        push_plan("b", Some("c"), &logs),
+        push_plan("c", Some("b"), &IndexedLog::new(&logs)),
+        PushPlan::Push
+    );
+    assert_eq!(
+        push_plan("c", None, &IndexedLog::new(&logs)),
+        PushPlan::Push
+    );
+    assert_eq!(
+        push_plan("b", Some("c"), &IndexedLog::new(&logs)),
         PushPlan::BehindRemote { is_diverged: false }
     );
     assert_eq!(
-        push_plan("d", Some("c"), &logs),
+        push_plan("d", Some("c"), &IndexedLog::new(&logs)),
         PushPlan::BehindRemote { is_diverged: true }
     );
 }

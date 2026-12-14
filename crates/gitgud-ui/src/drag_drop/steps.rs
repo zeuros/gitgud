@@ -9,7 +9,7 @@ pub enum PushPlan {
     BehindRemote { is_diverged: bool },
 }
 
-pub fn push_plan(local_tip_sha: &str, remote_tip_sha: Option<&str>, logs: &[Commit]) -> PushPlan {
+pub fn push_plan(local_tip_sha: &str, remote_tip_sha: Option<&str>, logs: &IndexedLog) -> PushPlan {
     let Some(remote_tip_sha) = remote_tip_sha else {
         return PushPlan::Push;
     };

@@ -19,7 +19,7 @@ pub(super) fn add_branch_on_branch_items(
     target: &Branch,
     context: &DropContext,
 ) {
-    let logs = context.logs;
+    let logs = &context.logs;
     let behind = is_ancestor(&source.tip_sha, &target.tip_sha, logs);
     let ahead = is_ancestor(&target.tip_sha, &source.tip_sha, logs);
     let source_only = commit_count(count_commits_not_in(&source.tip_sha, &target.tip_sha, logs));
@@ -126,14 +126,14 @@ pub(super) fn push_item(
         .find(|branch| branch.is_remote() && branch.name == remote_ref)?
         .tip_sha;
     if *remote_tip_sha == source.tip_sha
-        || is_ancestor(&source.tip_sha, remote_tip_sha, context.logs)
+        || is_ancestor(&source.tip_sha, remote_tip_sha, &context.logs)
     {
         return None;
     }
     let count = commit_count(count_commits_not_in(
         &source.tip_sha,
         remote_tip_sha,
-        context.logs,
+        &context.logs,
     ));
     let label = format!("Push {} to {remote_ref} ({count})", source.name);
     Some((remote_ref, label))
@@ -159,7 +159,7 @@ pub(super) fn branch_on_tag_items(source: &Branch, tag: &LocalAndRemoteTag) -> I
 pub(super) fn tag_on_branch_items(
     tag: &LocalAndRemoteTag,
     target: &Branch,
-    logs: &[Commit],
+    logs: &IndexedLog,
 ) -> Items {
     let mut items = Items::default();
     if !is_branch_target_of_tag(tag, target) {
@@ -196,14 +196,14 @@ pub(super) fn commit_items(
 ) -> Items {
     let mut items = Items::default();
     let branches_at_sha = &chips.branches;
-    if !is_commit_target(dragged, sha, chips, context.logs) {
+    if !is_commit_target(dragged, sha, chips, &context.logs) {
         return items;
     }
     let short_sha = &sha[..sha.len().min(7)];
     match dragged {
         DragItem::Branch(source) => {
             for target in branches_at_sha {
-                if is_branch_target(source, target, context.logs) {
+                if is_branch_target(source, target, &context.logs) {
                     add_branch_on_branch_items(&mut items, source, target, context);
                 }
             }
@@ -227,7 +227,7 @@ pub(super) fn commit_items(
                     to: sha.into(),
                 },
             );
-            if !is_ancestor(&tag.sha, sha, context.logs) {
+            if !is_ancestor(&tag.sha, sha, &context.logs) {
                 for target in branches_at_sha.iter().filter(|branch| branch.is_local()) {
                     items.add(
                         &target.name,

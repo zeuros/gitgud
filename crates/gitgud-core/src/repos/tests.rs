@@ -359,6 +359,26 @@ fn log_graph_is_the_loaded_one_else_laid_out() {
 }
 
 #[test]
+fn the_indexed_log_follows_the_loaded_log() {
+    let mut repo = Repo::new("/a");
+    let mut child = commit("c2");
+    child.parent_shas = vec!["c1".into()];
+    repo.update_data(|data| data.logs = vec![child, commit("c1")]);
+    assert!(gitgud_git::log::is_ancestor(
+        "c1",
+        "c2",
+        &repo.indexed_log()
+    ));
+
+    repo.update_data(|data| data.logs = vec![commit("c2"), commit("c1")]);
+    assert!(!gitgud_git::log::is_ancestor(
+        "c1",
+        "c2",
+        &repo.indexed_log()
+    ));
+}
+
+#[test]
 fn a_status_change_keeps_the_log_revision() {
     let mut repo = Repo::new("/a");
     repo.update_data(|data| data.logs = vec![commit("c1")]);

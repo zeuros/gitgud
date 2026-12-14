@@ -127,7 +127,11 @@ pub(super) fn run(action: &DropAction, view: &mut ViewContext) {
                     .map(|candidate| candidate.tip_sha.as_str())
             };
             let local_tip_sha = tip_of(branch, true).unwrap_or_default();
-            let plan = push_plan(local_tip_sha, tip_of(remote_ref, false), &repo.data().logs);
+            let plan = push_plan(
+                local_tip_sha,
+                tip_of(remote_ref, false),
+                &repo.indexed_log(),
+            );
             if let PushPlan::BehindRemote { is_diverged } = plan {
                 view.open_dialog(Dialog::BehindRemote(BehindRemote::new(
                     branch,

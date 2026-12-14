@@ -3,7 +3,7 @@
 use super::*;
 
 /// A remote branch is updated by pushing: dropped, it only merges into a local branch.
-pub fn is_branch_target(source: &Branch, target: &Branch, logs: &[Commit]) -> bool {
+pub fn is_branch_target(source: &Branch, target: &Branch, logs: &IndexedLog) -> bool {
     if source.tip_sha == target.tip_sha {
         return false;
     }
@@ -20,7 +20,7 @@ pub fn is_branch_target_of_tag(tag: &LocalAndRemoteTag, target: &Branch) -> bool
 
 /// Whether dropping `dragged` on the log row of `sha` can do something: one of its chips is a target, as in the
 /// left panel.
-pub fn is_commit_target(dragged: &DragItem, sha: &str, chips: &Chips, logs: &[Commit]) -> bool {
+pub fn is_commit_target(dragged: &DragItem, sha: &str, chips: &Chips, logs: &IndexedLog) -> bool {
     if sha == INDEX_ROW_SHA {
         return false;
     }

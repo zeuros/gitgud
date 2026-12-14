@@ -65,7 +65,7 @@ fn is_in_multi_selection(repo: &Repo, sha: &str) -> bool {
 /// HEAD or one of its ancestors.
 pub(super) fn is_on_head_history(repo: &Repo, sha: &str) -> bool {
     repo.head_sha()
-        .is_some_and(|head_sha| head_sha == sha || is_ancestor(sha, head_sha, &repo.data().logs))
+        .is_some_and(|head_sha| head_sha == sha || is_ancestor(sha, head_sha, &repo.indexed_log()))
 }
 
 /// The commits a squash melds, newest first: the selection when right-clicked inside it, else the commit

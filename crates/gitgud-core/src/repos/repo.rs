@@ -88,16 +88,20 @@ impl Repo {
         }
     }
 
-    pub fn log_index_of(&self, sha: &str) -> Option<usize> {
+    fn log_index_by_sha(&self) -> &HashMap<String, usize> {
+        let logs = &self.data.logs;
         self.projections
             .log_index_by_sha
-            .get_or_init(|| {
-                let logs = self.data.logs.iter().enumerate();
-                logs.map(|(index, commit)| (commit.sha.clone(), index))
-                    .collect()
-            })
-            .get(sha)
-            .copied()
+            .get_or_init(|| gitgud_git::log::index_by_sha(logs))
+    }
+
+    /// The log with its cached index by SHA, for ancestry walks.
+    pub fn indexed_log(&self) -> IndexedLog<'_> {
+        IndexedLog::with_index(&self.data.logs, self.log_index_by_sha())
+    }
+
+    pub fn log_index_of(&self, sha: &str) -> Option<usize> {
+        self.log_index_by_sha().get(sha).copied()
     }
 
     /// Each commit's search text: loaded with the log, else computed on first read (a log set without them).

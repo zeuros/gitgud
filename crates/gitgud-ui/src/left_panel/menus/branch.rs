@@ -356,7 +356,8 @@ fn is_merged_for_delete(branch: &Branch, repo: &Repo) -> bool {
     upstream_tip_sha
         .or(repo.head_sha())
         .is_some_and(|target_sha| {
-            target_sha == branch.tip_sha || is_ancestor(&branch.tip_sha, target_sha, &data.logs)
+            target_sha == branch.tip_sha
+                || is_ancestor(&branch.tip_sha, target_sha, &repo.indexed_log())
         })
 }
 

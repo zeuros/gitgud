@@ -8,6 +8,7 @@ use std::sync::OnceLock;
 use gitgud_git::Git;
 use gitgud_git::branch::{Branch, LocalAndRemoteBranch, to_local_and_remote_pairs};
 use gitgud_git::commit::Commit;
+use gitgud_git::log::IndexedLog;
 use gitgud_git::operation::GitOperation;
 use gitgud_git::remote::Remote;
 use gitgud_git::stash::Stash;
