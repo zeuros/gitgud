@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 pub const DEFAULT_EDITOR_COMMAND: &str = "code -g {file}:{line}";
 pub const DEFAULT_AUTO_FETCH_INTERVAL_SECONDS: u64 = 5 * 60;
-pub const DEFAULT_LOG_COMMIT_COUNT: usize = 2000;
+pub const DEFAULT_LOG_COMMIT_COUNT: usize = 100_000;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
