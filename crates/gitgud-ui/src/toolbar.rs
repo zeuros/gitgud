@@ -265,7 +265,8 @@ impl Buttons<'_> {
             ui.separator();
         }
 
-        let counts = self.facts.head_counts.unwrap_or_default();
+        let push_counts = self.facts.push_counts.unwrap_or_default();
+        let pull_counts = self.facts.pull_counts.unwrap_or_default();
         let push = button(
             ui,
             ToolbarAction::Push,
@@ -273,7 +274,7 @@ impl Buttons<'_> {
             "Push".into(),
             self.push_tooltip(),
         );
-        count_bubble(ui, &push, counts.ahead);
+        count_bubble(ui, &push, push_counts.ahead);
         let pull = button(
             ui,
             ToolbarAction::Pull,
@@ -281,7 +282,7 @@ impl Buttons<'_> {
             "Pull".into(),
             self.pull_tooltip(),
         );
-        count_bubble(ui, &pull, counts.behind);
+        count_bubble(ui, &pull, pull_counts.behind);
         ui.separator();
         button(
             ui,
@@ -355,15 +356,15 @@ impl Buttons<'_> {
         let Some(branch) = self.repo.head_branch() else {
             return "Push: no branch is checked out".into();
         };
-        match (&branch.upstream, self.facts.head_counts) {
+        match (&branch.push_target, self.facts.push_counts) {
             (None, _) => format!("Push: {} has no upstream yet", branch.name),
-            (Some(upstream), Some(counts)) if counts.behind > 0 => {
+            (Some(push_target), Some(counts)) if counts.behind > 0 => {
                 format!(
-                    "Push: {upstream} has commits {} lacks, choose how to reconcile",
+                    "Push: {push_target} has commits {} lacks, choose how to reconcile",
                     branch.name
                 )
             }
-            (Some(upstream), _) => format!("Push {} to {upstream}", branch.name),
+            (Some(push_target), _) => format!("Push {} to {push_target}", branch.name),
         }
     }
 
@@ -388,18 +389,18 @@ fn run(
     action: ToolbarAction,
 ) {
     match action {
-        ToolbarAction::Push if facts.head_counts.is_some_and(|counts| counts.behind > 0) => {
+        ToolbarAction::Push if facts.push_counts.is_some_and(|counts| counts.behind > 0) => {
             // Git would reject it: asks how to reconcile instead.
             let Some(branch) = repo.head_branch() else {
                 return;
             };
-            let Some(upstream) = &branch.upstream else {
+            let Some(push_target) = &branch.push_target else {
                 return;
             };
-            let is_diverged = facts.head_counts.is_some_and(|counts| counts.ahead > 0);
+            let is_diverged = facts.push_counts.is_some_and(|counts| counts.ahead > 0);
             view.open_dialog(Dialog::BehindRemote(BehindRemote::new(
                 &branch.name,
-                upstream,
+                push_target,
                 is_diverged,
                 None,
             )));
