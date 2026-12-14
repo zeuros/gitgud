@@ -9,6 +9,11 @@
     "before 6am on monday"
   ],
   "timezone": "Europe/Paris",
+  "automerge": true,
+  "platformAutomerge": false,
+  "gitIgnoredAuthors": [
+    "41898282+github-actions[bot]@users.noreply.github.com"
+  ],
   "prConcurrentLimit": 1,
   "commitMessagePrefix": "⬆️ chore(deps):",
   "commitMessageAction": "update",
@@ -57,18 +62,6 @@
         "winit"
       ],
       "enabled": false
-    },
-    {
-      "description": "The egui fork's revisions come in the weekly PR, with a fork note.",
-      "matchPackageNames": [
-        "egui",
-        "eframe",
-        "egui_kittest",
-        "/^https://github\\.com/storytold//"
-      ],
-      "prBodyNotes": [
-        "⚠️ **Fork update**: read the fork's new commits before merging. The Renovate lockfile workflow commits the matching `Cargo.lock`."
-      ]
     }
   ]
 }
