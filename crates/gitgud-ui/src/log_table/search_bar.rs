@@ -1,6 +1,7 @@
 //! The search field over the table, and how its steps move the selection.
 
 use super::*;
+use older_matches::{OlderMatches, older_matches_label};
 
 /// The search field over the table, open from Ctrl+F to Esc.
 #[derive(Default)]
@@ -10,6 +11,7 @@ pub(super) struct SearchBar {
     /// The repository, log revision, first commit row and query `search` was made with.
     pub(super) searched_key: Option<(PathBuf, u64, usize, String)>,
     pub(super) focus_requested: bool,
+    pub(super) older: OlderMatches,
 }
 
 enum SearchStep {
@@ -92,13 +94,14 @@ fn show_search_bar(
                         step = Some(SearchStep::Close);
                     }
                 });
+                show_older_matches(ui, &mut bar.older, palette.text_muted);
             });
         });
     step
 }
 
 /// Ctrl+F opens the bar; the search runs again when the query, the repository, its log or the working tree's row
-/// changed.
+/// changed, and git's search past the loaded log once the query settled.
 pub(super) fn update_search(ui: &egui::Ui, state: &mut LogTable, repo: &Repo) {
     let find = KeyboardShortcut::new(Modifiers::COMMAND, Key::F);
     if ui.input_mut(|input| input.consume_shortcut(&find)) {
@@ -116,21 +119,54 @@ pub(super) fn update_search(ui: &egui::Ui, state: &mut LogTable, repo: &Repo) {
         first_commit_row(repo),
         bar.query.clone(),
     );
-    if bar.searched_key.as_ref() == Some(&key) {
+    if bar.searched_key.as_ref() != Some(&key) {
+        let query_changed = bar.search.query != bar.query;
+        bar.search.search(
+            &bar.query,
+            &repo.data().logs,
+            repo.log_search_texts(),
+            first_commit_row(repo),
+        );
+        bar.searched_key = Some(key);
+        if let Some(&row) = bar.search.matches.first().filter(|_| query_changed) {
+            state.scroll_request =
+                offset_to_show_row(row, state.scroll_offset, state.viewport_height)
+                    .or(state.scroll_request);
+        }
+    }
+    let loaded_match_count = bar.search.matches.len();
+    older_matches::update(
+        ui.ctx(),
+        &mut bar.older,
+        repo,
+        &bar.query,
+        loaded_match_count,
+    );
+}
+
+/// The matches git found past the loaded log, and the button loading the log down to them.
+fn show_older_matches(ui: &mut egui::Ui, older: &mut OlderMatches, muted: Color32) {
+    if older.is_searching() {
+        ui.label(egui::RichText::new("Searching older commits…").color(muted));
         return;
     }
-    let query_changed = bar.search.query != bar.query;
-    bar.search.search(
-        &bar.query,
-        &repo.data().logs,
-        repo.log_search_texts(),
-        first_commit_row(repo),
-    );
-    bar.searched_key = Some(key);
-    if let Some(&row) = bar.search.matches.first().filter(|_| query_changed) {
-        state.scroll_request = offset_to_show_row(row, state.scroll_offset, state.viewport_height)
-            .or(state.scroll_request);
-    }
+    let Some(oldest_date) = older
+        .matches
+        .last()
+        .map(|found| found.committer_date_seconds)
+    else {
+        return;
+    };
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new(older_matches_label(older.matches.len())).color(muted));
+        if ui
+            .button("Load them")
+            .on_hover_text("Load the log down to the oldest of them")
+            .clicked()
+        {
+            older.load_requested = Some(oldest_date);
+        }
+    });
 }
 
 /// Draws the open bar; returns the selection its step moved to.

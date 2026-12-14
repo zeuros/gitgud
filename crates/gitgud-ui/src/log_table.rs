@@ -7,6 +7,7 @@ pub(crate) mod graph;
 mod header;
 mod keyboard_menu;
 pub mod menu;
+mod older_matches;
 mod rows;
 mod search;
 mod search_bar;
@@ -26,7 +27,7 @@ use gitgud_git::commit::Commit;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
-use crate::app::ViewContext;
+use crate::app::{UiAction, ViewContext};
 use crate::fonts;
 use crate::theme::{self, Palette};
 use columns::{COLUMNS, Column};
@@ -247,6 +248,14 @@ pub fn show(ui: &mut egui::Ui, state: &mut LogTable, view: &mut ViewContext) {
         search_field_id,
     ) {
         new_selection = Some(selection);
+    }
+    let load_requested = state.search_bar.as_mut();
+    if let Some(committer_date_seconds) =
+        load_requested.and_then(|bar| bar.older.load_requested.take())
+    {
+        view.actions.push(UiAction::ExtendLog {
+            committer_date_seconds,
+        });
     }
     keyboard_menu::request_on_shortcut(ui, table_response.has_focus());
     if new_selection.is_none() && table_response.has_focus() {

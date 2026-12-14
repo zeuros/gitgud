@@ -45,6 +45,10 @@ pub enum UiAction {
         env: Vec<(String, String)>,
     },
     Refresh(Refresh),
+    /// Loads the selected repository's log down to the commits made at this date.
+    ExtendLog {
+        committer_date_seconds: i64,
+    },
     /// Saves the settings and applies them.
     SaveSettings(Box<Settings>),
 }
@@ -407,6 +411,11 @@ impl App {
                 self.refresher.apply(&mut self.repos, action)
             }
             UiAction::Refresh(refresh) => self.refresher.refresh(&mut self.repos, refresh),
+            UiAction::ExtendLog {
+                committer_date_seconds,
+            } => self
+                .refresher
+                .extend_log_to(&mut self.repos, committer_date_seconds),
             UiAction::SaveSettings(settings) => {
                 if let Err(error) = settings.save() {
                     self.toasts.push(
