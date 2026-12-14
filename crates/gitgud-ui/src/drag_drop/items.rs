@@ -203,7 +203,12 @@ pub(super) fn commit_items(
     match dragged {
         DragItem::Branch(source) => {
             for target in branches_at_sha {
-                if is_branch_target(source, target, &context.logs) {
+                // A remote branch on the same commit as its local branch adds nothing
+                let has_local_twin = !target.is_local()
+                    && branches_at_sha
+                        .iter()
+                        .any(|branch| branch.upstream.as_deref() == Some(target.name.as_str()));
+                if !has_local_twin && is_branch_target(source, target, &context.logs) {
                     add_branch_on_branch_items(&mut items, source, target, context);
                 }
             }

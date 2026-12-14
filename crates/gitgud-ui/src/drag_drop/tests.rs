@@ -227,6 +227,31 @@ fn a_commit_offers_its_branches_items_then_a_reset() {
 }
 
 #[test]
+fn a_commit_skips_a_remote_branch_on_the_same_commit_as_its_local_branch() {
+    let logs = logs();
+    let main = Branch {
+        upstream: Some("origin/main".into()),
+        ..local("main", "c")
+    };
+    let origin_main = remote("origin/main", "c");
+    let origin_other = remote("origin/other", "c");
+    let chips = Chips {
+        branches: vec![&main, &origin_main, &origin_other],
+        tags: &[],
+    };
+    let items = commit_items(
+        &DragItem::Branch(local("feature", "d")),
+        "c",
+        &chips,
+        &context(&logs, &[]),
+    );
+    let labels = labels(items);
+    assert!(labels.contains(&"Rebase feature onto main (1 commit)".to_string()));
+    assert!(!labels.iter().any(|label| label.contains("origin/main")));
+    assert!(labels.iter().any(|label| label.contains("origin/other")));
+}
+
+#[test]
 fn a_tag_moves_to_a_commit_with_a_local_branch() {
     let logs = logs();
     let main = local("main", "c");
