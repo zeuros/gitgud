@@ -24,6 +24,7 @@ fn local(name: &str, tip_sha: &str) -> Branch {
     Branch {
         name: name.into(),
         upstream: None,
+        push_target: None,
         tip_sha: tip_sha.into(),
         branch_type: BranchType::Local,
         ref_name: format!("refs/heads/{name}"),
@@ -135,6 +136,7 @@ fn pushes_a_branch_ahead_of_its_upstream_dropped_on_it() {
     let logs = logs();
     let main = Branch {
         upstream: Some("origin/main".into()),
+        push_target: Some("origin/main".into()),
         ..local("main", "c")
     };
     let branches = [main.clone(), remote("origin/main", "b")];

@@ -24,6 +24,7 @@ fn branch(name: &str, branch_type: BranchType) -> Branch {
     Branch {
         name: name.into(),
         upstream: None,
+        push_target: None,
         tip_sha: "abc".into(),
         branch_type,
         ref_name: String::new(),

@@ -5,6 +5,7 @@ fn branch(name: &str, branch_type: BranchType, is_head_pointed: bool) -> Branch 
     Branch {
         name: name.to_string(),
         upstream: None,
+        push_target: None,
         tip_sha: "abc".to_string(),
         branch_type,
         ref_name: String::new(),

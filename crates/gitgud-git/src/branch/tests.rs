@@ -5,6 +5,7 @@ fn local_branch(name: &str, upstream: Option<&str>, is_head_pointed: bool) -> Br
     Branch {
         name: name.into(),
         upstream: upstream.map(Into::into),
+        push_target: upstream.map(Into::into),
         tip_sha: "abc".into(),
         branch_type: BranchType::Local,
         ref_name: format!("refs/heads/{name}"),
@@ -16,6 +17,7 @@ fn remote_branch(name: &str) -> Branch {
     Branch {
         name: name.into(),
         upstream: None,
+        push_target: None,
         tip_sha: "abc".into(),
         branch_type: BranchType::Remote,
         ref_name: format!("refs/remotes/{name}"),
