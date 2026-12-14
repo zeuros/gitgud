@@ -32,6 +32,7 @@ fn branch(name: &str, tip_sha: &str, branch_type: BranchType, is_head_pointed: b
     Branch {
         name: name.into(),
         upstream: None,
+        push_target: None,
         tip_sha: tip_sha.into(),
         branch_type,
         ref_name: format!("refs/heads/{name}"),

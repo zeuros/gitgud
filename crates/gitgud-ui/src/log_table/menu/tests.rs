@@ -23,6 +23,7 @@ fn repo(selection: &[&str]) -> Repo {
         data.branches = vec![Branch {
             name: "main".into(),
             upstream: None,
+            push_target: None,
             tip_sha: "c".into(),
             branch_type: BranchType::Local,
             ref_name: "refs/heads/main".into(),

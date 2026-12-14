@@ -7,6 +7,7 @@ fn branch(name: &str, branch_type: BranchType, upstream: Option<&str>) -> Branch
     Branch {
         name: name.into(),
         upstream: upstream.map(Into::into),
+        push_target: upstream.map(Into::into),
         tip_sha: "abc".into(),
         branch_type,
         ref_name: String::new(),

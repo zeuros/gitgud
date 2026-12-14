@@ -2,6 +2,9 @@
 
 use crate::{Error, Git, Result};
 
+mod push;
+pub use push::{PushRemotes, parse_push_remotes, push_remotes, push_target};
+
 /// Local sorts before remote.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum BranchType {
@@ -15,6 +18,8 @@ pub struct Branch {
     pub name: String,
     /// The upstream's short name, e.g. `origin/main`.
     pub upstream: Option<String>,
+    /// The remote branch `git push` updates, e.g. `fork/main`; see [`push_target`].
+    pub push_target: Option<String>,
     pub tip_sha: String,
     pub branch_type: BranchType,
     /// Full ref name, e.g. `refs/heads/main`.
@@ -37,10 +42,15 @@ const FORMAT: &str = "--format=%(refname)%00%(refname:short)%00%(upstream:short)
 
 pub fn branches(git: &Git) -> Result<Vec<Branch>> {
     let output = git.run(&["for-each-ref", "refs/heads", "refs/remotes", FORMAT])?;
-    parse_branches(&output)
+    let mut branches = parse_branches(&output)?;
+    let push_remotes = push_remotes(git)?;
+    for branch in branches.iter_mut().filter(|branch| branch.is_local()) {
+        branch.push_target = push_target(branch, &push_remotes);
+    }
+    Ok(branches)
 }
 
-/// Parses `for-each-ref` lines in [`FORMAT`]; symbolic refs are left out.
+/// Parses `for-each-ref` lines in [`FORMAT`]; symbolic refs are left out, push targets are the upstreams.
 pub fn parse_branches(output: &str) -> Result<Vec<Branch>> {
     let mut remote_head_target = None;
     let mut branches = Vec::new();
@@ -58,6 +68,7 @@ pub fn parse_branches(output: &str) -> Result<Vec<Branch>> {
         branches.push(Branch {
             name: short_name.to_string(),
             upstream: (!upstream.is_empty()).then(|| upstream.to_string()),
+            push_target: (!upstream.is_empty()).then(|| upstream.to_string()),
             tip_sha: sha.to_string(),
             branch_type: if ref_name.starts_with("refs/heads/") {
                 BranchType::Local
