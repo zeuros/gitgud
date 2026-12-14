@@ -384,7 +384,7 @@ fn runs_without_checking_out_unless_needed() {
     };
     assert_eq!(
         git_steps(&rebase, None),
-        [["rebase", "--empty=drop", "main", "feature"]]
+        [["rebase", "--autostash", "--empty=drop", "main", "feature"]]
     );
 
     let reset = DropAction::Reset {
