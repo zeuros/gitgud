@@ -84,6 +84,18 @@ fn leaves_a_same_named_remote_branch_its_own_chip_when_the_upstream_points_elsew
 }
 
 #[test]
+fn pairs_a_local_branch_with_its_push_target_when_the_upstream_points_elsewhere() {
+    let branches = [
+        Branch {
+            push_target: Some("fork/feature".into()),
+            ..local_branch("feature", Some("origin/main"), false)
+        },
+        remote_branch("fork/feature"),
+    ];
+    assert_eq!(names(&branches), [(Some("feature"), Some("fork/feature"))]);
+}
+
+#[test]
 fn pairs_a_local_branch_without_upstream_with_the_same_name_on_another_remote() {
     let branches = [
         local_branch("feature", None, false),
