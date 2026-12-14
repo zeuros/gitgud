@@ -330,3 +330,51 @@ fn reads_the_stash_list() {
     assert!(stashes[0].summary.ends_with("wip"));
     assert_eq!(stashes[0].parent_shas.len(), 2);
 }
+
+fn commit_at(repo: &TestRepo, message: &str, committer_date_seconds: i64) -> String {
+    let date = format!("@{committer_date_seconds} +0000");
+    let output = crate::test_repo::try_git_in(
+        repo.git().cwd(),
+        &["commit", "-q", "--allow-empty", "-m", message],
+        &[("GIT_COMMITTER_DATE", &date)],
+    );
+    assert!(output.status.success());
+    repo.head()
+}
+
+#[test]
+fn grep_commits_finds_the_message_or_author_ignoring_case_newest_first() {
+    let repo = TestRepo::empty();
+    let fix = commit_at(&repo, "Fix the graph", 1_700_000_100);
+    commit_at(&repo, "Add search", 1_700_000_200);
+    let lanes = commit_at(&repo, "Graph lanes", 1_700_000_300);
+
+    let found = grep_commits(&repo.git(), "GRAPH", &["--branches"], 10).unwrap();
+    let shas: Vec<&str> = found.iter().map(|commit| commit.sha.as_str()).collect();
+    assert_eq!(shas, [lanes.as_str(), fix.as_str()]);
+    assert_eq!(found[0].committer_date_seconds, 1_700_000_300);
+
+    let by_author = grep_commits(&repo.git(), "solaire", &["--branches"], 2).unwrap();
+    assert_eq!(by_author.len(), 2);
+    assert!(
+        grep_commits(&repo.git(), "g.aph", &[], 10)
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn counts_the_commits_since_a_committer_date() {
+    let repo = TestRepo::empty();
+    commit_at(&repo, "one", 1_700_000_100);
+    commit_at(&repo, "two", 1_700_000_200);
+    commit_at(&repo, "three", 1_700_000_300);
+    assert_eq!(
+        count_commits_since(&repo.git(), &["--branches"], 1_700_000_200).unwrap(),
+        2
+    );
+    assert_eq!(
+        count_commits_since(&repo.git(), &[], 1_700_000_301).unwrap(),
+        0
+    );
+}

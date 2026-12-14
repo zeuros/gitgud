@@ -248,5 +248,63 @@ fn rewritten_as<'a>(commit: &Commit, new_commits: &[&'a Commit]) -> Option<&'a C
         .copied()
 }
 
+/// A commit found by [`grep_commits`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct FoundCommit {
+    pub sha: String,
+    pub committer_date_seconds: i64,
+}
+
+/// Up to `max_count` commits of `log_args` and HEAD whose message or author holds `query`, ignoring case, newest
+/// first. Two walks: git requires both when given `--grep` and `--author`.
+pub fn grep_commits(
+    git: &Git,
+    query: &str,
+    log_args: &[&str],
+    max_count: usize,
+) -> Result<Vec<FoundCommit>> {
+    let max_count_arg = format!("--max-count={max_count}");
+    let mut found = Vec::new();
+    for filter in [format!("--grep={query}"), format!("--author={query}")] {
+        let mut args = vec![
+            "log",
+            "-i",
+            "--fixed-strings",
+            filter.as_str(),
+            max_count_arg.as_str(),
+            "--format=%H %ct",
+        ];
+        args.extend(log_args);
+        args.extend(["HEAD", "--"]);
+        found.extend(git.run(&args)?.lines().filter_map(|line| {
+            let (sha, date) = line.split_once(' ')?;
+            Some(FoundCommit {
+                sha: sha.to_string(),
+                committer_date_seconds: date.parse().ok()?,
+            })
+        }));
+    }
+    found.sort_by(|a, b| {
+        (b.committer_date_seconds, &b.sha).cmp(&(a.committer_date_seconds, &a.sha))
+    });
+    found.dedup_by(|a, b| a.sha == b.sha);
+    found.truncate(max_count);
+    Ok(found)
+}
+
+/// How many commits of `log_args` and HEAD were committed at `committer_date_seconds` or later: about as many as
+/// `git log --date-order` lists down to a commit of that date.
+pub fn count_commits_since(
+    git: &Git,
+    log_args: &[&str],
+    committer_date_seconds: i64,
+) -> Result<usize> {
+    let since = format!("--since=@{committer_date_seconds}");
+    let mut args = vec!["rev-list", "--count", since.as_str()];
+    args.extend(log_args);
+    args.extend(["HEAD", "--"]);
+    Ok(git.run(&args)?.trim().parse().unwrap_or(0))
+}
+
 #[cfg(test)]
 mod tests;
