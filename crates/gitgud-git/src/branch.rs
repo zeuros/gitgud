@@ -179,16 +179,17 @@ impl LocalAndRemoteBranch<'_> {
     }
 }
 
-/// The remote branch shown with a local branch: its upstream only, or without one a same-named branch on any remote, origin first.
+/// The remote branch shown with a local branch: its upstream or push target, or without an upstream a same-named branch on any remote, origin first.
 fn find_remote_branch<'a>(
     local_branch: &Branch,
     remote_branches: &[&'a Branch],
 ) -> Option<&'a Branch> {
-    if let Some(upstream) = &local_branch.upstream {
-        return remote_branches
-            .iter()
-            .find(|branch| &branch.name == upstream)
-            .copied();
+    let tracked = [&local_branch.upstream, &local_branch.push_target]
+        .into_iter()
+        .flatten()
+        .find_map(|name| remote_branches.iter().find(|branch| &branch.name == name));
+    if tracked.is_some() || local_branch.upstream.is_some() {
+        return tracked.copied();
     }
     let origin_name = format!("origin/{}", local_branch.name);
     remote_branches
