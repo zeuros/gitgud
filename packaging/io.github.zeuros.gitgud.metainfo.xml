@@ -64,6 +64,20 @@
   </provides>
 
   <releases>
+    <release version="3.2.0" date="2026-12-15">
+      <description>
+        <p>What's new in GitGud 3.2.0:</p>
+        <ul>
+          <li>The log's search finds commits older than the loaded log, and loads the log down to them</li>
+          <li>Push to a branch's push target (pushRemote, pushDefault), not always its upstream, from the toolbar and branch chips</li>
+          <li>Diff, blame and merge editors follow .editorconfig</li>
+          <li>Faster log on large repositories: graph layout off the UI thread, quicker search and ancestry</li>
+          <li>The log shows 100k commits by default</li>
+          <li>Dropping a branch on a commit to rebase stashes local changes around it</li>
+          <li>Dropping on a commit skips a remote branch sitting on its local branch</li>
+        </ul>
+      </description>
+    </release>
     <release version="3.1.0" date="2026-12-11">
       <description>
         <p>What's new in GitGud 3.1.0:</p>

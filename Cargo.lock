@@ -1776,7 +1776,7 @@ dependencies = [
 
 [[package]]
 name = "gitgud"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "eframe",
  "egui",
@@ -1787,7 +1787,7 @@ dependencies = [
 
 [[package]]
 name = "gitgud-core"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "alacritty_terminal",
  "directories",
@@ -1808,7 +1808,7 @@ dependencies = [
 
 [[package]]
 name = "gitgud-e2e"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "atspi 0.30.0",
  "egui",
@@ -1824,7 +1824,7 @@ dependencies = [
 
 [[package]]
 name = "gitgud-git"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "apple-native-keyring-store",
  "keyring-core",
@@ -1842,7 +1842,7 @@ dependencies = [
 
 [[package]]
 name = "gitgud-ui"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "egui",
  "fontique 0.14.0",
@@ -6142,7 +6142,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "gitgud-e2e",
  "tempfile",
